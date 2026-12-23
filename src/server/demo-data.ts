@@ -46,6 +46,14 @@ export async function insertSalon({ info, plan, leaves, visits }: DemoSalon): Pr
     db.service.createMany({
       data: plan.services.map((service) => ({ ...service, salonId, staff: [...service.staff] })),
     }),
+    db.shiftChange.createMany({
+      data: plan.shiftChanges.map(({ staffId, date, shift }) => ({
+        staffId,
+        date: toDate(date),
+        startMinute: shift?.start,
+        endMinute: shift?.end,
+      })),
+    }),
     db.leave.createMany({
       data: leaves.map(({ staffId, from, to }) => ({
         staffId,

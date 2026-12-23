@@ -1,14 +1,16 @@
 import { Fragment } from "react";
 import { CardHeading } from "@/components/panel-heading";
-import { WEEK } from "@/data/salon";
-import { weekdayIndex, weekdayOf } from "@/lib/dates";
-import { idlePercent, type PastVisit, type WorkedHour } from "./december";
+import { WEEK, type OpeningHours } from "@/data/salon";
+import { addDays, weekdayIndex, weekdayOf } from "@/lib/dates";
+import { dayFrame } from "../salon/plan";
+import { idlePercent, type PastVisit, type WorkTime } from "./revenue";
 
-const HOURS = [10, 11, 12, 13, 14, 15, 16, 17, 18];
+const SUNDAY = addDays(WEEK[WEEK.length - 1], 1);
 
 type IdleHoursProps = {
   visits: readonly PastVisit[];
-  workedHours: readonly WorkedHour[];
+  working: readonly WorkTime[];
+  opening: OpeningHours;
 };
 
 function idleColors(percent: number): string {
@@ -19,7 +21,15 @@ function idleColors(percent: number): string {
   return "bg-lamp text-ink";
 }
 
-export function IdleHours({ visits, workedHours }: IdleHoursProps) {
+export function IdleHours({ visits, working, opening }: IdleHoursProps) {
+  const { start, end } = dayFrame({ opening });
+  const firstHour = Math.floor(start / 60);
+  const hours = Array.from(
+    { length: Math.ceil(end / 60) - firstHour },
+    (_, index) => firstHour + index,
+  );
+  const days = opening.sunday ? [...WEEK, SUNDAY] : WEEK;
+
   return (
     <section className="flex min-w-0 flex-[1.4_1_min(520px,100%)] flex-col gap-[18px] rounded-sm bg-wall px-7 py-6 text-white">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
@@ -27,22 +37,25 @@ export function IdleHours({ visits, workedHours }: IdleHoursProps) {
         <span className="text-hush">Im jaśniej, tym więcej wolnego czasu</span>
       </div>
       <div className="overflow-x-auto">
-        <div className="grid min-w-[520px] grid-cols-[44px_repeat(9,minmax(0,1fr))] items-center gap-1.5">
+        <div
+          className="grid min-w-[520px] items-center gap-1.5"
+          style={{ gridTemplateColumns: `44px repeat(${hours.length}, minmax(0, 1fr))` }}
+        >
           <span />
-          {HOURS.map((hour) => (
+          {hours.map((hour) => (
             <span key={hour} className="text-center text-[14px] text-hush">
               {hour}
             </span>
           ))}
-          {WEEK.map((date) => {
+          {days.map((date) => {
             const { name, short } = weekdayOf(date);
             const weekday = weekdayIndex(date);
 
             return (
               <Fragment key={date}>
                 <span className="font-semibold">{short}</span>
-                {HOURS.map((hour) => {
-                  const percent = idlePercent({ visits, workedHours, weekday, hour });
+                {hours.map((hour) => {
+                  const percent = idlePercent({ visits, working, weekday, hour });
                   const summary =
                     percent === null ? "nikt nie pracuje" : `${percent}% wolnego czasu`;
                   const label = `${name}, ${hour}:00: ${summary}`;

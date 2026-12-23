@@ -3,7 +3,7 @@ import { blockedRange } from "@/features/calendar/planner";
 import type { Visit } from "@/features/calendar/visit";
 import type { SalonPlan } from "@/features/salon/plan";
 import { Prisma } from "@/generated/prisma/client";
-import { toDate } from "@/lib/dates";
+import { toDate, weekOf, type IsoDate } from "@/lib/dates";
 import { overlaps } from "@/lib/time";
 import { cancelVisit } from "./cancelling";
 import { db } from "./db";
@@ -114,8 +114,12 @@ async function serviceExists(salonId: string, id: string): Promise<boolean> {
   return (await db.service.count({ where: { id, salonId } })) > 0;
 }
 
-async function save(salonId: string, change: Change): Promise<string | null> {
-  const [plan, visits] = await Promise.all([loadPlan(salonId), loadVisits({ salonId })]);
+async function save(salonId: string, date: IsoDate, change: Change): Promise<string | null> {
+  const day = change.kind === "add" ? change.visit.date : date;
+  const [plan, visits] = await Promise.all([
+    loadPlan(salonId),
+    loadVisits({ salonId, ...weekOf(day) }),
+  ]);
   const planned = planChange(plan, visits, change);
 
   if (!planned.ok) return planned.problem;
@@ -144,13 +148,21 @@ async function save(salonId: string, change: Change): Promise<string | null> {
 
 export async function describeSaved(
   salonId: string,
+  date: IsoDate,
   problem: string | null,
 ): Promise<SavedChange> {
-  const [visits, plan] = await Promise.all([loadVisits({ salonId }), loadPlan(salonId)]);
+  const [visits, plan] = await Promise.all([
+    loadVisits({ salonId, ...weekOf(date) }),
+    loadPlan(salonId),
+  ]);
 
   return { problem, visits, plan };
 }
 
-export async function changeVisits(salonId: string, change: Change): Promise<SavedChange> {
-  return describeSaved(salonId, await save(salonId, change));
+export async function changeVisits(
+  salonId: string,
+  date: IsoDate,
+  change: Change,
+): Promise<SavedChange> {
+  return describeSaved(salonId, date, await save(salonId, date, change));
 }

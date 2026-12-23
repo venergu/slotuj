@@ -59,6 +59,17 @@ describe("calendar", () => {
     expect(visitOf(undo(cancelled), "Michał Król")).toEqual(visit);
   });
 
+  it("ignores visits of a week that is no longer shown", () => {
+    const state = calendarReducer(START, {
+      type: "synced",
+      date: "2027-01-18",
+      visits: [],
+      problem: null,
+    });
+
+    expect(state.visits).toBe(START.visits);
+  });
+
   it("does not offer undo after refunding a card payment", () => {
     const { id } = visitOf(START, "Michał Król");
     const visits = START.visits.map((visit) =>

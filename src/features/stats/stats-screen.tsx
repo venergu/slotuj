@@ -1,53 +1,96 @@
 "use client";
 
+import type { Route } from "next";
+import Link from "next/link";
 import { useState } from "react";
+import { buttonClass } from "@/components/button";
 import { CardHeading, PanelHeading } from "@/components/panel-heading";
-import { BRZYTWA_PLAN, SERVICES, TEAM_IDS } from "@/data/brzytwa";
 import type { StaffId } from "@/data/salon";
+import { formatMonth, type IsoDate, type Month } from "@/lib/dates";
 import { firstNameOf } from "@/lib/names";
-import { countVisits, formatAmount } from "@/lib/polish";
-import { nameOf } from "../salon/plan";
-import { DECEMBER, revenueByDay, revenueByService, type PastVisit } from "./december";
+import { capitalize, countVisits, formatAmount } from "@/lib/polish";
+import type { SalonPlan } from "../salon/plan";
 import { IdleHours } from "./idle-hours";
+import { revenueByDay, revenueByService, workTimes, type PastVisit } from "./revenue";
 import { RevenueChart } from "./revenue-chart";
 
-const FILTERS: readonly (StaffId | "all")[] = ["all", ...TEAM_IDS];
+type StatsScreenProps = {
+  month: Month;
+  dates: readonly IsoDate[];
+  previous: Month;
+  next: Month | null;
+  plan: SalonPlan;
+  visits: readonly PastVisit[];
+};
 
-export function StatsScreen() {
+export function StatsScreen({ month, dates, previous, next, plan, visits }: StatsScreenProps) {
   const [filter, setFilter] = useState<StaffId | "all">("all");
   const isShown = ({ staffId }: { staffId: StaffId }) => filter === "all" || staffId === filter;
-  const visits = DECEMBER.visits.filter(isShown);
-  const workedHours = DECEMBER.workedHours.filter(isShown);
+  const shown = visits.filter(isShown);
+  const options = [{ id: "all", name: "Wszyscy" }, ...plan.team];
 
   return (
     <div className="flex flex-col gap-6">
-      <PanelHeading title="Grudzień 2026">
-        <div className="flex flex-wrap gap-1.5">
-          {FILTERS.map((option) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={option === filter}
-              onClick={() => setFilter(option)}
-              className={`min-h-11 rounded-lg px-[18px] font-bold ${option === filter ? "bg-wall text-white" : "bg-white"}`}
-            >
-              {option === "all" ? "Wszyscy" : firstNameOf(nameOf(BRZYTWA_PLAN.team, option))}
-            </button>
-          ))}
+      <PanelHeading title={capitalize(formatMonth(month))}>
+        <div className="flex flex-wrap gap-x-6 gap-y-3">
+          <nav aria-label="Miesiąc" className="flex gap-1.5">
+            <MonthLink month={previous} />
+            {next && <MonthLink month={next} />}
+          </nav>
+          <div className="flex flex-wrap gap-1.5">
+            {options.map(({ id, name }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={id === filter}
+                onClick={() => setFilter(id)}
+                className={`min-h-11 rounded-lg px-[18px] font-bold ${id === filter ? "bg-wall text-white" : "bg-white"}`}
+              >
+                {firstNameOf(name)}
+              </button>
+            ))}
+          </div>
         </div>
       </PanelHeading>
-      <RevenueChart key={filter} days={revenueByDay(visits)} />
-      <div className="flex flex-wrap items-stretch gap-6">
-        <TopServices visits={visits} />
-        <IdleHours visits={visits} workedHours={workedHours} />
-      </div>
+      {shown.length === 0 ? (
+        <p className="rounded-[10px] bg-white px-7 py-6 text-[18px]">
+          W tym miesiącu nie ma jeszcze zakończonych wizyt.
+        </p>
+      ) : (
+        <>
+          <RevenueChart
+            key={`${month}-${filter}`}
+            month={month}
+            days={revenueByDay(shown, dates)}
+          />
+          <div className="flex flex-wrap items-stretch gap-6">
+            <TopServices visits={shown} />
+            <IdleHours
+              visits={shown}
+              working={workTimes(plan, dates).filter(isShown)}
+              opening={plan.opening}
+            />
+          </div>
+        </>
+      )}
     </div>
+  );
+}
+
+function MonthLink({ month }: { month: Month }) {
+  return (
+    <Link
+      href={`/panel/statystyki?miesiac=${month}` as Route}
+      className={buttonClass({ variant: "quiet" })}
+    >
+      {capitalize(formatMonth(month))}
+    </Link>
   );
 }
 
 function TopServices({ visits }: { visits: readonly PastVisit[] }) {
   const services = revenueByService(visits);
-  const best = services[0].revenue;
+  const best = Math.max(1, services[0].revenue);
 
   return (
     <section className="flex min-w-0 flex-[1_1_min(420px,100%)] flex-col gap-[18px] rounded-[10px] bg-white px-7 py-6">
@@ -56,8 +99,8 @@ function TopServices({ visits }: { visits: readonly PastVisit[] }) {
         {services.map((service) => (
           <div key={service.serviceId} className="flex flex-col gap-1.5">
             <div className="flex justify-between gap-3">
-              <span className="font-semibold">{SERVICES[service.serviceId].name}</span>
-              <span className="tabular-nums">
+              <span className="font-semibold">{service.name}</span>
+              <span className="text-right tabular-nums">
                 {countVisits(service.visits)},{" "}
                 <strong className="whitespace-nowrap">{formatAmount(service.revenue)} zł</strong>
               </span>

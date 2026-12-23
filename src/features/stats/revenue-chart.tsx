@@ -1,32 +1,33 @@
 import { useState } from "react";
-import { formatDayMonth, weekdayOf } from "@/lib/dates";
+import { dayOfMonth, formatDayMonth, formatMonth, weekdayOf, type IsoDate, type Month } from "@/lib/dates";
 import { countVisits, formatAmount } from "@/lib/polish";
-import { decemberDate, type revenueByDay } from "./december";
+import type { DayRevenue } from "./revenue";
 
 const CHART_HEIGHT = 220;
 
-type RevenueChartProps = { days: ReturnType<typeof revenueByDay> };
+type RevenueChartProps = { month: Month; days: readonly DayRevenue[] };
 
 function axisStep(highest: number): number {
+  if (highest > 8000) return 5000;
   if (highest > 2000) return 1000;
   if (highest > 1000) return 500;
 
   return 250;
 }
 
-export function RevenueChart({ days }: RevenueChartProps) {
-  const [hoveredDay, setHoveredDay] = useState<number | null>(null);
+export function RevenueChart({ month, days }: RevenueChartProps) {
+  const [hoveredDay, setHoveredDay] = useState<IsoDate | null>(null);
 
   const total = days.reduce((sum, { revenue }) => sum + revenue, 0);
   const best = days.reduce((top, day) => (day.revenue > top.revenue ? day : top));
   const step = axisStep(best.revenue);
-  const axisTop = Math.ceil(best.revenue / step) * step;
+  const axisTop = Math.max(step, Math.ceil(best.revenue / step) * step);
   const ticks = Array.from({ length: axisTop / step + 1 }, (_, index) => index * step);
   const toHeight = (amount: number) => (amount / axisTop) * CHART_HEIGHT;
 
-  const shown = days.find(({ day }) => day === hoveredDay) ?? best;
-  const shownDate = decemberDate(shown.day);
-  const shownLabel = `${weekdayOf(shownDate).name} ${formatDayMonth(shownDate)}`;
+  const shown = days.find(({ date }) => date === hoveredDay) ?? best;
+  const shownLabel = `${weekdayOf(shown.date).name} ${formatDayMonth(shown.date)}`;
+  const columns = { gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` };
 
   return (
     <section className="flex flex-col gap-5 rounded-[10px] bg-white px-7 py-6">
@@ -61,7 +62,7 @@ export function RevenueChart({ days }: RevenueChartProps) {
         </div>
         <div
           role="img"
-          aria-label="Przychód dzień po dniu w grudniu 2026"
+          aria-label={`Przychód dzień po dniu, ${formatMonth(month)}`}
           className="relative"
           style={{ height: CHART_HEIGHT }}
         >
@@ -72,30 +73,30 @@ export function RevenueChart({ days }: RevenueChartProps) {
               className="absolute inset-x-0 h-px bg-line-soft"
             />
           ))}
-          <div className="absolute inset-0 grid grid-cols-[repeat(31,minmax(0,1fr))]">
-            {days.map(({ day, revenue }) => (
+          <div className="absolute inset-0 grid" style={columns}>
+            {days.map(({ date, revenue }) => (
               <div
-                key={day}
-                onMouseEnter={() => setHoveredDay(day)}
+                key={date}
+                onMouseEnter={() => setHoveredDay(date)}
                 onMouseLeave={() => setHoveredDay(null)}
                 className="flex items-end justify-center"
               >
                 <div
                   style={{ height: toHeight(revenue) }}
-                  className={`w-[min(24px,calc(100%-2px))] rounded-t-sm ${day === shown.day ? "bg-wall" : "bg-[#7fa39d]"}`}
+                  className={`w-[min(24px,calc(100%-2px))] rounded-t-sm ${date === shown.date ? "bg-wall" : "bg-[#7fa39d]"}`}
                 />
               </div>
             ))}
           </div>
         </div>
         <span />
-        <div aria-hidden="true" className="grid grid-cols-[repeat(31,minmax(0,1fr))]">
-          {days.map(({ day }) => (
+        <div aria-hidden="true" className="grid" style={columns}>
+          {days.map(({ date }) => (
             <span
-              key={day}
+              key={date}
               className="text-center text-[13px] whitespace-nowrap text-muted tabular-nums"
             >
-              {day % 7 === 1 && day}
+              {dayOfMonth(date) % 7 === 1 && dayOfMonth(date)}
             </span>
           ))}
         </div>

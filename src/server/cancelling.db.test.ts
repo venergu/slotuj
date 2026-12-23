@@ -119,7 +119,7 @@ describe("a client who cancels", () => {
 describe("an owner who cancels", () => {
   it("always gives a card deposit back, even on the same day", async () => {
     const id = await book(TODAY_LATER);
-    const { problem, visits } = await changeVisits(SALON_ID, { kind: "cancel", id });
+    const { problem, visits } = await changeVisits(SALON_ID, DAY, { kind: "cancel", id });
 
     expect(problem).toBeNull();
     expect(visits).toEqual([]);
@@ -130,9 +130,9 @@ describe("an owner who cancels", () => {
     const id = await book();
     const [visit] = await loadVisits({ salonId: SALON_ID });
 
-    await changeVisits(SALON_ID, { kind: "cancel", id });
+    await changeVisits(SALON_ID, DAY, { kind: "cancel", id });
 
-    const { visits } = await changeVisits(SALON_ID, { kind: "add", visit });
+    const { visits } = await changeVisits(SALON_ID, DAY, { kind: "add", visit });
 
     expect(visits).toEqual([]);
   });
@@ -141,8 +141,8 @@ describe("an owner who cancels", () => {
     const id = await book({ paymentId: null });
     const [visit] = await loadVisits({ salonId: SALON_ID });
 
-    await changeVisits(SALON_ID, { kind: "cancel", id });
-    await changeVisits(SALON_ID, { kind: "add", visit });
+    await changeVisits(SALON_ID, DAY, { kind: "cancel", id });
+    await changeVisits(SALON_ID, DAY, { kind: "add", visit });
 
     expect(await loadClientVisits(EWA)).toMatchObject([{ id, cancelled: false }]);
   });
@@ -152,7 +152,7 @@ describe("an owner who cancels", () => {
 
     stripe.broken = true;
 
-    const { problem, visits } = await changeVisits(SALON_ID, { kind: "cancel", id });
+    const { problem, visits } = await changeVisits(SALON_ID, DAY, { kind: "cancel", id });
 
     expect(problem).toBe(NOT_REFUNDED);
     expect(visits).toHaveLength(1);

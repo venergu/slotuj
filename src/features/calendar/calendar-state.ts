@@ -1,5 +1,5 @@
 import { TODAY, type StaffId } from "@/data/salon";
-import type { IsoDate } from "@/lib/dates";
+import { mondayOf, type IsoDate } from "@/lib/dates";
 import { firstNameOf } from "@/lib/names";
 import type { TimeRange } from "@/lib/time";
 import { nameOf, type SalonPlan, type Service } from "../salon/plan";
@@ -40,6 +40,7 @@ export type CalendarAction =
   | { type: "undo"; change: Change }
   | {
       type: "synced";
+      date: IsoDate;
       visits: readonly Visit[];
       problem: string | null;
       plan?: SalonPlan;
@@ -155,11 +156,12 @@ export function calendarReducer(state: CalendarState, action: CalendarAction): C
 
     case "synced": {
       const { visits, problem, plan = state.plan } = action;
+      const isSameWeek = mondayOf(action.date) === mondayOf(state.date);
 
       return {
         ...state,
         plan,
-        visits,
+        visits: isSameWeek ? visits : state.visits,
         message: problem ? { kind: "error", text: problem } : state.message,
       };
     }

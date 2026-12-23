@@ -1,5 +1,7 @@
 "use client";
 
+import type { Route } from "next";
+import Link from "next/link";
 import type { Dispatch, ReactNode } from "react";
 import { buttonClass } from "@/components/button";
 import { Notice } from "@/components/notice";
@@ -27,8 +29,7 @@ import { NewVisitForm, VisitDetails } from "./visit-panels";
 export function CalendarScreen(start: CalendarStart) {
   const { state, dispatch, change, undo } = useCalendar(start);
   const { plan, date, panel, message } = state;
-  const showWeek = (days: number) =>
-    dispatch({ type: "showDay", date: addDays(mondayOf(date), days) });
+  const monday = mondayOf(date);
   const undoChange = message?.kind === "done" ? message.undo : null;
   const visits = state.visits.filter((visit) => visit.date === date);
 
@@ -36,9 +37,9 @@ export function CalendarScreen(start: CalendarStart) {
     <>
       <PanelHeading title={formatLongDay(date)}>
         <div className="flex flex-wrap gap-1.5">
-          <WeekButton label="Poprzedni tydzień" onClick={() => showWeek(-7)}>
+          <WeekLink label="Poprzedni tydzień" monday={addDays(monday, -7)}>
             <path d="M12 4l-6 6 6 6" />
-          </WeekButton>
+          </WeekLink>
           {workWeekOf(date).map((day) => (
             <button
               key={day}
@@ -50,9 +51,9 @@ export function CalendarScreen(start: CalendarStart) {
               {formatShortDay(day)}
             </button>
           ))}
-          <WeekButton label="Następny tydzień" onClick={() => showWeek(7)}>
+          <WeekLink label="Następny tydzień" monday={addDays(monday, 7)}>
             <path d="M8 4l6 6-6 6" />
-          </WeekButton>
+          </WeekLink>
         </div>
       </PanelHeading>
 
@@ -101,14 +102,14 @@ export function CalendarScreen(start: CalendarStart) {
   );
 }
 
-type WeekButtonProps = { label: string; onClick: () => void; children: ReactNode };
+type WeekLinkProps = { label: string; monday: IsoDate; children: ReactNode };
 
-function WeekButton({ label, onClick, children }: WeekButtonProps) {
+function WeekLink({ label, monday, children }: WeekLinkProps) {
   return (
-    <button
-      type="button"
+    <Link
+      href={`/panel/kalendarz?dzien=${monday}` as Route}
+      scroll={false}
       aria-label={label}
-      onClick={onClick}
       className="flex min-h-12 w-11 items-center justify-center rounded-lg hover:bg-white"
     >
       <svg
@@ -124,7 +125,7 @@ function WeekButton({ label, onClick, children }: WeekButtonProps) {
       >
         {children}
       </svg>
-    </button>
+    </Link>
   );
 }
 

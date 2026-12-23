@@ -26,10 +26,19 @@ export type HoldResult =
   | { kind: "held"; visitId: string; reservation: Reservation }
   | { kind: "taken"; availability: Availability };
 
-type VisitFilter = { salonId: string } | { date: IsoDate; staffId: StaffId };
+type VisitFilter =
+  | { salonId: string; from?: IsoDate; before?: IsoDate }
+  | { date: IsoDate; staffId: StaffId };
 
 function toCondition(filter: VisitFilter): Prisma.VisitWhereInput {
-  if ("salonId" in filter) return { staff: { salonId: filter.salonId } };
+  if ("salonId" in filter) {
+    const { salonId, from, before } = filter;
+
+    return {
+      staff: { salonId },
+      date: { gte: from && toDate(from), lt: before && toDate(before) },
+    };
+  }
 
   return { staffId: filter.staffId, date: toDate(filter.date) };
 }

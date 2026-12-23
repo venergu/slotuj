@@ -44,7 +44,7 @@ const HAND_WRITTEN: Partial<Record<IsoDate, readonly HandWritten[]>> = {
   ],
 };
 
-const CLIENTS = [
+export const CLIENTS = [
   "Paweł Mazur",
   "Leon Czyż",
   "Oskar Kalina",

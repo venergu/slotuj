@@ -2,7 +2,7 @@
 
 One place to book a barber, a hairdresser, a beautician, nails or a massage. Clients search the salons, pick a lit window in a building facade, pay a deposit and get a confirmation. The owner of a salon sees the whole day and drags visits between people and hours.
 
-Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10 minutes, and a paid visit shows up in the owner's calendar. When two people pick the same slot at the same moment, a PostgreSQL exclusion constraint lets only one of them in. Services, shifts, opening hours and leave are saved too, and they decide which slots clients see. The deposit is paid by card through Stripe in test mode. Emails are not sent yet, and the statistics show made-up December numbers.
+Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10 minutes, and a paid visit shows up in the owner's calendar. When two people pick the same slot at the same moment, a PostgreSQL exclusion constraint lets only one of them in. Services, shifts, opening hours and leave are saved too, and they decide which slots clients see. The deposit is paid by card through Stripe in test mode. The statistics are counted from the saved visits. Emails are not sent yet.
 
 ![Catalogue of salons, where lit windows are free slots](docs/catalogue.png)
 
@@ -27,7 +27,7 @@ Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10
 | `/panel/kalendarz` | Calendar with drag and drop, conflict checks and undo |
 | `/panel/uslugi` | Services: prices, deposits, who performs them |
 | `/panel/grafik` | Weekly shifts, leave requests, opening hours |
-| `/panel/statystyki` | Revenue by day and service, idle hours |
+| `/panel/statystyki` | Revenue by day and service and idle hours, for any past month |
 | `/mail` | Preview of the confirmation email |
 
 The interface is in Polish. The ten salons, the people and the numbers are made up, and the clock is set to 13 January 2027, 12:20.
@@ -122,7 +122,7 @@ src/
 prisma/          schema, migrations, demo data
 ```
 
-Slot rules live in plain functions without React, so the tests call them directly: `lib/free-starts.ts` lists the start times that fit a shift, `features/calendar/planner.ts` finds conflicts and free gaps, and `features/booking/booking-state.ts` moves a booking from choice to payment. `features/catalogue/catalogue.ts` searches and sorts salons. `server/visits.ts` holds, confirms and releases slots, and `server/payments.ts` decides what happens to a visit and the money. `features/calendar/changes.ts` holds the calendar rules, which run in the browser for a quick answer and again on the server before saving. `features/salon/plan.ts` works out who works when from shifts, opening hours and leave, and `features/schedule/schedule.ts` finds visits that a change would leave outside working hours.
+Slot rules live in plain functions without React, so the tests call them directly: `lib/free-starts.ts` lists the start times that fit a shift, `features/calendar/planner.ts` finds conflicts and free gaps, and `features/booking/booking-state.ts` moves a booking from choice to payment. `features/catalogue/catalogue.ts` searches and sorts salons. `server/visits.ts` holds, confirms and releases slots, and `server/payments.ts` decides what happens to a visit and the money. `features/calendar/changes.ts` holds the calendar rules, which run in the browser for a quick answer and again on the server before saving. `features/stats/revenue.ts` counts revenue and compares visits with the hours people really worked. `features/salon/plan.ts` works out who works when from shifts, opening hours and leave, and `features/schedule/schedule.ts` finds visits that a change would leave outside working hours.
 
 A visit keeps the name, price and deposit from the moment it was booked, so later changes to the price list do not touch it. Removed services stay in the database for the same reason.
 
@@ -130,7 +130,6 @@ One known gap: checking visits and saving a shift are two steps, so a client who
 
 ## Next
 
-- Statistics counted from saved visits
 - Closing the gap between changing a shift and booking at the same moment
 - Opening your own salon and managing its team
 - Email verification, password reset and Google sign-in

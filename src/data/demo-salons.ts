@@ -14,6 +14,7 @@ import type { IsoDate } from "@/lib/dates";
 import { seededRandom } from "@/lib/seeded-random";
 import { overlaps, type TimeRange } from "@/lib/time";
 import { BRZYTWA, BRZYTWA_PLAN } from "./brzytwa";
+import { DEMO_HISTORY } from "./demo-history";
 import { DEMO_LEAVES } from "./demo-plan";
 import { DEMO_VISITS } from "./demo-visits";
 import type { OpeningHours } from "./salon";
@@ -374,6 +375,11 @@ function toDemoSalon(blueprint: Blueprint, salonIndex: number): DemoSalon {
 }
 
 export const DEMO_SALONS: readonly DemoSalon[] = [
-  { info: BRZYTWA, plan: BRZYTWA_PLAN, leaves: DEMO_LEAVES, visits: DEMO_VISITS },
+  {
+    info: BRZYTWA,
+    plan: { ...BRZYTWA_PLAN, shiftChanges: DEMO_HISTORY.shiftChanges },
+    leaves: DEMO_LEAVES,
+    visits: [...DEMO_HISTORY.visits, ...DEMO_VISITS],
+  },
   ...BLUEPRINTS.map(toDemoSalon),
 ];

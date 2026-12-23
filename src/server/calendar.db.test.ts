@@ -27,7 +27,7 @@ const OTHER_ID = "8a4f8f0e-6d0f-4a52-8d0c-5a0a4f2f9c22";
 
 beforeEach(async () => {
   await resetSalon();
-  await changeVisits(SALON_ID, { kind: "add", visit: ADAM });
+  await changeVisits(SALON_ID, ADAM.date, { kind: "add", visit: ADAM });
 });
 
 afterAll(async () => {
@@ -36,7 +36,7 @@ afterAll(async () => {
 
 describe("saving calendar changes", () => {
   it("saves a moved visit together with its new end", async () => {
-    const { problem } = await changeVisits(SALON_ID, {
+    const { problem } = await changeVisits(SALON_ID, ADAM.date, {
       kind: "move",
       id: ADAM.id,
       staffId: "igor",
@@ -49,16 +49,16 @@ describe("saving calendar changes", () => {
   });
 
   it("cancels a visit and restores it with the client's email", async () => {
-    await changeVisits(SALON_ID, { kind: "cancel", id: ADAM.id });
+    await changeVisits(SALON_ID, ADAM.date, { kind: "cancel", id: ADAM.id });
     expect(await loadVisits({ salonId: SALON_ID })).toEqual([]);
 
-    await changeVisits(SALON_ID, { kind: "add", visit: ADAM });
+    await changeVisits(SALON_ID, ADAM.date, { kind: "add", visit: ADAM });
     expect(await loadVisits({ salonId: SALON_ID })).toEqual([ADAM]);
   });
 
   it("checks the saved visits, not what the browser remembers", async () => {
     const other = { ...ADAM, id: OTHER_ID, client: "Ewa", start: 900, end: 945 };
-    const { problem, visits } = await changeVisits(SALON_ID, { kind: "add", visit: other });
+    const { problem, visits } = await changeVisits(SALON_ID, ADAM.date, { kind: "add", visit: other });
 
     expect(problem).toBe("Ten termin zajmuje już Adam Nowak, 14:30");
     expect(visits).toEqual([ADAM]);
@@ -66,7 +66,7 @@ describe("saving calendar changes", () => {
 
   it("refuses a visit for a service that does not exist", async () => {
     const visit = { ...ADAM, id: OTHER_ID, serviceId: "gone", start: 600, end: 645 };
-    const { problem } = await changeVisits(SALON_ID, { kind: "add", visit });
+    const { problem } = await changeVisits(SALON_ID, ADAM.date, { kind: "add", visit });
 
     expect(problem).toBe("Tej usługi już nie ma w cenniku.");
   });
@@ -79,7 +79,7 @@ describe("saving calendar changes", () => {
       slot: { date: "2027-01-14", start: 960 },
     });
 
-    const { problem } = await changeVisits(SALON_ID, {
+    const { problem } = await changeVisits(SALON_ID, ADAM.date, {
       kind: "move",
       id: ADAM.id,
       staffId: "kuba",
@@ -93,7 +93,7 @@ describe("saving calendar changes", () => {
     expect(await finishVisit(ADAM.id, "kuba")).toBe(true);
     expect(await finishVisit(ADAM.id, "kuba")).toBe(false);
 
-    const { problem, visits } = await changeVisits(SALON_ID, { kind: "cancel", id: ADAM.id });
+    const { problem, visits } = await changeVisits(SALON_ID, ADAM.date, { kind: "cancel", id: ADAM.id });
 
     expect(problem).toBe("Zakończonej wizyty nie można już zmienić.");
     expect(visits).toEqual([{ ...ADAM, finished: true }]);
@@ -107,5 +107,37 @@ describe("saving calendar changes", () => {
   it("loads only the visits of one person on one day", async () => {
     expect(await loadVisits({ date: "2027-01-14", staffId: "kuba" })).toEqual([ADAM]);
     expect(await loadVisits({ date: "2027-01-14", staffId: "igor" })).toEqual([]);
+  });
+});
+
+describe("the calendar week", () => {
+  const nextMonday = { ...ADAM, id: OTHER_ID, date: "2027-01-18" } as const;
+
+  beforeEach(async () => {
+    await changeVisits(SALON_ID, nextMonday.date, { kind: "add", visit: nextMonday });
+  });
+
+  it("comes back without visits from other weeks", async () => {
+    const move = { kind: "move", id: ADAM.id, staffId: "kuba", start: 900 } as const;
+    const { problem, visits } = await changeVisits(SALON_ID, "2027-01-11", move);
+
+    expect(problem).toBeNull();
+    expect(visits).toMatchObject([{ id: ADAM.id, start: 900 }]);
+  });
+
+  it("does not change a visit outside the shown week", async () => {
+    const { problem } = await changeVisits(SALON_ID, ADAM.date, {
+      kind: "cancel",
+      id: nextMonday.id,
+    });
+
+    expect(problem).not.toBeNull();
+    expect(await loadVisits({ salonId: SALON_ID })).toHaveLength(2);
+  });
+
+  it("starts on Monday and ends before the next one", async () => {
+    const range = { from: "2027-01-14", before: "2027-01-18" } as const;
+
+    expect(await loadVisits({ salonId: SALON_ID, ...range })).toMatchObject([{ id: ADAM.id }]);
   });
 });

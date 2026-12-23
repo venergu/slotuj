@@ -41,7 +41,7 @@ afterAll(async () => {
 
 describe("one salon and its neighbour", () => {
   it("keep separate teams, services and visits", async () => {
-    await changeVisits(NEIGHBOUR_ID, { kind: "add", visit: EWA });
+    await changeVisits(NEIGHBOUR_ID, EWA.date, { kind: "add", visit: EWA });
 
     expect(await loadPlan(SALON_ID)).toEqual(DEMO_PLAN);
     expect(await loadPlan(NEIGHBOUR_ID)).toEqual(NEIGHBOUR_PLAN);
@@ -51,16 +51,16 @@ describe("one salon and its neighbour", () => {
   });
 
   it("cannot touch each other's visits", async () => {
-    await changeVisits(NEIGHBOUR_ID, { kind: "add", visit: EWA });
+    await changeVisits(NEIGHBOUR_ID, EWA.date, { kind: "add", visit: EWA });
 
-    const cancelled = await changeVisits(SALON_ID, { kind: "cancel", id: EWA.id });
-    const taken = await changeVisits(SALON_ID, {
+    const cancelled = await changeVisits(SALON_ID, EWA.date, { kind: "cancel", id: EWA.id });
+    const taken = await changeVisits(SALON_ID, EWA.date, {
       kind: "move",
       id: EWA.id,
       staffId: "kuba",
       start: 870,
     });
-    const given = await changeVisits(NEIGHBOUR_ID, {
+    const given = await changeVisits(NEIGHBOUR_ID, EWA.date, {
       kind: "move",
       id: EWA.id,
       staffId: "kuba",
@@ -75,9 +75,9 @@ describe("one salon and its neighbour", () => {
   });
 
   it("cannot add visits to someone else's team or price list", async () => {
-    const toOla = await changeVisits(SALON_ID, { kind: "add", visit: EWA });
+    const toOla = await changeVisits(SALON_ID, EWA.date, { kind: "add", visit: EWA });
     const foreignService = { ...EWA, staffId: "kuba" };
-    const withService = await changeVisits(SALON_ID, { kind: "add", visit: foreignService });
+    const withService = await changeVisits(SALON_ID, EWA.date, { kind: "add", visit: foreignService });
 
     expect(toOla.problem).toBe("Tej osoby nie ma w zespole");
     expect(withService.problem).toBe("Tej usługi już nie ma w cenniku.");

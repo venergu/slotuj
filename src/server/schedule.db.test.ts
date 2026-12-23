@@ -73,7 +73,12 @@ describe("services", () => {
 
     await archiveService(SALON_ID, "cut");
 
-    const { problem } = await changeVisits(SALON_ID, { kind: "move", id, staffId: "igor", start: 900 });
+    const { problem } = await changeVisits(SALON_ID, DAY, {
+      kind: "move",
+      id,
+      staffId: "igor",
+      start: 900,
+    });
 
     expect((await loadPlan(SALON_ID)).services.map((service) => service.id)).not.toContain("cut");
     expect((await holdSlot({ ...REQUEST, staffChoice: "any" })).kind).toBe("taken");
@@ -182,7 +187,7 @@ describe("leave", () => {
     expect(leave.blocking).toEqual([{ staffId: "kuba", date: DAY, start: 870, end: 915 }]);
     expect(await decideLeave(SALON_ID, leave.id, "approved")).toBe(BLOCKED);
 
-    await changeVisits(SALON_ID, { kind: "move", id: visitId, staffId: "igor", start: 900 });
+    await changeVisits(SALON_ID, DAY, { kind: "move", id: visitId, staffId: "igor", start: 900 });
     expect(await decideLeave(SALON_ID, leave.id, "approved")).toBeNull();
   });
 

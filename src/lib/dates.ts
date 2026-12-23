@@ -27,6 +27,23 @@ const MONTHS_GENITIVE = [
   "grudnia",
 ] as const;
 
+const MONTHS = [
+  "styczeń",
+  "luty",
+  "marzec",
+  "kwiecień",
+  "maj",
+  "czerwiec",
+  "lipiec",
+  "sierpień",
+  "wrzesień",
+  "październik",
+  "listopad",
+  "grudzień",
+] as const;
+
+export type Month = `${number}-${number}`;
+
 export function toDate(date: IsoDate): Date {
   return new Date(`${date}T00:00:00Z`);
 }
@@ -70,8 +87,48 @@ export function addDays(date: IsoDate, days: number): IsoDate {
   return toIsoDate(moved);
 }
 
+export function monthIn(date: IsoDate): Month {
+  return date.slice(0, 7) as Month;
+}
+
+export function parseMonth(input: unknown): Month | null {
+  const first = parseIsoDate(`${input}-01`);
+
+  return first && monthIn(first);
+}
+
+export function monthDates(month: Month): IsoDate[] {
+  const dates: IsoDate[] = [];
+
+  for (let date = `${month}-01` as IsoDate; monthIn(date) === month; date = addDays(date, 1)) {
+    dates.push(date);
+  }
+
+  return dates;
+}
+
+export function previousMonth(month: Month): Month {
+  return monthIn(addDays(monthDates(month)[0], -1));
+}
+
+export function nextMonth(month: Month): Month {
+  return monthIn(addDays(monthDates(month)[27], 7));
+}
+
+export function formatMonth(month: Month): string {
+  const [year, number] = month.split("-");
+
+  return `${MONTHS[Number(number) - 1]} ${year}`;
+}
+
 export function mondayOf(date: IsoDate): IsoDate {
   return addDays(date, -((weekdayIndex(date) + 6) % 7));
+}
+
+export function weekOf(date: IsoDate): { from: IsoDate; before: IsoDate } {
+  const from = mondayOf(date);
+
+  return { from, before: addDays(from, 7) };
 }
 
 export function workWeekOf(date: IsoDate): IsoDate[] {

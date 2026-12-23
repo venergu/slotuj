@@ -11,31 +11,31 @@ export function useCalendar(start: CalendarStart) {
   const [seenDate, setSeenDate] = useState(start.date);
   const lastSave = useRef(0);
 
-  if (seenVisits !== start.visits) {
-    setSeenVisits(start.visits);
-    dispatch({ type: "synced", visits: start.visits, plan: start.plan, problem: null });
-  }
-
   if (seenDate !== start.date) {
     setSeenDate(start.date);
     dispatch({ type: "showDay", date: start.date });
   }
 
+  if (seenVisits !== start.visits) {
+    setSeenVisits(start.visits);
+    dispatch({ type: "synced", ...start, problem: null });
+  }
+
   async function save(change: Change) {
-    const before = state.visits;
+    const { date, visits: before } = state;
 
     lastSave.current += 1;
 
     const thisSave = lastSave.current;
 
     try {
-      const { problem, visits, plan } = await saveChange(change);
+      const { problem, visits, plan } = await saveChange(change, date);
 
       if (problem || thisSave === lastSave.current) {
-        dispatch({ type: "synced", visits, plan, problem });
+        dispatch({ type: "synced", date, visits, plan, problem });
       }
     } catch {
-      dispatch({ type: "synced", visits: before, problem: CONNECTION_PROBLEM });
+      dispatch({ type: "synced", date, visits: before, problem: CONNECTION_PROBLEM });
     }
   }
 
