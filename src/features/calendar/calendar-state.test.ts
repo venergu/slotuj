@@ -59,6 +59,20 @@ describe("calendar", () => {
     expect(visitOf(undo(cancelled), "Michał Król")).toEqual(visit);
   });
 
+  it("does not offer undo after refunding a card payment", () => {
+    const { id } = visitOf(START, "Michał Król");
+    const visits = START.visits.map((visit) =>
+      visit.id === id ? { ...visit, paidByCard: true } : visit,
+    );
+    const state = change({ ...START, visits }, { kind: "cancel", id });
+
+    expect(state.message).toEqual({
+      kind: "done",
+      text: "Wizyta odwołana. Zaliczka 20 zł wraca na kartę.",
+      undo: null,
+    });
+  });
+
   it("refuses to put a visit on top of another one", () => {
     const state = move("Michał Król", { start: 900 });
 

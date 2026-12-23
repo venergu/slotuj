@@ -3,6 +3,7 @@ import { buttonClass } from "@/components/button";
 import { Cornice } from "@/components/cornice";
 import { Field } from "@/components/field";
 import type { Reservation } from "./availability";
+import { isDayAhead } from "./change-rules";
 import { findContactProblem, type Contact } from "./contact";
 import type { CardForm } from "./pay-by-card";
 import { describeReservation } from "./reservation-text";
@@ -122,9 +123,7 @@ export function PaymentStep({
             {visit.deposit ? `Zapłać ${visit.deposit} zł` : "Rezerwuję"}
           </button>
           <span className="hidden flex-[1_1_240px] text-[15px] text-muted md:block">
-            {visit.deposit
-              ? "Zwrócimy całość, jeśli odwołasz co najmniej 24 godziny przed wizytą."
-              : "Ta usługa nie wymaga zaliczki. Zapłacisz na miejscu."}
+            {describeDeposit(reservation)}
           </span>
           <span className="text-center text-[14px] text-muted md:hidden">
             {visit.deposit
@@ -145,6 +144,15 @@ export function PaymentStep({
       <DesktopSummary visit={visit} timeLeft={timeLeft} />
     </main>
   );
+}
+
+function describeDeposit({ service, slot }: Reservation): string {
+  if (service.deposit === 0) return "Ta usługa nie wymaga zaliczki. Zapłacisz na miejscu.";
+  if (isDayAhead(slot)) {
+    return "Zwrócimy całość, jeśli odwołasz co najmniej 24 godziny przed wizytą.";
+  }
+
+  return "Do wizyty zostało mniej niż 24 godziny, więc zaliczka nie wróci po odwołaniu.";
 }
 
 function SampleCard() {

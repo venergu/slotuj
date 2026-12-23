@@ -19,6 +19,7 @@ const ADAM: Visit = {
   client: "Adam Nowak",
   email: "adam@example.com",
   depositPaid: true,
+  paidByCard: false,
   finished: false,
 };
 

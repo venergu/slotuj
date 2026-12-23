@@ -153,6 +153,7 @@ export const DEMO_VISITS: readonly Visit[] = [
     deposit,
     pauseAfter: 0,
     email: null,
+    paidByCard: false,
     finished: false,
   };
 });

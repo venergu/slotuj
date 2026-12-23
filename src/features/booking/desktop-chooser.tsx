@@ -1,20 +1,16 @@
 import { buttonClass } from "@/components/button";
 import { Cornice } from "@/components/cornice";
-import { dayOfMonth, weekdayOf } from "@/lib/dates";
 import { nameOf } from "../salon/plan";
 import {
-  BOOKING_DAYS,
   findFreeStaff,
-  isSameSlot,
   nearestFreeSlots,
-  slotStarts,
   whoPerforms,
   type Slot,
 } from "./availability";
 import type { ChooserProps } from "./booking-flow";
 import { ServiceChoices, StaffChoices } from "./choices";
 import { describeShortSlot, describeSlot, describeStaffAndTime } from "./reservation-text";
-import { SlotWindow } from "./slot-window";
+import { SlotGrid } from "./slot-grid";
 
 export function DesktopChooser(props: ChooserProps) {
   const { state, step, dispatch } = props;
@@ -45,7 +41,11 @@ export function DesktopChooser(props: ChooserProps) {
             <h2 className="display text-[28px] tracking-[-0.02em]">Wybierz okienko</h2>
             <span className="text-[15px] text-hush">Zapalone jest wolne, styczeń 2027</span>
           </div>
-          <SlotGrid {...props} />
+          <SlotGrid
+            query={state}
+            chosen={slot}
+            onSelect={(chosen) => dispatch({ type: "chooseSlot", slot: chosen })}
+          />
           {step.kind === "conflict" && (
             <ConflictAlert {...props} lost={step.lost} />
           )}
@@ -63,38 +63,6 @@ export function DesktopChooser(props: ChooserProps) {
         )}
       </section>
     </main>
-  );
-}
-
-function SlotGrid({ state, step, dispatch }: ChooserProps) {
-  const chosen = step.kind === "choosing" ? step.slot : null;
-  const starts = slotStarts(state.offer, state.service);
-
-  return (
-    <div className="grid grid-cols-6 gap-[clamp(5px,1vw,10px)]">
-      {BOOKING_DAYS.map((date) => (
-        <div key={date} className="flex flex-col gap-1.5">
-          <div className="flex flex-col items-center pb-2 leading-[1.15]">
-            <span className="text-[14px] text-hush">{weekdayOf(date).short}</span>
-            <span className="display text-[24px]">{dayOfMonth(date)}</span>
-          </div>
-          {starts.map((start) => {
-            const slot = { date, start };
-
-            return (
-              <SlotWindow
-                key={start}
-                slot={slot}
-                free={findFreeStaff(slot, state) !== null}
-                selected={chosen !== null && isSameSlot(chosen, slot)}
-                onSelect={() => dispatch({ type: "chooseSlot", slot })}
-                className="h-11 rounded-[7px_7px_2px_2px] text-[15px]"
-              />
-            );
-          })}
-        </div>
-      ))}
-    </div>
   );
 }
 

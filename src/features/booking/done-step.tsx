@@ -1,4 +1,5 @@
-import { useState, type Dispatch } from "react";
+import Link from "next/link";
+import type { Dispatch } from "react";
 import { buttonClass } from "@/components/button";
 import { Cornice } from "@/components/cornice";
 import type { Reservation } from "./availability";
@@ -9,6 +10,7 @@ import { describeReservation } from "./reservation-text";
 type DoneStepProps = {
   reservation: Reservation;
   email: string;
+  signedIn: boolean;
   dispatch: Dispatch<BookingAction>;
 };
 
@@ -21,7 +23,7 @@ export function DoneStep(props: DoneStepProps) {
   );
 }
 
-function DesktopDone({ reservation, email, dispatch }: DoneStepProps) {
+function DesktopDone({ reservation, email, signedIn, dispatch }: DoneStepProps) {
   const visit = describeReservation(reservation);
 
   return (
@@ -64,16 +66,14 @@ function DesktopDone({ reservation, email, dispatch }: DoneStepProps) {
           </button>
         </div>
         <p className="max-w-[34em] text-muted">
-          {visit.salon}, {visit.address}. Na miejscu zapłacisz {visit.rest} zł. Termin
-          zmienisz lub odwołasz z linku w mailu.
+          {visit.salon}, {visit.address}. Na miejscu zapłacisz {visit.rest} zł. <ChangeHint signedIn={signedIn} />
         </p>
       </div>
     </main>
   );
 }
 
-function PhoneDone({ reservation, email }: DoneStepProps) {
-  const [showsNote, setShowsNote] = useState(false);
+function PhoneDone({ reservation, email, signedIn }: DoneStepProps) {
   const visit = describeReservation(reservation);
 
   return (
@@ -102,18 +102,25 @@ function PhoneDone({ reservation, email }: DoneStepProps) {
           >
             Dodaj do kalendarza
           </button>
-          <button
-            type="button"
-            onClick={() => setShowsNote(true)}
-            className="min-h-12 font-bold underline underline-offset-[3px]"
-          >
-            Przełóż lub odwołaj
-          </button>
-          <p role="status" className="text-center text-[14px] empty:hidden">
-            {showsNote && "W demo nie da się jeszcze przełożyć ani odwołać wizyty."}
+          <p className="text-center text-[15px]">
+            <ChangeHint signedIn={signedIn} />
           </p>
         </div>
       </div>
     </main>
+  );
+}
+
+function ChangeHint({ signedIn }: { signedIn: boolean }) {
+  if (!signedIn) return "Żeby zmienić termin, skontaktuj się z salonem.";
+
+  return (
+    <>
+      Termin przełożysz lub odwołasz w{" "}
+      <Link href="/konto" className="font-semibold underline underline-offset-[3px]">
+        Moich wizytach
+      </Link>
+      .
+    </>
   );
 }

@@ -1,16 +1,24 @@
 import { isRecord, isShortText } from "@/lib/parse";
-import { BOOKING_DAYS, type SlotRequest } from "./availability";
+import { BOOKING_DAYS, type Slot, type SlotRequest } from "./availability";
+
+export function parseSlot(input: unknown): Slot | null {
+  if (!isRecord(input)) return null;
+
+  const { start } = input;
+  const date = BOOKING_DAYS.find((day) => day === input.date);
+
+  if (!date || typeof start !== "number" || !Number.isInteger(start)) return null;
+
+  return { date, start };
+}
 
 export function parseSlotRequest(input: unknown): SlotRequest | null {
-  if (!isRecord(input) || !isRecord(input.slot)) return null;
+  if (!isRecord(input)) return null;
 
-  const { salonId, serviceId, staffChoice, slot } = input;
-  const { start } = slot;
-  const date = BOOKING_DAYS.find((day) => day === slot.date);
+  const { salonId, serviceId, staffChoice } = input;
+  const slot = parseSlot(input.slot);
 
   if (!isShortText(salonId) || !isShortText(serviceId) || !isShortText(staffChoice)) return null;
-  if (!date) return null;
-  if (typeof start !== "number" || !Number.isInteger(start)) return null;
 
-  return { salonId, serviceId, staffChoice, slot: { date, start } };
+  return slot && { salonId, serviceId, staffChoice, slot };
 }

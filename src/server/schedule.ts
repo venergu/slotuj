@@ -23,6 +23,7 @@ async function loadBooked(salonId: string): Promise<BookedTime[]> {
       staff: { salonId },
       date: { gte: toDate(TODAY) },
       finishedAt: null,
+      cancelledAt: null,
       OR: [{ heldUntil: null }, { heldUntil: { gt: new Date() } }],
     },
     select: { staffId: true, date: true, startMinute: true, endMinute: true },

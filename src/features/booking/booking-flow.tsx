@@ -84,7 +84,11 @@ function OpenBooking({ start, stripeKey, rivalWaiting }: OpenBookingProps) {
           {booking.problem}
         </p>
       )}
-      <CurrentStep booking={booking} stripeKey={stripeKey} />
+      <CurrentStep
+        booking={booking}
+        stripeKey={stripeKey}
+        signedIn={start.contact !== null}
+      />
     </>
   );
 }
@@ -92,9 +96,10 @@ function OpenBooking({ start, stripeKey, rivalWaiting }: OpenBookingProps) {
 type CurrentStepProps = {
   booking: ReturnType<typeof useBooking>;
   stripeKey: string | null;
+  signedIn: boolean;
 };
 
-function CurrentStep({ booking, stripeKey }: CurrentStepProps) {
+function CurrentStep({ booking, stripeKey, signedIn }: CurrentStepProps) {
   const { state, dispatch, pending, problem, reserve, release, pay } = booking;
   const { step } = state;
 
@@ -116,7 +121,12 @@ function CurrentStep({ booking, stripeKey }: CurrentStepProps) {
 
     case "done":
       return (
-        <DoneStep reservation={step.reservation} email={state.contact.email} dispatch={dispatch} />
+        <DoneStep
+          reservation={step.reservation}
+          email={state.contact.email}
+          signedIn={signedIn}
+          dispatch={dispatch}
+        />
       );
 
     case "choosing":

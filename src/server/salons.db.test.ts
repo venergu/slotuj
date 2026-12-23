@@ -26,6 +26,7 @@ const EWA: Visit = {
   client: "Ewa Lis",
   email: null,
   depositPaid: false,
+  paidByCard: false,
   finished: false,
 };
 

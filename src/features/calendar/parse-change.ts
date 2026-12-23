@@ -37,6 +37,7 @@ function parseVisit(input: unknown): Visit | null {
     client,
     email,
     depositPaid: input.depositPaid === true,
+    paidByCard: false,
     finished: false,
   };
 }

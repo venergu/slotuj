@@ -41,7 +41,7 @@ export type Offer = {
 
 export type Availability = { offer: Offer; busy: readonly StaffTime[] };
 
-type Query = Availability & {
+export type Query = Availability & {
   service: Service;
   staffChoice: StaffChoice;
 };

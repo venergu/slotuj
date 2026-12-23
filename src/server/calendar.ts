@@ -5,9 +5,10 @@ import type { SalonPlan } from "@/features/salon/plan";
 import { Prisma } from "@/generated/prisma/client";
 import { toDate } from "@/lib/dates";
 import { overlaps } from "@/lib/time";
+import { cancelVisit } from "./cancelling";
 import { db } from "./db";
 import { loadPlan } from "./salon";
-import { loadVisits } from "./visits";
+import { BOOKED, loadVisits } from "./visits";
 
 export type SavedChange = {
   problem: string | null;
@@ -18,9 +19,10 @@ export type SavedChange = {
 const EXCLUSION_VIOLATION = "23P01";
 const DEADLOCK_CODE = "P2034";
 const SERVICE_GONE = "Tej usługi już nie ma w cenniku.";
+const NOT_REFUNDED = "Nie udało się zwrócić zaliczki, więc wizyta zostaje. Spróbuj za chwilę.";
 const SLOT_TAKEN = "Ktoś właśnie zajął ten termin. Wybierz inny.";
 
-function lostRace(error: unknown): boolean {
+export function lostRace(error: unknown): boolean {
   if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return false;
 
   return error.code === DEADLOCK_CODE || error.message.includes(EXCLUSION_VIOLATION);
@@ -41,7 +43,36 @@ async function isHeldByClient(visit: Visit): Promise<boolean> {
   );
 }
 
-async function addVisit(visit: Visit): Promise<boolean> {
+async function restoreVisit(salonId: string, visit: Visit): Promise<boolean> {
+  const { count } = await db.visit.updateMany({
+    where: {
+      id: visit.id,
+      staff: { salonId },
+      cancelledAt: { not: null },
+      OR: [{ paymentId: null }, { depositPaid: false }],
+    },
+    data: {
+      staffId: visit.staffId,
+      date: toDate(visit.date),
+      startMinute: visit.start,
+      endMinute: visit.end,
+      cancelledAt: null,
+      refundedAt: null,
+    },
+  });
+
+  return count === 1;
+}
+
+async function addVisit(salonId: string, visit: Visit): Promise<boolean> {
+  try {
+    if (await restoreVisit(salonId, visit)) return true;
+  } catch (error) {
+    if (lostRace(error)) return false;
+
+    throw error;
+  }
+
   const { count } = await db.visit.createMany({
     data: {
       id: visit.id,
@@ -67,7 +98,7 @@ async function addVisit(visit: Visit): Promise<boolean> {
 async function moveVisit(visit: Visit): Promise<boolean> {
   try {
     const { count } = await db.visit.updateMany({
-      where: { id: visit.id, heldUntil: null, finishedAt: null },
+      where: { id: visit.id, ...BOOKED, finishedAt: null },
       data: { staffId: visit.staffId, startMinute: visit.start, endMinute: visit.end },
     });
 
@@ -90,8 +121,9 @@ async function save(salonId: string, change: Change): Promise<string | null> {
   if (!planned.ok) return planned.problem;
 
   if (change.kind === "cancel") {
-    await db.visit.deleteMany({ where: { id: change.id, heldUntil: null, finishedAt: null } });
-    return null;
+    const result = await cancelVisit({ visit: { id: change.id }, refund: true });
+
+    return result === "notRefunded" ? NOT_REFUNDED : null;
   }
 
   const changedId = change.kind === "add" ? change.visit.id : change.id;
@@ -105,7 +137,7 @@ async function save(salonId: string, change: Change): Promise<string | null> {
 
   if (await isHeldByClient(visit)) return "Klient właśnie rezerwuje ten termin przez internet.";
 
-  const saved = change.kind === "add" ? await addVisit(visit) : await moveVisit(visit);
+  const saved = change.kind === "add" ? await addVisit(salonId, visit) : await moveVisit(visit);
 
   return saved ? null : SLOT_TAKEN;
 }

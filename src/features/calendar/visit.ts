@@ -15,5 +15,6 @@ export type Visit = {
   client: string;
   email: string | null;
   depositPaid: boolean;
+  paidByCard: boolean;
   finished: boolean;
 };

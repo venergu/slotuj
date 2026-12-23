@@ -11,7 +11,7 @@ export type Change =
 
 type PlannedChange =
   | { ok: false; problem: string }
-  | { ok: true; visits: readonly Visit[]; undo: Change; text: string };
+  | { ok: true; visits: readonly Visit[]; undo: Change | null; text: string };
 
 function refuse(problem: string): PlannedChange {
   return { ok: false, problem };
@@ -48,8 +48,10 @@ export function planChange(
     return {
       ok: true,
       visits: visits.filter(({ id }) => id !== visit.id),
-      undo: { kind: "add", visit },
-      text: "Wizyta odwołana. Okienko znów świeci.",
+      undo: visit.paidByCard ? null : { kind: "add", visit },
+      text: visit.paidByCard
+        ? `Wizyta odwołana. Zaliczka ${visit.deposit} zł wraca na kartę.`
+        : "Wizyta odwołana. Okienko znów świeci.",
     };
   }
 

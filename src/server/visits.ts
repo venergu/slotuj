@@ -20,6 +20,8 @@ import { findSalon, toSalonInfo } from "./salon";
 
 const BY_TIME: Prisma.VisitOrderByWithRelationInput[] = [{ date: "asc" }, { startMinute: "asc" }];
 
+export const BOOKED = { heldUntil: null, cancelledAt: null } as const;
+
 export type HoldResult =
   | { kind: "held"; visitId: string; reservation: Reservation }
   | { kind: "taken"; availability: Availability };
@@ -47,20 +49,26 @@ function toVisit(row: Prisma.VisitGetPayload<object>): Visit {
     client: row.clientName ?? "Klient bez nazwiska",
     email: row.clientEmail,
     depositPaid: row.depositPaid,
+    paidByCard: row.depositPaid && row.paymentId !== null,
     finished: row.finishedAt !== null,
   };
 }
 
 export async function loadVisits(filter: VisitFilter): Promise<Visit[]> {
   const rows = await db.visit.findMany({
-    where: { heldUntil: null, ...toCondition(filter) },
+    where: { ...BOOKED, ...toCondition(filter) },
     orderBy: BY_TIME,
   });
 
   return rows.map(toVisit);
 }
 
-export type ClientVisit = Visit & { salon: SalonInfo; staffName: string };
+export type ClientVisit = Visit & {
+  salon: SalonInfo;
+  staffName: string;
+  cancelled: boolean;
+  refunded: boolean;
+};
 
 export async function loadClientVisits(clientId: string): Promise<ClientVisit[]> {
   const rows = await db.visit.findMany({
@@ -73,12 +81,16 @@ export async function loadClientVisits(clientId: string): Promise<ClientVisit[]>
     ...toVisit(row),
     salon: toSalonInfo(row.staff.salon),
     staffName: row.staff.name,
+    cancelled: row.cancelledAt !== null,
+    refunded: row.refundedAt !== null,
   }));
 }
 
-export async function loadBusyTimes(salonId?: string): Promise<StaffTime[]> {
+export async function loadBusyTimes(salonId?: string, exceptId?: string): Promise<StaffTime[]> {
   const rows = await db.visit.findMany({
     where: {
+      id: { not: exceptId },
+      cancelledAt: null,
       staff: { salonId },
       date: { in: BOOKING_DAYS.map(toDate) },
       OR: [{ heldUntil: null }, { heldUntil: { gt: new Date() } }],
@@ -94,8 +106,14 @@ export async function loadBusyTimes(salonId?: string): Promise<StaffTime[]> {
   }));
 }
 
-export async function findAvailability(salonId: string): Promise<Availability | null> {
-  const [found, busy] = await Promise.all([findSalon(salonId), loadBusyTimes(salonId)]);
+export async function findAvailability(
+  salonId: string,
+  exceptId?: string,
+): Promise<Availability | null> {
+  const [found, busy] = await Promise.all([
+    findSalon(salonId),
+    loadBusyTimes(salonId, exceptId),
+  ]);
 
   return found && { offer: buildOffer(found.salon, found.plan), busy };
 }
@@ -174,7 +192,7 @@ export async function releaseHold(visitId: string): Promise<void> {
 
 export async function finishVisit(visitId: string, staffId: StaffId): Promise<boolean> {
   const { count } = await db.visit.updateMany({
-    where: { id: visitId, staffId, heldUntil: null, finishedAt: null },
+    where: { id: visitId, staffId, ...BOOKED, finishedAt: null },
     data: { finishedAt: new Date() },
   });
 

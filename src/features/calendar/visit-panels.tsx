@@ -1,4 +1,4 @@
-import type { Dispatch, FormEvent, ReactNode } from "react";
+import { useState, type Dispatch, type FormEvent, type ReactNode } from "react";
 import { buttonClass } from "@/components/button";
 import { Field, SelectField } from "@/components/field";
 import { CardHeading } from "@/components/panel-heading";
@@ -66,14 +66,50 @@ export function VisitDetails({ plan, visit, onChange }: VisitDetailsProps) {
         ))}
       </SelectField>
 
+      <CancelButton
+        key={id}
+        refund={visit.paidByCard ? visit.deposit : 0}
+        onCancel={() => onChange({ kind: "cancel", id })}
+      />
+    </section>
+  );
+}
+
+type CancelButtonProps = { refund: number; onCancel: () => void };
+
+function CancelButton({ refund, onCancel }: CancelButtonProps) {
+  const [asking, setAsking] = useState(false);
+
+  if (!asking) {
+    return (
       <button
         type="button"
-        onClick={() => onChange({ kind: "cancel", id })}
+        onClick={() => (refund > 0 ? setAsking(true) : onCancel())}
         className={buttonClass({ variant: "danger" })}
       >
         Odwołaj wizytę
       </button>
-    </section>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="font-semibold">
+        Zaliczka {refund} zł wróci na kartę klienta. Tego nie da się cofnąć.
+      </p>
+      <div className="flex gap-2">
+        <button type="button" onClick={onCancel} className={buttonClass({ variant: "danger" })}>
+          Odwołaj i zwróć
+        </button>
+        <button
+          type="button"
+          onClick={() => setAsking(false)}
+          className={buttonClass({ variant: "quiet" })}
+        >
+          Zostaw
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -132,6 +168,7 @@ export function NewVisitForm({ plan, date, draft, dispatch, onChange }: NewVisit
       client: client.trim(),
       email: null,
       depositPaid: false,
+      paidByCard: false,
       finished: false,
     };
 

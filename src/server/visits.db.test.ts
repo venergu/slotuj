@@ -81,6 +81,7 @@ describe("finishing a booking", () => {
         client: "Adam Nowak",
         email: "adam@example.com",
         depositPaid: true,
+        paidByCard: false,
         finished: false,
       },
     ]);

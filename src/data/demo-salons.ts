@@ -348,6 +348,7 @@ function fillShift({ plan, member, date, busyness }: FillQuery, seed: number) {
       client: CLIENTS[Math.floor(seededRandom(step + 300) * CLIENTS.length)],
       email: null,
       depositPaid: service.deposit > 0,
+      paidByCard: false,
       finished: false,
     });
     start = end;

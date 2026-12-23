@@ -19,7 +19,8 @@ Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10
 | `/salon/[salon]/zajety-termin` | The same booking, but someone else takes the slot first |
 | `/demo` | Demo entry with three roles |
 | `/rejestracja`, `/logowanie` | Creating a client account and signing in |
-| `/konto` | A client's visits and password |
+| `/konto` | A client's visits, cancelling them, and the password |
+| `/konto/przeloz/[visit]` | Moving a visit to another slot or person |
 | `/moj-dzien` | An employee's day, made for a phone |
 | `/moj-dzien/grafik` | Their shifts for this week and the next |
 | `/moj-dzien/urlop` | Asking for leave and following the answer |
@@ -78,6 +79,17 @@ Without Stripe keys the payment step is a mock-up: the card is a sample and noth
 - A visit is booked only after the server hears from Stripe that the money arrived. The browser asks for that right after paying, and a webhook does the same when the client closes the page.
 - When the hold runs out or the client changes the slot, the payment is cancelled. If the money still arrives too late, it is refunded.
 
+## Cancelling and moving
+
+A signed-in client can cancel a visit until it starts, and move it until 24 hours before. The price and the paid deposit stay with a moved visit.
+
+- Cancelling at least 24 hours before gives the whole deposit back to the card. Later the deposit stays with the salon, and the app says so before the client confirms.
+- When the owner cancels, the deposit always goes back.
+- The refund goes first. If Stripe refuses it, the visit stays, so a client never loses both the visit and the money. Trying again never refunds twice.
+- Cancelled visits stay in the database, but they no longer block the slot: the exclusion constraint skips them.
+
+## Stripe webhook
+
 The webhook lives at `/api/stripe/webhook` and needs `STRIPE_WEBHOOK_SECRET`. To try it on your computer, use the Stripe CLI, which prints that secret:
 
 ```bash
@@ -122,8 +134,6 @@ One known gap: checking visits and saving a shift are two steps, so a client who
 - Closing the gap between changing a shift and booking at the same moment
 - Opening your own salon and managing its team
 - Email verification, password reset and Google sign-in
-- Rescheduling and cancelling a visit by the client
-- Refunding the deposit when a visit is cancelled
 - Real confirmation emails
 
 ## Stack
