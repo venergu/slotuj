@@ -7,12 +7,17 @@ import { Field } from "@/components/field";
 import { PasswordField } from "@/components/password-field";
 import { HOME } from "@/lib/roles";
 import { authClient } from "./auth-client";
+import { GoogleButton } from "./google-button";
 import { useAccountRequest } from "./use-account-request";
 
-export function AccountForm({ clientGoesTo = HOME.client }: { clientGoesTo?: Route }) {
+type AccountFormProps = { clientGoesTo?: Route; signIn?: Route; problem?: string | null };
+
+export function AccountForm(props: AccountFormProps) {
+  const { clientGoesTo = HOME.client, signIn = "/logowanie", problem = null } = props;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const { note, setNote, pending, send } = useAccountRequest();
+  const request = useAccountRequest(problem);
+  const { note, setNote, pending, send } = request;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -36,13 +41,7 @@ export function AccountForm({ clientGoesTo = HOME.client }: { clientGoesTo?: Rou
 
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-4">
-      <button
-        type="button"
-        onClick={() => setNote("Logowanie przez Google nie jest jeszcze podłączone.")}
-        className="min-h-13 rounded-lg border-[1.5px] border-wall bg-white font-bold"
-      >
-        Zaloguj przez Google
-      </button>
+      <GoogleButton goTo={clientGoesTo} signIn={signIn} request={request} />
       <Field
         label="E-mail"
         type="email"

@@ -1,6 +1,6 @@
 import { CancelledEmail, type CancelledBy } from "@/emails/cancelled-email";
 import { EmailDocument } from "@/emails/parts";
-import { VisitEmail } from "@/emails/visit-email";
+import { VisitEmail, type VisitEmailNews } from "@/emails/visit-email";
 import type { Reservation } from "@/features/booking/availability";
 import { describeSlot } from "@/features/booking/reservation-text";
 import { toIsoDate } from "@/lib/dates";
@@ -9,7 +9,13 @@ import { db } from "./db";
 import { sendEmail, sendLater, type Email } from "./email";
 import { toSalonInfo } from "./salon";
 
-export type VisitNews = "booked" | "moved" | { cancelledBy: CancelledBy };
+export type VisitNews = VisitEmailNews | { cancelledBy: CancelledBy };
+
+const SUBJECTS: Record<VisitEmailNews, string> = {
+  booked: "Potwierdzenie",
+  moved: "Nowy termin",
+  reminder: "Jutro wizyta",
+};
 
 export async function findReservation(visitId: string) {
   const row = await db.visit.findFirst({
@@ -39,7 +45,10 @@ export async function findReservation(visitId: string) {
   return { row, reservation };
 }
 
-async function writeVisitEmail(visitId: string, news: VisitNews): Promise<Email | null> {
+export async function writeVisitEmail(
+  visitId: string,
+  news: VisitNews,
+): Promise<Email | null> {
   const found = await findReservation(visitId);
 
   if (!found?.row.clientEmail) return null;
@@ -71,7 +80,7 @@ async function writeVisitEmail(visitId: string, news: VisitNews): Promise<Email 
 
   if (row.cancelledAt) return null;
 
-  const subject = `${news === "moved" ? "Nowy termin" : "Potwierdzenie"}: ${when}`;
+  const subject = `${SUBJECTS[news]}: ${when}`;
 
   return {
     to,
@@ -84,7 +93,7 @@ async function writeVisitEmail(visitId: string, news: VisitNews): Promise<Email 
           calendarUrl={siteUrl(`/api/visits/${visitId}/calendar`)}
           manageUrl={siteUrl(row.clientId ? "/konto" : "/rejestracja")}
           hasAccount={row.clientId !== null}
-          moved={news === "moved"}
+          news={news}
         />
       </EmailDocument>
     ),

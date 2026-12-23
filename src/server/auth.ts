@@ -3,12 +3,15 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { SHORTEST_PASSWORD } from "@/features/account/password";
+import { readGoogleKeys } from "@/lib/google-keys";
 import { sendAddressCheck, sendPasswordReset } from "./account-emails";
 import { claimVisits } from "./claim-visits";
 import { db } from "./db";
 
 const TOKEN_LIFETIME = 5 * 60;
 const LONGEST_NAME = 100;
+
+const googleKeys = readGoogleKeys(process.env);
 
 const UNUSED_PATHS = [
   "/list-sessions",
@@ -17,6 +20,12 @@ const UNUSED_PATHS = [
   "/revoke-other-sessions",
   "/update-session",
   "/update-user",
+  "/link-social",
+  "/unlink-account",
+  "/list-accounts",
+  "/account-info",
+  "/get-access-token",
+  "/refresh-token",
 ];
 
 async function isPersonal(id: string): Promise<boolean> {
@@ -30,6 +39,10 @@ const keepSharedPasswords = createAuthMiddleware(async (context) => {
 
   if (!session || session.user.shared) throw new APIError("FORBIDDEN");
 });
+
+function nameFromGoogle(profile: { name?: string; email: string }): string {
+  return (profile.name?.trim() || profile.email.split("@")[0]).slice(0, LONGEST_NAME);
+}
 
 export const auth = betterAuth({
   database: prismaAdapter(db, { provider: "postgresql" }),
@@ -48,6 +61,16 @@ export const auth = betterAuth({
     },
     afterEmailVerification: claimVisits,
   },
+  socialProviders: googleKeys
+    ? {
+        google: {
+          ...googleKeys,
+          prompt: "select_account",
+          mapProfileToUser: (profile) => ({ name: nameFromGoogle(profile) }),
+        },
+      }
+    : {},
+  account: { encryptOAuthTokens: true },
   session: { cookieCache: { enabled: true, strategy: "jwt", maxAge: TOKEN_LIFETIME } },
   user: {
     additionalFields: {

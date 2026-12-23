@@ -107,6 +107,7 @@ export async function moveOwnVisit(
         date: toDate(slot.date),
         startMinute: slot.start,
         endMinute: slot.start + service.minutes,
+        remindedAt: null,
       },
     });
 

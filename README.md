@@ -86,6 +86,16 @@ A forgotten password is changed with a link that works once, for an hour, and si
 
 The seed creates two demo accounts, `olga@example.com` (owner) and `kuba@example.com` (employee), with the password from `DEMO_PASSWORD`. Both work at Zakład Brzytwa. The demo buttons at `/demo` sign in to them. Anyone can use those buttons, so their passwords and the public details of their salon cannot be changed. Leave `DEMO_PASSWORD` empty and skip the seed when the data is real.
 
+### Google
+
+To turn on Google sign-in, create an OAuth client of the type "Web application" in the [Google Cloud console](https://console.cloud.google.com/auth/clients) and put its ID and secret into `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Add this redirect address there, and the same path on your own domain later:
+
+```text
+http://localhost:3000/api/auth/callback/google
+```
+
+Without the keys the button says that Google is not connected. A Google account joins an existing one with the same email only when that email was confirmed before, so nobody can sign up with someone else's address and wait for them. Otherwise the person signs in with the password first and confirms the address. Google tokens are stored encrypted.
+
 ## Payments
 
 Without Stripe keys the payment step is a mock-up: the card is a sample and nothing leaves the app. To pay through Stripe, copy the two test keys from the [Stripe dashboard](https://dashboard.stripe.com/test/apikeys) into `.env` as `STRIPE_SECRET_KEY` and `STRIPE_PUBLISHABLE_KEY`, restart the app and use the card `4242 4242 4242 4242`. The app refuses live keys.
@@ -96,7 +106,7 @@ Without Stripe keys the payment step is a mock-up: the card is a sample and noth
 
 ## Emails
 
-The app sends a confirmation, a note about a moved or cancelled visit, a link to confirm the address and a link to set a new password.
+The app sends a confirmation, a note about a moved or cancelled visit, a reminder the day before, a link to confirm the address and a link to set a new password.
 
 - With `RESEND_API_KEY` empty, emails are saved as HTML files in `EMAIL_FOLDER` and the path is printed in the terminal. Open the file to click its links. With both empty, nothing is sent and the screens do not promise any email.
 - To send for real, put a key from [Resend](https://resend.com/api-keys) into `.env` as `RESEND_API_KEY`. Without your own domain, Resend delivers only to the address of your Resend account.
@@ -105,6 +115,14 @@ The app sends a confirmation, a note about a moved or cancelled visit, a link to
 Emails leave after the response, so a slow mail server does not hold up a booking. A failed attempt is repeated twice with the same idempotency key, so the client does not get two copies. If all three fail, the error goes to the log and the email is lost: there is no queue yet.
 
 When the owner moves a visit in the calendar, the client is told only after the owner presses "Wyślij klientowi ten termin", so trying out a few hours does not send a few emails.
+
+### Reminders
+
+`npm run reminders` writes to everyone who has a visit the next day. Each visit is reminded about once, even when two runs overlap, and an email that could not be sent is tried again on the next run. Moving a visit to another day brings a new reminder.
+
+Nothing starts this by itself, so on a server run it once a day. A scheduler that can only open an address can call `/api/reminders` with the header `Authorization: Bearer <CRON_SECRET>`. Without `CRON_SECRET` in `.env` that address stays off.
+
+"The next day" follows the fixed demo date in `src/data/salon.ts`, like the rest of the app.
 
 ## Cancelling and moving
 
@@ -159,8 +177,7 @@ One known gap: checking visits and saving a shift are two steps, so a client who
 
 - Closing the gap between changing a shift and booking at the same moment
 - Paying deposits out to salons
-- Google sign-in
-- Reminders the day before a visit
+- Real dates instead of the fixed demo day
 
 ## Stack
 

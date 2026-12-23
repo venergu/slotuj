@@ -4,8 +4,9 @@ import { cache } from "react";
 import type { StaffId } from "@/data/salon";
 import { HOME } from "@/lib/roles";
 import { auth } from "./auth";
+import { db } from "./db";
 
-type Owner = { role: "owner"; name: string; salonId: string; shared: boolean };
+type Owner = { role: "owner"; id: string; name: string; salonId: string; shared: boolean };
 type Employee = { role: "employee"; name: string; salonId: string; staffId: StaffId };
 export type Client = {
   role: "client";
@@ -28,7 +29,7 @@ export const getUser = cache(async (): Promise<Owner | Employee | Client | null>
   if (role === "client") return { role, id, name, email, emailVerified };
 
   if (!salonId) return null;
-  if (role === "owner") return { role, name, salonId, shared };
+  if (role === "owner") return { role, id, name, salonId, shared };
 
   return staffId ? { role: "employee", name, salonId, staffId } : null;
 });
@@ -64,4 +65,8 @@ export async function requireClient(): Promise<Client> {
   if (user.role !== "client") redirect(HOME[user.role]);
 
   return user;
+}
+
+export async function hasPassword(userId: string): Promise<boolean> {
+  return (await db.account.count({ where: { userId, providerId: "credential" } })) > 0;
 }

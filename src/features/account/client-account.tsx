@@ -4,7 +4,7 @@ import { PRODUCT_NAME } from "@/data/salon";
 import type { ClientVisit } from "@/server/visits";
 import { AddressCheck } from "./address-check";
 import { ClientVisits } from "./client-visits";
-import { PasswordForm } from "./password-form";
+import { PasswordSettings } from "./password-settings";
 import { SignOutButton } from "./sign-out-button";
 
 type ClientAccountProps = {
@@ -12,11 +12,12 @@ type ClientAccountProps = {
   email: string;
   needsCheck: boolean;
   linkFailed: boolean;
+  hasPassword: boolean;
   visits: readonly ClientVisit[];
 };
 
 export function ClientAccount(props: ClientAccountProps) {
-  const { name, email, needsCheck, linkFailed, visits } = props;
+  const { name, email, needsCheck, linkFailed, hasPassword, visits } = props;
 
   return (
     <div className="mx-auto flex max-w-[1200px] flex-col px-5 pb-14 md:px-6">
@@ -47,7 +48,7 @@ export function ClientAccount(props: ClientAccountProps) {
 
         <section className="flex flex-col gap-4 border-t-[1.5px] border-line pt-8">
           <h2 className="text-[20px] font-bold">Hasło</h2>
-          <PasswordForm />
+          <PasswordSettings hasPassword={hasPassword} />
         </section>
       </main>
     </div>

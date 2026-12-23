@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ClientAccount } from "@/features/account/client-account";
 import { canSendEmails } from "@/server/email";
-import { requireClient } from "@/server/session";
+import { hasPassword, requireClient } from "@/server/session";
 import { loadClientVisits } from "@/server/visits";
 
 export const metadata: Metadata = { title: "Moje wizyty" };
@@ -15,6 +15,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/konto">)
       email={client.email}
       needsCheck={!client.emailVerified && canSendEmails()}
       linkFailed={error !== undefined}
+      hasPassword={await hasPassword(client.id)}
       visits={await loadClientVisits(client.id)}
     />
   );

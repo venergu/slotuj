@@ -8,6 +8,7 @@ import { PasswordField } from "@/components/password-field";
 import { HOME } from "@/lib/roles";
 import { findContactProblem } from "../booking/contact";
 import { authClient } from "./auth-client";
+import { GoogleButton } from "./google-button";
 import { findPasswordProblem, SHORTEST_PASSWORD } from "./password";
 import { useAccountRequest } from "./use-account-request";
 
@@ -22,7 +23,8 @@ export function SignUpForm({ goTo = HOME.client, signIn = "/logowanie" }: SignUp
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const { note, setNote, pending, send } = useAccountRequest();
+  const request = useAccountRequest();
+  const { note, setNote, pending, send } = request;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -42,6 +44,7 @@ export function SignUpForm({ goTo = HOME.client, signIn = "/logowanie" }: SignUp
 
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-4">
+      <GoogleButton goTo={goTo} signIn={signIn} request={request} />
       <Field
         label="Imię i nazwisko"
         autoComplete="name"

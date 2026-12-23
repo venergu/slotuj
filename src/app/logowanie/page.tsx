@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Loading } from "@/components/loading";
 import { AccountForm } from "@/features/account/account-form";
 import { AccountFrame } from "@/features/account/entry-frame";
+import { describeGoogleProblem } from "@/features/account/google";
 import { isInvitationToken } from "@/lib/invitation-token";
 
 export const metadata: Metadata = { title: "Logowanie", referrer: "no-referrer" };
@@ -20,13 +21,21 @@ export default function SignInPage({ searchParams }: PageInput) {
 }
 
 type Search = Awaited<PageInput["searchParams"]>;
+type Paths = { clientGoesTo?: Route; signIn?: Route };
 
-function chooseTarget({ cel, zaproszenie }: Search): Route | undefined {
-  if (isInvitationToken(zaproszenie)) return `/zaproszenie/${zaproszenie}`;
+function choosePaths({ cel, zaproszenie }: Search): Paths {
+  if (isInvitationToken(zaproszenie)) {
+    return {
+      clientGoesTo: `/zaproszenie/${zaproszenie}`,
+      signIn: `/logowanie?zaproszenie=${zaproszenie}`,
+    };
+  }
 
-  return cel === "salon" ? "/zaloz-salon" : undefined;
+  return cel === "salon" ? { clientGoesTo: "/zaloz-salon", signIn: "/logowanie?cel=salon" } : {};
 }
 
 async function SignIn({ searchParams }: Pick<PageInput, "searchParams">) {
-  return <AccountForm clientGoesTo={chooseTarget(await searchParams)} />;
+  const search = await searchParams;
+
+  return <AccountForm {...choosePaths(search)} problem={describeGoogleProblem(search.error)} />;
 }

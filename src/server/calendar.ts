@@ -59,6 +59,7 @@ async function restoreVisit(salonId: string, visit: Visit): Promise<boolean> {
       endMinute: visit.end,
       cancelledAt: null,
       refundedAt: null,
+      remindedAt: null,
     },
   });
 

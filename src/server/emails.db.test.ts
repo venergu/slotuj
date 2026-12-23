@@ -7,7 +7,9 @@ import { auth } from "./auth";
 import { changeVisits } from "./calendar";
 import { cancelOwnVisit, moveOwnVisit } from "./client-visits";
 import { db } from "./db";
+import { GET as callReminders } from "@/app/api/reminders/route";
 import { confirmWithoutCard } from "./payments";
+import { sendReminders } from "./reminders";
 import { NEIGHBOUR_ID, resetSalon, SALON_ID } from "./test-salon";
 import { sendCurrentTerm } from "./visit-emails";
 import { holdSlot, loadClientVisits, loadVisits } from "./visits";
@@ -157,6 +159,65 @@ describe("emails about a visit", () => {
     expect(await sendCurrentTerm(NEIGHBOUR_ID, id)).toBe(false);
     expect(await sendCurrentTerm(SALON_ID, id)).toBe(true);
     expect((await readEmails(2))[1]).toContain("Nowy termin: Czwartek 14 stycznia, 15:00");
+  });
+});
+
+describe("reminders", () => {
+  it("go out once, only for tomorrow, even when two runs overlap", async () => {
+    await book();
+    const later = await book(null, "jan@example.com", 960);
+
+    await db.visit.update({ where: { id: later }, data: { date: new Date("2027-01-15") } });
+    await readEmails(2);
+
+    const sent = await Promise.all([sendReminders(), sendReminders()]);
+
+    expect(sent.toSorted()).toEqual([0, 1]);
+    const reminder = (await readEmails(3))[2];
+
+    expect(reminder).toContain("<title>Jutro wizyta: Czwartek 14 stycznia, 14:30</title>");
+    expect(reminder).toContain("do zobaczenia jutro");
+    expect(await sendReminders()).toBe(0);
+  });
+
+  it("skip cancelled visits, and come back after a move", async () => {
+    const clientId = await signUp();
+    const id = await book(clientId);
+
+    await db.visit.update({ where: { id }, data: { remindedAt: new Date() } });
+    await moveOwnVisit(clientId, { id, staffChoice: "kuba", slot: { date: DAY, start: 960 } });
+    expect(await sendReminders()).toBe(1);
+
+    const other = await book(null, "jan@example.com", 870);
+
+    await cancelOwnVisit(clientId, id);
+    await changeVisits(SALON_ID, DAY, { kind: "cancel", id: other });
+    expect(await sendReminders()).toBe(0);
+  });
+
+  it("are tried again when sending failed", async () => {
+    await book();
+    await readEmails(1);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    process.env.EMAIL_FOLDER = "/dev/null/nowhere";
+
+    expect(await sendReminders()).toBe(0);
+
+    process.env.EMAIL_FOLDER = folder;
+    expect(await sendReminders()).toBe(1);
+  });
+
+  it("start from the web only with the right secret", async () => {
+    const call = (authorization: string) =>
+      callReminders(new Request(`${SITE}/api/reminders`, { headers: { authorization } }));
+
+    vi.stubEnv("CRON_SECRET", "");
+    expect((await call("Bearer ")).status).toBe(503);
+
+    vi.stubEnv("CRON_SECRET", "tajne");
+    expect((await call("Bearer zgaduje")).status).toBe(401);
+    expect(await (await call("Bearer tajne")).json()).toEqual({ sent: 0 });
+    vi.unstubAllEnvs();
   });
 });
 

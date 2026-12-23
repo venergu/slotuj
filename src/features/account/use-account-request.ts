@@ -12,8 +12,8 @@ function describeProblem(status: number, refusals: Refusals): string {
   return refusals[status] ?? refusals.other;
 }
 
-export function useAccountRequest() {
-  const [note, setNote] = useState<string | null>(null);
+export function useAccountRequest(firstNote: string | null = null) {
+  const [note, setNote] = useState(firstNote);
   const [pending, setPending] = useState(false);
 
   async function send<Data>(
