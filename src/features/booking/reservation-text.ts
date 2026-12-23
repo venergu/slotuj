@@ -30,6 +30,6 @@ export function describeReservation({ serviceId, staffId, slot }: Reservation) {
     staffWithTime: describeStaffAndTime(staffId, serviceId),
     deposit: service.deposit,
     rest: service.price - service.deposit,
-    refundDeadline: `${weekdayOf(dayBefore).genitive} ${formatDayMonth(dayBefore)}, godz. ${formatTime(slot.start)}`,
+    refundDeadline: `${weekdayOf(dayBefore).genitive} ${formatDayMonth(dayBefore)}, godz.\u00a0${formatTime(slot.start)}`,
   };
 }

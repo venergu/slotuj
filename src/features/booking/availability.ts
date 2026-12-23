@@ -1,5 +1,6 @@
 import {
   NOW,
+  OPENING,
   SERVICES,
   STAFF_IDS,
   TODAY,
@@ -7,7 +8,9 @@ import {
   type StaffId,
 } from "@/data/salon";
 import type { IsoDate } from "@/lib/dates";
+import { freeStarts } from "@/lib/free-starts";
 import { seededRandom } from "@/lib/seeded-random";
+import { overlaps, type TimeRange } from "@/lib/time";
 
 export type StaffChoice = StaffId | "any";
 export type Slot = { date: IsoDate; start: number };
@@ -30,8 +33,6 @@ export const BOOKING_DAYS: readonly BookingDay[] = [
   { date: "2027-01-19", closes: 1140 },
 ];
 
-const OPENS = 600;
-const LAST_CLOSING = 1140;
 const SHORTEST_STEP = 45;
 const MINUTES_IN_DAY = 1440;
 
@@ -51,25 +52,26 @@ export function isSameSlot(a: Slot, b: Slot): boolean {
 
 export function slotStarts(serviceId: ServiceId): number[] {
   const { minutes } = SERVICES[serviceId];
-  const step = Math.max(SHORTEST_STEP, minutes);
-  const starts: number[] = [];
 
-  for (let start = OPENS; start + minutes <= LAST_CLOSING; start += step) {
-    starts.push(start);
-  }
-
-  return starts;
+  return freeStarts({
+    shift: OPENING,
+    busy: [],
+    minutes,
+    step: Math.max(SHORTEST_STEP, minutes),
+  });
 }
 
-function isTaken(staffId: StaffId, slot: Slot, minutes: number, taken: readonly Reservation[]) {
-  return taken.some((reservation) => {
-    if (reservation.staffId !== staffId || reservation.slot.date !== slot.date) return false;
+function visitRange({ start }: Slot, serviceId: ServiceId): TimeRange {
+  return { start, end: start + SERVICES[serviceId].minutes };
+}
 
-    const takenStart = reservation.slot.start;
-    const takenEnd = takenStart + SERVICES[reservation.serviceId].minutes;
-
-    return slot.start < takenEnd && slot.start + minutes > takenStart;
-  });
+function isTaken(staffId: StaffId, slot: Slot, { serviceId, taken }: Query): boolean {
+  return taken.some(
+    (reservation) =>
+      reservation.staffId === staffId &&
+      reservation.slot.date === slot.date &&
+      overlaps(visitRange(slot, serviceId), visitRange(reservation.slot, reservation.serviceId)),
+  );
 }
 
 function isOpenInDemo(staffId: StaffId, slot: Slot): boolean {
@@ -90,7 +92,7 @@ function isStaffFree(staffId: StaffId, slot: Slot, query: Query): boolean {
   if (!day || slot.start + minutes > day.closes) return false;
   if (slot.date === TODAY && slot.start <= NOW) return false;
   if (DAYS_OFF[staffId] === slot.date) return false;
-  if (isTaken(staffId, slot, minutes, query.taken)) return false;
+  if (isTaken(staffId, slot, query)) return false;
 
   return isOpenInDemo(staffId, slot);
 }
