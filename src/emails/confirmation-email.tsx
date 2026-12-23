@@ -13,6 +13,7 @@ const button: CSSProperties = {
   borderRadius: 8,
   fontWeight: 700,
   lineHeight: "49px",
+  marginBottom: 8,
   textDecoration: "none",
 };
 
@@ -42,19 +43,19 @@ export function ConfirmationEmail({
 
   return (
     <div style={{ color: "#14211F", fontFamily: BODY_FONT, fontSize: 16, lineHeight: 1.45 }}>
-      <div style={{ background: "#12302E", padding: "32px 40px 0" }}>
+      <div style={{ background: "#12302E", padding: "32px 7.15% 0" }}>
         <div
           style={{
             background: "#FFC92E",
             borderRadius: "44px 44px 0 0",
-            padding: "44px 32px 24px",
+            padding: "44px 6.7% 24px",
           }}
         >
           <div style={{ fontSize: 18, fontWeight: 600, marginBottom: 4 }}>{visit.day}</div>
           <div
             style={{
               fontFamily: DISPLAY_FONT,
-              fontSize: 108,
+              fontSize: "clamp(64px, 19vw, 108px)",
               fontWeight: 700,
               letterSpacing: "-0.05em",
               lineHeight: 0.95,
@@ -65,7 +66,7 @@ export function ConfirmationEmail({
         </div>
       </div>
 
-      <div style={{ background: "#FFFFFF", padding: "32px 40px 36px" }}>
+      <div style={{ background: "#FFFFFF", padding: "32px 7.15% 36px" }}>
         <h1
           style={{
             fontFamily: DISPLAY_FONT,
@@ -78,7 +79,7 @@ export function ConfirmationEmail({
         >
           {firstName}, okienko jest Twoje
         </h1>
-        <table style={{ borderCollapse: "collapse", marginBottom: 18, width: "100%" }}>
+        <table style={{ borderCollapse: "collapse", marginBottom: 14, width: "100%" }}>
           <tbody>
             {details.map(([label, value]) => (
               <tr key={label}>
@@ -90,7 +91,7 @@ export function ConfirmationEmail({
                     padding: "0 16px 8px 0",
                     textAlign: "left",
                     verticalAlign: "top",
-                    width: 166,
+                    width: "34.6%",
                   }}
                 >
                   {label}
@@ -109,7 +110,7 @@ export function ConfirmationEmail({
         <a href={manageUrl} style={{ ...button, color: "#12302E" }}>
           Przełóż lub odwołaj
         </a>
-        <p style={{ color: "#51625F", fontSize: 15, margin: "22px 0 0" }}>
+        <p style={{ color: "#51625F", fontSize: 15, margin: "14px 0 0" }}>
           Zwrócimy całą zaliczkę, jeśli odwołasz do {visit.refundDeadline}.
         </p>
       </div>

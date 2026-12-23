@@ -13,7 +13,7 @@ const RESERVATION: Reservation = {
 
 export default function EmailPreviewPage() {
   return (
-    <main className="mx-auto max-w-[640px] px-10 py-8">
+    <main className="mx-auto max-w-[640px] px-4 py-8 sm:px-10">
       <div className="flex flex-col pb-5 text-[15px]">
         <strong className="text-[18px]">Potwierdzenie: czwartek 14 stycznia, 14:30</strong>
         <span className="text-muted">{SALON.name} do adam@example.com</span>
