@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Field } from "@/components/field";
+import { PasswordField } from "@/components/password-field";
 import { HOME } from "@/lib/roles";
 import { findContactProblem } from "../booking/contact";
 import { authClient } from "./auth-client";
@@ -52,9 +53,8 @@ export function SignUpForm() {
         value={email}
         onChange={(event) => setEmail(event.target.value)}
       />
-      <Field
+      <PasswordField
         label={`Hasło, co najmniej ${SHORTEST_PASSWORD} znaków`}
-        type="password"
         autoComplete="new-password"
         value={password}
         onChange={(event) => setPassword(event.target.value)}

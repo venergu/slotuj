@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Field } from "@/components/field";
+import { PasswordField } from "@/components/password-field";
 import { HOME } from "@/lib/roles";
 import { authClient } from "./auth-client";
 import { useAccountRequest } from "./use-account-request";
@@ -44,9 +45,8 @@ export function AccountForm() {
         value={email}
         onChange={(event) => setEmail(event.target.value)}
       />
-      <Field
+      <PasswordField
         label="Hasło"
-        type="password"
         autoComplete="current-password"
         value={password}
         onChange={(event) => setPassword(event.target.value)}

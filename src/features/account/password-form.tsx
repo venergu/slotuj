@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { buttonClass } from "@/components/button";
-import { Field } from "@/components/field";
+import { PasswordField } from "@/components/password-field";
 import { authClient } from "./auth-client";
 import { findPasswordProblem, SHORTEST_PASSWORD } from "./password";
 import { useAccountRequest } from "./use-account-request";
@@ -40,16 +40,14 @@ export function PasswordForm() {
 
   return (
     <form noValidate onSubmit={submit} className="flex max-w-[420px] flex-col gap-4">
-      <Field
+      <PasswordField
         label="Obecne hasło"
-        type="password"
         autoComplete="current-password"
         value={currentPassword}
         onChange={(event) => setCurrentPassword(event.target.value)}
       />
-      <Field
+      <PasswordField
         label={`Nowe hasło, co najmniej ${SHORTEST_PASSWORD} znaków`}
-        type="password"
         autoComplete="new-password"
         value={newPassword}
         onChange={(event) => setNewPassword(event.target.value)}
