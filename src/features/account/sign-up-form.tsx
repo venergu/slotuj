@@ -1,0 +1,80 @@
+"use client";
+
+import Link from "next/link";
+import { useState, type FormEvent } from "react";
+import { Field } from "@/components/field";
+import { HOME } from "@/lib/roles";
+import { findContactProblem } from "../booking/contact";
+import { authClient } from "./auth-client";
+import { findPasswordProblem, SHORTEST_PASSWORD } from "./password";
+import { useAccountRequest } from "./use-account-request";
+
+const REFUSALS = {
+  422: "Ten e-mail ma już konto. Zaloguj się.",
+  other: "Nie udało się założyć konta. Sprawdź wpisane dane.",
+};
+
+export function SignUpForm() {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const { note, setNote, pending, send } = useAccountRequest();
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+
+    const contact = { name: name.trim(), email: email.trim() };
+    const problem = findContactProblem(contact) ?? findPasswordProblem(password);
+
+    if (problem) {
+      setNote(problem);
+      return;
+    }
+
+    const created = await send(() => authClient.signUp.email({ ...contact, password }), REFUSALS);
+
+    if (created) window.location.assign(HOME.client);
+  }
+
+  return (
+    <form noValidate onSubmit={submit} className="flex flex-col gap-4">
+      <Field
+        label="Imię i nazwisko"
+        autoComplete="name"
+        maxLength={100}
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+      />
+      <Field
+        label="E-mail"
+        type="email"
+        autoComplete="email"
+        value={email}
+        onChange={(event) => setEmail(event.target.value)}
+      />
+      <Field
+        label={`Hasło, co najmniej ${SHORTEST_PASSWORD} znaków`}
+        type="password"
+        autoComplete="new-password"
+        value={password}
+        onChange={(event) => setPassword(event.target.value)}
+      />
+      <button
+        type="submit"
+        disabled={pending}
+        className="min-h-13 rounded-lg bg-wall font-bold text-white disabled:opacity-60"
+      >
+        Zarejestruj się
+      </button>
+      <p role="status" className="font-semibold empty:hidden">
+        {note}
+      </p>
+      <p>
+        Masz już konto?{" "}
+        <Link href="/logowanie" className="font-semibold underline underline-offset-[3px]">
+          Zaloguj się
+        </Link>
+      </p>
+    </form>
+  );
+}

@@ -13,6 +13,8 @@ Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10
 | Path | Screen |
 |---|---|
 | `/` | Demo entry with three roles |
+| `/rejestracja`, `/logowanie` | Creating a client account and signing in |
+| `/konto` | A client's visits and password |
 | `/rezerwacja` | Booking: service, person, slot, deposit, confirmation |
 | `/rezerwacja/zajety-termin` | The same booking, but someone else takes the slot first |
 | `/moj-dzien` | An employee's day, made for a phone |
@@ -46,7 +48,16 @@ Before the last step, paste the printed value into `.env` as `BETTER_AUTH_SECRET
 
 ## Accounts
 
-There are two roles. The owner gets the panel, an employee gets only their own day, shifts and leave. Pages and server actions check the role on the server, and nobody can sign up on their own.
+There are three roles. The owner gets the panel, an employee gets only their own day, shifts and leave, and a client gets their own visits. Anyone can sign up, always as a client: the role cannot be sent from the browser. Clients can still book without an account.
+
+Signing in sets two `httpOnly` cookies:
+
+- a session token kept in PostgreSQL, so signing out or changing the password ends it at once
+- a signed JWT that lives for five minutes and is renewed from that session
+
+`src/proxy.ts` uses the JWT to turn visitors away before a page renders, without asking the database. Pages and server actions then check the session and the role in the database, so a copied JWT gives no data after signing out.
+
+A client sees visits booked while signed in. Visits with the same email but no account are not added, because emails are not verified yet.
 
 The seed creates two demo accounts, `olga@example.com` (owner) and `kuba@example.com` (employee), with the password from `DEMO_PASSWORD`. The demo buttons on the first page sign in to them. Anyone can use those buttons, so leave `DEMO_PASSWORD` empty and skip the seed when the data is real.
 
@@ -100,7 +111,8 @@ One known gap: checking visits and saving a shift are two steps, so a client who
 
 - Statistics counted from saved visits
 - Closing the gap between changing a shift and booking at the same moment
-- Google sign-in, password reset and accounts for clients
+- Email verification, password reset and Google sign-in
+- Rescheduling and cancelling a visit by the client
 - Refunding the deposit when a visit is cancelled
 - Real confirmation emails
 

@@ -26,7 +26,7 @@ const RESERVATION: Reservation = { service: CUT, staffId: "kuba", slot: THURSDAY
 const KUBA_BUSY: StaffTime = toBusyTime(RESERVATION);
 
 function start(busy: readonly StaffTime[] = []): BookingState {
-  return initialBooking({ availability: { offer: OFFER, busy }, service: CUT });
+  return initialBooking({ availability: { offer: OFFER, busy }, service: CUT, contact: null });
 }
 
 function run(state: BookingState, ...actions: BookingAction[]): BookingState {

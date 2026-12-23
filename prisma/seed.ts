@@ -4,10 +4,10 @@ import { DEMO_ACCOUNTS } from "@/data/demo-accounts";
 import { DEMO_LEAVES, DEMO_SERVICES } from "@/data/demo-plan";
 import { DEMO_VISITS } from "@/data/demo-visits";
 import { toDate } from "@/lib/dates";
-import type { Role } from "@/lib/roles";
+import type { StaffRole } from "@/lib/roles";
 import { db } from "@/server/db";
 
-const ROLES: readonly Role[] = ["owner", "employee"];
+const ROLES: readonly StaffRole[] = ["owner", "employee"];
 
 async function seedSalon() {
   const services = DEMO_SERVICES.map((service, index) => ({
@@ -47,7 +47,7 @@ async function seedSalon() {
   console.log(`Demo salon saved: ${services.length} services, ${visits.length} visits`);
 }
 
-async function seedAccount(role: Role, password: string) {
+async function seedAccount(role: StaffRole, password: string) {
   const { email, name, staffId } = DEMO_ACCOUNTS[role];
   const id = `demo-${role}`;
   const user = { name, email, role, staffId, emailVerified: true };

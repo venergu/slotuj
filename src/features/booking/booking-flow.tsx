@@ -5,6 +5,7 @@ import type { Dispatch } from "react";
 import { SALON } from "@/data/salon";
 import type { Availability, Slot } from "./availability";
 import type { BookingAction, BookingStart, BookingState, Step } from "./booking-state";
+import type { Contact } from "./contact";
 import { DesktopChooser } from "./desktop-chooser";
 import { DoneStep } from "./done-step";
 import { PaymentStep } from "./payment-step";
@@ -22,11 +23,12 @@ export type ChooserProps = {
 type BookingFlowProps = {
   availability: Availability;
   stripeKey: string | null;
+  contact: Contact | null;
   rivalWaiting?: boolean;
 };
 
 export function BookingFlow(props: BookingFlowProps) {
-  const { availability, stripeKey, rivalWaiting = false } = props;
+  const { availability, stripeKey, contact, rivalWaiting = false } = props;
   const [service] = availability.offer.services;
 
   if (!service) {
@@ -42,7 +44,7 @@ export function BookingFlow(props: BookingFlowProps) {
 
   return (
     <OpenBooking
-      start={{ availability, service }}
+      start={{ availability, service, contact }}
       stripeKey={stripeKey}
       rivalWaiting={rivalWaiting}
     />
@@ -133,7 +135,7 @@ function SalonHeader() {
         </span>
       </div>
       <Link
-        href="/"
+        href="/konto"
         className="inline-flex min-h-11 items-center font-semibold text-wall underline hover:text-[#2c5f5a]"
       >
         Moje wizyty

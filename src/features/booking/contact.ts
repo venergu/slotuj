@@ -1,4 +1,5 @@
 export type Contact = { name: string; email: string };
+export type BookedBy = Contact & { accountId: string | null };
 
 export function findContactProblem({ name, email }: Contact): string | null {
   if (!name.trim()) return "Wpisz imię i nazwisko, żebyśmy wiedzieli, kto przyjdzie.";

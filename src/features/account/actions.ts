@@ -3,13 +3,13 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { DEMO_ACCOUNTS } from "@/data/demo-accounts";
-import { HOME, type Role } from "@/lib/roles";
+import { HOME, type StaffRole } from "@/lib/roles";
 import { auth } from "@/server/auth";
 
 const DEMO_UNAVAILABLE = "Demo jest teraz wyłączone. Zaloguj się na swoje konto.";
 
 export async function enterDemo(_previous: string | null, form: FormData): Promise<string> {
-  const role: Role = form.get("role") === "owner" ? "owner" : "employee";
+  const role: StaffRole = form.get("role") === "owner" ? "owner" : "employee";
   const password = process.env.DEMO_PASSWORD;
 
   if (!password) return DEMO_UNAVAILABLE;

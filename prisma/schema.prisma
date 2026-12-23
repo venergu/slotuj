@@ -91,6 +91,8 @@ model Visit {
   endMinute   Int       @map("end_minute")
   clientName  String?   @map("client_name")
   clientEmail String?   @map("client_email")
+  clientId    String?   @map("client_id")
+  client      User?     @relation(fields: [clientId], references: [id], onDelete: SetNull)
   depositPaid Boolean   @default(false) @map("deposit_paid")
   paymentId   String?   @unique @map("payment_id")
   heldUntil   DateTime? @map("held_until") @db.Timestamptz
@@ -98,12 +100,14 @@ model Visit {
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
   @@index([date, staffId])
+  @@index([clientId])
   @@map("visits")
 }
 
 enum Role {
   owner
   employee
+  client
 
   @@map("role")
 }
@@ -114,12 +118,13 @@ model User {
   email         String    @unique
   emailVerified Boolean   @default(false) @map("email_verified")
   image         String?
-  role          Role      @default(employee)
+  role          Role      @default(client)
   staffId       StaffId?  @map("staff_id")
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz
   sessions      Session[]
   accounts      Account[]
+  visits        Visit[]
 
   @@map("users")
 }

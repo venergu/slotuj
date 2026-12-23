@@ -8,7 +8,7 @@ import {
   type SlotRequest,
   type StaffTime,
 } from "@/features/booking/availability";
-import type { Contact } from "@/features/booking/contact";
+import type { BookedBy } from "@/features/booking/contact";
 import type { Visit } from "@/features/calendar/visit";
 import { toDate, toIsoDate, type IsoDate } from "@/lib/dates";
 import { db } from "./db";
@@ -18,14 +18,15 @@ export type HoldResult =
   | { kind: "held"; visitId: string; reservation: Reservation }
   | { kind: "taken"; availability: Availability };
 
-type VisitFilter = { date: IsoDate; staffId: StaffId };
+type VisitFilter = { date: IsoDate; staffId: StaffId } | { clientId: string };
+
+function toCondition(filter: VisitFilter) {
+  return "date" in filter ? { ...filter, date: toDate(filter.date) } : filter;
+}
 
 export async function loadVisits(filter?: VisitFilter): Promise<Visit[]> {
   const rows = await db.visit.findMany({
-    where: {
-      heldUntil: null,
-      ...(filter && { date: toDate(filter.date), staffId: filter.staffId }),
-    },
+    where: { heldUntil: null, ...(filter && toCondition(filter)) },
     orderBy: [{ date: "asc" }, { startMinute: "asc" }],
   });
 
@@ -102,7 +103,10 @@ export async function holdSlot(request: SlotRequest): Promise<HoldResult> {
   return { kind: "held", visitId: saved.id, reservation: { service, staffId, slot } };
 }
 
-export async function confirmHold(visitId: string, { name, email }: Contact): Promise<boolean> {
+export async function confirmHold(
+  visitId: string,
+  { name, email, accountId }: BookedBy,
+): Promise<boolean> {
   const hold = { id: visitId, heldUntil: { not: null } };
   const held = await db.visit.findFirst({ where: hold, select: { deposit: true } });
 
@@ -113,6 +117,7 @@ export async function confirmHold(visitId: string, { name, email }: Contact): Pr
     data: {
       clientName: name.trim(),
       clientEmail: email.trim(),
+      clientId: accountId,
       depositPaid: held.deposit > 0,
       heldUntil: null,
     },

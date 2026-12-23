@@ -1,0 +1,70 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { PRODUCT_NAME } from "@/data/salon";
+
+const LIT_WINDOWS = new Set([2, 5, 8, 9, 13, 17, 19, 24, 26, 29, 33, 34, 40]);
+const WINDOWS = Array.from({ length: 42 }, (_, index) => LIT_WINDOWS.has(index));
+
+export function EntryFrame({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-h-dvh flex-wrap">
+      <div className="flex min-w-0 flex-[1.15_1_min(420px,100%)] flex-col gap-9 bg-wall px-[clamp(24px,4vw,56px)] pt-12 text-white">
+        <div className="flex flex-col gap-2.5">
+          <span className="display text-[clamp(64px,9vw,120px)] leading-[.9] tracking-[-0.05em]">
+            {PRODUCT_NAME}
+          </span>
+          <p className="max-w-[26em] text-[20px] text-pretty text-hush-strong">
+            Rezerwacje wizyt dla barbera, kosmetyczki i warsztatu. Klient widzi wolne okienka, firma
+            widzi cały dzień.
+          </p>
+        </div>
+        <Facade />
+      </div>
+      <main className="flex min-w-0 flex-[1_1_min(420px,100%)] flex-col justify-center gap-8 px-[clamp(24px,5vw,72px)] py-12">
+        {children}
+      </main>
+    </div>
+  );
+}
+
+function Facade() {
+  return (
+    <div
+      aria-hidden="true"
+      className="mb-16 grid min-h-[300px] flex-1 auto-rows-[minmax(52px,1fr)] grid-cols-7 gap-3"
+    >
+      {WINDOWS.map((lit, index) => (
+        <div
+          key={index}
+          className={`rounded-[10px_10px_2px_2px] ${lit ? "bg-lamp" : "bg-unlit"}`}
+        />
+      ))}
+    </div>
+  );
+}
+
+type AccountFrameProps = { heading: string; lead: string; children: ReactNode };
+
+export function AccountFrame({ heading, lead, children }: AccountFrameProps) {
+  return (
+    <div className="flex min-h-dvh flex-col md:flex-row">
+      <div className="flex flex-col gap-9 bg-wall px-[clamp(24px,4vw,56px)] py-5 text-white md:flex-1 md:pt-12 md:pb-0">
+        <Link href="/" className="display text-[36px] leading-none tracking-[-0.05em] md:text-[64px]">
+          {PRODUCT_NAME}
+        </Link>
+        <div className="hidden flex-1 md:flex md:flex-col">
+          <Facade />
+        </div>
+      </div>
+      <main className="flex flex-1 flex-col px-[clamp(24px,5vw,72px)] py-10 md:justify-center">
+        <div className="flex w-full max-w-[480px] flex-col gap-7">
+          <div className="flex flex-col gap-3">
+            <h1 className="display text-[44px] leading-none tracking-[-0.03em]">{heading}</h1>
+            <p className="text-muted">{lead}</p>
+          </div>
+          {children}
+        </div>
+      </main>
+    </div>
+  );
+}

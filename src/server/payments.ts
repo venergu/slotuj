@@ -1,4 +1,4 @@
-import type { Contact } from "@/features/booking/contact";
+import type { BookedBy } from "@/features/booking/contact";
 import { db } from "./db";
 import {
   cancelPayment,
@@ -44,7 +44,7 @@ export async function settlePayment(paymentId: string): Promise<PaymentOutcome> 
 
 export async function startPayment(
   visitId: string,
-  { name, email }: Contact,
+  { name, email, accountId }: BookedBy,
 ): Promise<StartedPayment> {
   const hold = { id: visitId, deposit: { gt: 0 }, heldUntil: { gt: new Date() } };
   const visit = await db.visit.findFirst({
@@ -60,7 +60,12 @@ export async function startPayment(
 
   const { count } = await db.visit.updateMany({
     where: hold,
-    data: { clientName: name.trim(), clientEmail: email.trim(), paymentId: payment.id },
+    data: {
+      clientName: name.trim(),
+      clientEmail: email.trim(),
+      clientId: accountId,
+      paymentId: payment.id,
+    },
   });
 
   if (payment.status === "paid") return settle(payment);
@@ -75,14 +80,14 @@ export async function startPayment(
   return { kind: "ready", paymentId: payment.id, clientSecret: payment.clientSecret };
 }
 
-export async function confirmWithoutCard(visitId: string, contact: Contact): Promise<boolean> {
+export async function confirmWithoutCard(visitId: string, client: BookedBy): Promise<boolean> {
   if (publishableKey()) {
     const needsCard = await db.visit.count({ where: { id: visitId, deposit: { gt: 0 } } });
 
     if (needsCard > 0) return false;
   }
 
-  return confirmHold(visitId, contact);
+  return confirmHold(visitId, client);
 }
 
 export async function releaseUnpaid(visitId: string): Promise<{ paid: boolean }> {

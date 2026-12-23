@@ -48,7 +48,7 @@ const REQUEST: SlotRequest = {
   staffChoice: "kuba",
   slot: { date: "2027-01-14", start: 870 },
 };
-const ADAM = { name: " Adam Nowak ", email: "adam@example.com" };
+const ADAM = { name: " Adam Nowak ", email: "adam@example.com", accountId: null };
 
 async function hold() {
   const result = await holdSlot(REQUEST);
@@ -117,7 +117,7 @@ describe("paying the deposit", () => {
 
   it("uses one payment when the client tries again with corrected details", async () => {
     const { visitId, paymentId } = await start();
-    const again = await startPayment(visitId, { name: "Ola", email: "ola@example.com" });
+    const again = await startPayment(visitId, { name: "Ola", email: "ola@example.com", accountId: null });
 
     expect(again).toMatchObject({ kind: "ready", paymentId });
     expect(stripe.payments.size).toBe(1);

@@ -9,7 +9,7 @@ const REQUEST: SlotRequest = {
   staffChoice: "kuba",
   slot: { date: "2027-01-14", start: 870 },
 };
-const ADAM = { name: " Adam Nowak ", email: "adam@example.com" };
+const ADAM = { name: " Adam Nowak ", email: "adam@example.com", accountId: null };
 
 async function hold(request = REQUEST) {
   const result = await holdSlot(request);

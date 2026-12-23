@@ -36,22 +36,27 @@ export type BookingAction =
   | { type: "paid" }
   | { type: "bookAnother" };
 
+const SAMPLE_CONTACT: Contact = { name: "Adam Nowak", email: "adam@example.com" };
 const SUGGESTED_SLOT: Slot = { date: "2027-01-14", start: 870 };
 
 function staffOrAnyone({ staff }: Service, choice: StaffChoice): StaffChoice {
   return choice === "any" || staff.includes(choice) ? choice : "any";
 }
 
-export type BookingStart = { availability: Availability; service: Service };
+export type BookingStart = {
+  availability: Availability;
+  service: Service;
+  contact: Contact | null;
+};
 
-export function initialBooking({ availability, service }: BookingStart): BookingState {
+export function initialBooking({ availability, service, contact }: BookingStart): BookingState {
   const staffChoice = staffOrAnyone(service, "kuba");
   const choice = { ...availability, service, staffChoice };
   const isFree = findFreeStaff(SUGGESTED_SLOT, choice) !== null;
 
   return {
     ...choice,
-    contact: { name: "Adam Nowak", email: "adam@example.com" },
+    contact: contact ?? SAMPLE_CONTACT,
     step: { kind: "choosing", slot: isFree ? SUGGESTED_SLOT : null },
   };
 }

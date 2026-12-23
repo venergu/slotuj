@@ -42,7 +42,7 @@ async function book() {
 
   if (result.kind !== "held") throw new Error("Expected the slot to be free");
 
-  await confirmHold(result.visitId, { name: "Adam Nowak", email: "adam@example.com" });
+  await confirmHold(result.visitId, { name: "Adam Nowak", email: "adam@example.com", accountId: null });
 
   return result.visitId;
 }
