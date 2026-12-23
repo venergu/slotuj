@@ -1,6 +1,9 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { PanelNav } from "@/components/panel-nav";
 import { PRODUCT_NAME, SALON } from "@/data/salon";
+import { SignOutButton } from "@/features/account/sign-out-button";
+import { requireOwner } from "@/server/session";
 
 export default function PanelLayout({ children }: LayoutProps<"/panel">) {
   return (
@@ -11,11 +14,24 @@ export default function PanelLayout({ children }: LayoutProps<"/panel">) {
           {PRODUCT_NAME}
         </Link>
         <PanelNav />
-        <span className="text-hush">
-          {SALON.owner}, {SALON.name}
-        </span>
+        <div className="flex items-center gap-5">
+          <Suspense>
+            <SignedInAs />
+          </Suspense>
+          <SignOutButton />
+        </div>
       </header>
       <main className="flex flex-col gap-5 px-8 pt-6 pb-8">{children}</main>
     </>
+  );
+}
+
+async function SignedInAs() {
+  const { name } = await requireOwner();
+
+  return (
+    <span className="text-hush">
+      {name}, {SALON.name}
+    </span>
   );
 }

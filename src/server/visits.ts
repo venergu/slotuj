@@ -103,9 +103,9 @@ export async function releaseHold(visitId: string): Promise<void> {
   await db.visit.deleteMany({ where: { id: visitId, heldUntil: { not: null } } });
 }
 
-export async function finishVisit(visitId: string): Promise<boolean> {
+export async function finishVisit(visitId: string, staffId: StaffId): Promise<boolean> {
   const { count } = await db.visit.updateMany({
-    where: { id: visitId, heldUntil: null, finishedAt: null },
+    where: { id: visitId, staffId, heldUntil: null, finishedAt: null },
     data: { finishedAt: new Date() },
   });
 

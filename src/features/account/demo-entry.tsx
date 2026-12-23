@@ -1,0 +1,70 @@
+"use client";
+
+import Link from "next/link";
+import { useActionState } from "react";
+import { enterDemo } from "./actions";
+
+const card =
+  "flex min-h-[72px] w-full items-center justify-between gap-4 rounded-lg bg-lamp px-5 py-3 text-left hover:bg-lamp-bright disabled:opacity-60";
+
+const STAFF_ROLES = [
+  {
+    role: "owner",
+    name: "Właścicielka",
+    description: "Kalendarz, usługi, grafik i przychody",
+  },
+  { role: "employee", name: "Pracownik", description: "Własne wizyty na dziś, w telefonie" },
+] as const;
+
+export function DemoEntry() {
+  const [problem, enter, pending] = useActionState(enterDemo, null);
+
+  return (
+    <>
+      <form action={enter} className="flex flex-col gap-3">
+        {STAFF_ROLES.map(({ role, name, description }) => (
+          <button
+            key={role}
+            type="submit"
+            name="role"
+            value={role}
+            disabled={pending}
+            className={card}
+          >
+            <RoleCard name={name} description={description} />
+          </button>
+        ))}
+      </form>
+      <Link href="/rezerwacja" className={card}>
+        <RoleCard name="Klient" description="Rezerwacja wizyty z zaliczką" />
+      </Link>
+      <p role="status" className="font-semibold text-alarm-ink empty:hidden">
+        {problem}
+      </p>
+    </>
+  );
+}
+
+function RoleCard({ name, description }: { name: string; description: string }) {
+  return (
+    <>
+      <span className="flex flex-col">
+        <strong className="text-[18px]">{name}</strong>
+        <span>{description}</span>
+      </span>
+      <svg
+        aria-hidden="true"
+        width="22"
+        height="22"
+        viewBox="0 0 22 22"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M4 11h14M12 5l6 6-6 6" />
+      </svg>
+    </>
+  );
+}

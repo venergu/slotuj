@@ -1,22 +1,12 @@
-import type { Metadata, Route } from "next";
-import Link from "next/link";
-import { AccountForm } from "@/components/account-form";
+import type { Metadata } from "next";
 import { PRODUCT_NAME } from "@/data/salon";
+import { AccountForm } from "@/features/account/account-form";
+import { DemoEntry } from "@/features/account/demo-entry";
 
 export const metadata: Metadata = { title: "Logowanie i demo" };
 
 const LIT_WINDOWS = new Set([2, 5, 8, 9, 13, 17, 19, 24, 26, 29, 33, 34, 40]);
 const WINDOWS = Array.from({ length: 42 }, (_, index) => LIT_WINDOWS.has(index));
-
-const ROLES: readonly { href: Route; name: string; description: string }[] = [
-  {
-    href: "/panel/kalendarz",
-    name: "Właścicielka",
-    description: "Kalendarz, usługi, grafik i przychody",
-  },
-  { href: "/moj-dzien", name: "Pracownik", description: "Własne wizyty na dziś, w telefonie" },
-  { href: "/rezerwacja", name: "Klient", description: "Rezerwacja wizyty z zaliczką" },
-];
 
 export default function EntryPage() {
   return (
@@ -50,31 +40,7 @@ export default function EntryPage() {
             Wejdź jako demo
           </h1>
           <p className="mb-2 text-muted">Bez zakładania konta. Wybierz, kim chcesz być.</p>
-          {ROLES.map((role) => (
-            <Link
-              key={role.href}
-              href={role.href}
-              className="flex min-h-[72px] items-center justify-between gap-4 rounded-lg bg-lamp px-5 py-3 hover:bg-lamp-bright"
-            >
-              <span className="flex flex-col">
-                <strong className="text-[18px]">{role.name}</strong>
-                <span>{role.description}</span>
-              </span>
-              <svg
-                aria-hidden="true"
-                width="22"
-                height="22"
-                viewBox="0 0 22 22"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M4 11h14M12 5l6 6-6 6" />
-              </svg>
-            </Link>
-          ))}
+          <DemoEntry />
         </section>
         <AccountForm />
       </main>

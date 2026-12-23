@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { SERVICES, STAFF, TODAY, type StaffId } from "@/data/salon";
 import { formatDayMonth, weekdayOf } from "@/lib/dates";
 import { formatDuration, formatTime } from "@/lib/time";
+import { SignOutButton } from "../account/sign-out-button";
 import type { Visit } from "../calendar/visit";
 import { markFinished } from "./actions";
 import { buildAgenda, type AgendaItem } from "./agenda";
@@ -39,9 +40,12 @@ export function MyDayScreen({ staffId, visits }: MyDayScreenProps) {
     <div className="mx-auto flex min-h-dvh max-w-[480px] flex-col">
       <main className="flex flex-1 flex-col">
         <div className="flex flex-col gap-1.5 px-5 pt-5 pb-3.5">
-          <span className="text-muted">
-            {STAFF[staffId].name}, {weekdayOf(TODAY).name} {formatDayMonth(TODAY)}
-          </span>
+          <div className="-my-2.5 flex items-center justify-between gap-4 text-muted">
+            <span>
+              {STAFF[staffId].name}, {weekdayOf(TODAY).name} {formatDayMonth(TODAY)}
+            </span>
+            <SignOutButton />
+          </div>
           <h1 className="display text-[38px] leading-none tracking-[-0.03em]">Mój dzień</h1>
         </div>
         <ul className="flex flex-1 flex-col gap-2 px-5 pb-4">

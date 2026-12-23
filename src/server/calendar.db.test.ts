@@ -73,13 +73,18 @@ describe("saving calendar changes", () => {
   });
 
   it("finishes a visit once and then protects it from changes", async () => {
-    expect(await finishVisit(ADAM.id)).toBe(true);
-    expect(await finishVisit(ADAM.id)).toBe(false);
+    expect(await finishVisit(ADAM.id, "kuba")).toBe(true);
+    expect(await finishVisit(ADAM.id, "kuba")).toBe(false);
 
     const { problem, visits } = await changeVisits({ kind: "cancel", id: ADAM.id });
 
     expect(problem).toBe("Zakończonej wizyty nie można już zmienić.");
     expect(visits).toEqual([{ ...ADAM, finished: true }]);
+  });
+
+  it("does not let one person finish someone else's visit", async () => {
+    expect(await finishVisit(ADAM.id, "igor")).toBe(false);
+    expect(await loadVisits()).toEqual([ADAM]);
   });
 
   it("loads only the visits of one person on one day", async () => {
