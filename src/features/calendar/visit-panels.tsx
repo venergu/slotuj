@@ -2,10 +2,9 @@ import type { Dispatch, FormEvent, ReactNode } from "react";
 import { buttonClass } from "@/components/button";
 import { Field, SelectField } from "@/components/field";
 import { CardHeading } from "@/components/panel-heading";
-import { STAFF, STAFF_IDS } from "@/data/salon";
 import type { IsoDate } from "@/lib/dates";
 import { formatRange, formatTime } from "@/lib/time";
-import type { SalonPlan } from "../salon/plan";
+import { nameOf, type SalonPlan } from "../salon/plan";
 import { servicesThatFit, type CalendarAction, type NewVisit } from "./calendar-state";
 import type { Change } from "./changes";
 import { STEP } from "./planner";
@@ -17,9 +16,9 @@ function describeDeposit({ depositPaid, deposit, email }: Visit): string {
   return email ? "Zapis przez internet, bez zaliczki" : "Zapis telefoniczny, bez zaliczki";
 }
 
-type VisitDetailsProps = { visit: Visit; onChange: (change: Change) => void };
+type VisitDetailsProps = { plan: SalonPlan; visit: Visit; onChange: (change: Change) => void };
 
-export function VisitDetails({ visit, onChange }: VisitDetailsProps) {
+export function VisitDetails({ plan, visit, onChange }: VisitDetailsProps) {
   const { id, staffId, start } = visit;
 
   return (
@@ -58,15 +57,11 @@ export function VisitDetails({ visit, onChange }: VisitDetailsProps) {
       <SelectField
         label="Kto przyjmuje"
         value={staffId}
-        onChange={(event) => {
-          const chosen = STAFF_IDS.find((candidate) => candidate === event.target.value);
-
-          if (chosen) onChange({ kind: "move", id, staffId: chosen, start });
-        }}
+        onChange={(event) => onChange({ kind: "move", id, staffId: event.target.value, start })}
       >
-        {STAFF_IDS.map((candidate) => (
-          <option key={candidate} value={candidate}>
-            {STAFF[candidate].name}
+        {plan.team.map((member) => (
+          <option key={member.id} value={member.id}>
+            {member.name}
           </option>
         ))}
       </SelectField>
@@ -152,7 +147,7 @@ export function NewVisitForm({ plan, date, draft, dispatch, onChange }: NewVisit
       <div className="flex flex-col gap-1">
         <CardHeading>Nowa wizyta</CardHeading>
         <span>
-          {STAFF[staffId].name}, {formatTime(gap.start)}
+          {nameOf(plan.team, staffId)}, {formatTime(gap.start)}
         </span>
       </div>
       <Field

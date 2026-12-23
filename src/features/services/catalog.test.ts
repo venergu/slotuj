@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { TEAM_IDS } from "@/data/brzytwa";
 import { DEMO_SERVICES } from "@/data/demo-plan";
 import { parseForm, readForm, toForm } from "./catalog";
 
@@ -8,7 +9,7 @@ describe("service form", () => {
   it("reads a correct form", () => {
     const { name, minutes, price, deposit, pauseAfter, staff } = DEMO_SERVICES[0];
 
-    expect(readForm(FORM)).toEqual(FORM);
+    expect(readForm(FORM, TEAM_IDS)).toEqual(FORM);
     expect(parseForm(FORM)).toEqual({
       ok: true,
       values: { name, minutes, price, deposit, pauseAfter, staff },
@@ -28,13 +29,13 @@ describe("service form", () => {
   });
 
   it("drops people who do not work here", () => {
-    expect(readForm({ ...FORM, staff: ["olga", "igor"] })?.staff).toEqual(["igor"]);
+    expect(readForm({ ...FORM, staff: ["olga", "igor"] }, TEAM_IDS)?.staff).toEqual(["igor"]);
   });
 
   it.each([null, { ...FORM, price: 90 }, { ...FORM, pauseAfter: 7 }, { ...FORM, staff: "kuba" }])(
     "rejects %j",
     (input) => {
-      expect(readForm(input)).toBeNull();
+      expect(readForm(input, TEAM_IDS)).toBeNull();
     },
   );
 });

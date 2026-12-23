@@ -5,7 +5,7 @@ import type { SaveResult } from "@/lib/use-saved";
 import {
   addService,
   archiveService,
-  loadServices,
+  loadPlan,
   setServiceOnline,
   updateService,
 } from "@/server/salon";
@@ -18,49 +18,52 @@ type SavedServices = SaveResult<readonly Service[]>;
 const NOT_SAVED = "Nie udało się zapisać usługi.";
 const SERVICE_GONE = "Tej usługi już nie ma.";
 
-async function describe(problem: string | null): Promise<SavedServices> {
-  return { problem, saved: await loadServices() };
+async function describe(salonId: string, problem: string | null): Promise<SavedServices> {
+  return { problem, saved: (await loadPlan(salonId)).services };
 }
 
 export async function saveService(
   id: unknown,
   input: unknown,
 ): Promise<SavedServices & { id: string | null }> {
-  await requireOwner();
-
-  const form = readForm(input);
+  const { salonId } = await requireOwner();
+  const { team } = await loadPlan(salonId);
+  const form = readForm(
+    input,
+    team.map(({ id }) => id),
+  );
   const parsed = form && parseForm(form);
 
-  if (!parsed) return { ...(await describe(NOT_SAVED)), id: null };
-  if (!parsed.ok) return { ...(await describe(parsed.problem)), id: null };
+  if (!parsed) return { ...(await describe(salonId, NOT_SAVED)), id: null };
+  if (!parsed.ok) return { ...(await describe(salonId, parsed.problem)), id: null };
   if (id === null) {
-    const added = await addService(parsed.values);
+    const added = await addService(salonId, parsed.values);
 
-    return { ...(await describe(null)), id: added };
+    return { ...(await describe(salonId, null)), id: added };
   }
-  if (!isShortText(id)) return { ...(await describe(NOT_SAVED)), id: null };
+  if (!isShortText(id)) return { ...(await describe(salonId, NOT_SAVED)), id: null };
 
-  const updated = await updateService(id, parsed.values);
+  const updated = await updateService(salonId, id, parsed.values);
 
-  return { ...(await describe(updated ? null : SERVICE_GONE)), id };
+  return { ...(await describe(salonId, updated ? null : SERVICE_GONE)), id };
 }
 
 export async function toggleOnline(id: unknown, online: unknown): Promise<SavedServices> {
-  await requireOwner();
+  const { salonId } = await requireOwner();
 
-  if (!isShortText(id) || typeof online !== "boolean") return describe(NOT_SAVED);
+  if (!isShortText(id) || typeof online !== "boolean") return describe(salonId, NOT_SAVED);
 
-  await setServiceOnline(id, online);
+  await setServiceOnline(salonId, id, online);
 
-  return describe(null);
+  return describe(salonId, null);
 }
 
 export async function removeService(id: unknown): Promise<SavedServices> {
-  await requireOwner();
+  const { salonId } = await requireOwner();
 
-  if (!isShortText(id)) return describe(NOT_SAVED);
+  if (!isShortText(id)) return describe(salonId, NOT_SAVED);
 
-  await archiveService(id);
+  await archiveService(salonId, id);
 
-  return describe(null);
+  return describe(salonId, null);
 }

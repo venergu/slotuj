@@ -3,10 +3,10 @@ import { buttonClass } from "@/components/button";
 import { Field, SelectField } from "@/components/field";
 import { Notice } from "@/components/notice";
 import { CardHeading } from "@/components/panel-heading";
-import { STAFF, STAFF_IDS, type StaffId } from "@/data/salon";
-import type { Service } from "../salon/plan";
+import type { StaffId } from "@/data/salon";
+import type { Service, TeamMember } from "../salon/plan";
 import {
-  EMPTY_FORM,
+  emptyForm,
   PAUSES,
   parseForm,
   toForm,
@@ -14,6 +14,7 @@ import {
 } from "./catalog";
 
 type ServiceEditorProps = {
+  team: readonly TeamMember[];
   service: Service | null;
   problem: string | null;
   savedNow: boolean;
@@ -24,8 +25,9 @@ type ServiceEditorProps = {
 };
 
 export function ServiceEditor(props: ServiceEditorProps) {
-  const { service, savedNow, pending, onEdit, onSave, onRemove } = props;
-  const [form, setForm] = useState<ServiceForm>(service ? toForm(service) : EMPTY_FORM);
+  const { team, service, savedNow, pending, onEdit, onSave, onRemove } = props;
+  const teamIds = team.map(({ id }) => id);
+  const [form, setForm] = useState(service ? toForm(service) : emptyForm(teamIds));
   const [formProblem, setFormProblem] = useState<string | null>(null);
   const problem = formProblem ?? props.problem;
 
@@ -37,7 +39,7 @@ export function ServiceEditor(props: ServiceEditorProps) {
 
   function toggleStaff(id: StaffId) {
     edit({
-      staff: STAFF_IDS.filter((candidate) =>
+      staff: teamIds.filter((candidate) =>
         candidate === id ? !form.staff.includes(id) : form.staff.includes(candidate),
       ),
     });
@@ -106,7 +108,7 @@ export function ServiceEditor(props: ServiceEditorProps) {
       </SelectField>
       <fieldset>
         <legend className="font-semibold">Kto wykonuje</legend>
-        {STAFF_IDS.map((id) => (
+        {team.map(({ id, name }) => (
           <label key={id} className="flex min-h-11 items-center gap-3 font-medium">
             <input
               type="checkbox"
@@ -114,7 +116,7 @@ export function ServiceEditor(props: ServiceEditorProps) {
               onChange={() => toggleStaff(id)}
               className="size-[22px] accent-wall"
             />
-            {STAFF[id].name}
+            {name}
           </label>
         ))}
       </fieldset>

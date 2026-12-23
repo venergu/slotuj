@@ -1,7 +1,6 @@
 import { useState, type Dispatch } from "react";
 import { buttonClass } from "@/components/button";
 import { Cornice } from "@/components/cornice";
-import { SALON } from "@/data/salon";
 import type { Reservation } from "./availability";
 import type { BookingAction } from "./booking-state";
 import { downloadCalendarFile } from "./calendar-file";
@@ -65,7 +64,7 @@ function DesktopDone({ reservation, email, dispatch }: DoneStepProps) {
           </button>
         </div>
         <p className="max-w-[34em] text-muted">
-          {SALON.name}, {SALON.street}, {SALON.city}. Na miejscu zapłacisz {visit.rest} zł. Termin
+          {visit.salon}, {visit.address}. Na miejscu zapłacisz {visit.rest} zł. Termin
           zmienisz lub odwołasz z linku w mailu.
         </p>
       </div>
@@ -88,10 +87,10 @@ function PhoneDone({ reservation, email }: DoneStepProps) {
           Okienko jest Twoje
         </h1>
         <p className="text-[17px] text-pretty">
-          {visit.service} u {visit.staffGenitive}. Potwierdzenie wysłaliśmy na {email}.
+          {visit.service}, {visit.staff}. Potwierdzenie wysłaliśmy na {email}.
         </p>
         <p className="mt-2 text-[17px]">
-          {SALON.name}, {SALON.street}
+          {visit.salon}, {visit.address}
           <br />
           Na miejscu zapłacisz {visit.rest} zł
         </p>

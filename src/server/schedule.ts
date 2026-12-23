@@ -1,4 +1,4 @@
-import { DAY_KINDS, STAFF_IDS, TODAY, type OpeningHours, type StaffId } from "@/data/salon";
+import { DAY_KINDS, TODAY, type OpeningHours, type StaffId } from "@/data/salon";
 import { plannedShift, type SalonPlan, type ShiftChange } from "@/features/salon/plan";
 import {
   describeBlocking,
@@ -15,10 +15,12 @@ import { db } from "./db";
 import { loadPlan } from "./salon";
 
 const LEAVE_GONE = "Tej prośby już nie ma.";
+const NOT_IN_TEAM = "Tej osoby nie ma w zespole.";
 
-async function loadBooked(): Promise<BookedTime[]> {
+async function loadBooked(salonId: string): Promise<BookedTime[]> {
   const rows = await db.visit.findMany({
     where: {
+      staff: { salonId },
       date: { gte: toDate(TODAY) },
       finishedAt: null,
       OR: [{ heldUntil: null }, { heldUntil: { gt: new Date() } }],
@@ -35,9 +37,11 @@ async function loadBooked(): Promise<BookedTime[]> {
   }));
 }
 
-export async function loadLeaves(staffId?: StaffId): Promise<Leave[]> {
+type LeaveFilter = { staffId: StaffId } | { staff: { salonId: string } };
+
+async function findLeaves(filter: LeaveFilter): Promise<Leave[]> {
   const rows = await db.leave.findMany({
-    where: { to: { gte: toDate(TODAY) }, staffId },
+    where: { to: { gte: toDate(TODAY) }, ...filter },
     orderBy: [{ from: "asc" }, { createdAt: "asc" }],
   });
 
@@ -50,8 +54,16 @@ export async function loadLeaves(staffId?: StaffId): Promise<Leave[]> {
   }));
 }
 
-export async function loadSchedule(): Promise<Schedule> {
-  const [plan, leaves, booked] = await Promise.all([loadPlan(), loadLeaves(), loadBooked()]);
+export function loadLeaves(staffId: StaffId): Promise<Leave[]> {
+  return findLeaves({ staffId });
+}
+
+export async function loadSchedule(salonId: string): Promise<Schedule> {
+  const [plan, leaves, booked] = await Promise.all([
+    loadPlan(salonId),
+    findLeaves({ staff: { salonId } }),
+    loadBooked(salonId),
+  ]);
 
   return {
     plan,
@@ -63,18 +75,28 @@ export async function loadSchedule(): Promise<Schedule> {
   };
 }
 
-async function findBlocking(before: SalonPlan, after: SalonPlan): Promise<string | null> {
-  const outside = leftOutside(before, after, await loadBooked());
+type PlanChange = { salonId: string; before: SalonPlan; after: SalonPlan };
+
+async function findBlocking({ salonId, before, after }: PlanChange): Promise<string | null> {
+  const outside = leftOutside(before, after, await loadBooked(salonId));
 
   return outside.length > 0 ? `${describeBlocking(outside.length)}.` : null;
 }
 
-export async function changeShifts(changes: readonly ShiftChange[]): Promise<string | null> {
-  const plan = await loadPlan();
+export async function changeShifts(
+  salonId: string,
+  changes: readonly ShiftChange[],
+): Promise<string | null> {
+  const plan = await loadPlan(salonId);
+  const isKnown = ({ staffId }: ShiftChange) => plan.team.some(({ id }) => id === staffId);
+
+  if (!changes.every(isKnown)) return NOT_IN_TEAM;
+
   const isReplaced = ({ staffId, date }: ShiftChange) =>
     changes.some((change) => change.staffId === staffId && change.date === date);
   const kept = plan.shiftChanges.filter((change) => !isReplaced(change));
-  const problem = await findBlocking(plan, { ...plan, shiftChanges: [...kept, ...changes] });
+  const after = { ...plan, shiftChanges: [...kept, ...changes] };
+  const problem = await findBlocking({ salonId, before: plan, after });
 
   if (problem) return problem;
 
@@ -94,12 +116,13 @@ export async function changeShifts(changes: readonly ShiftChange[]): Promise<str
   return null;
 }
 
-export async function copyToNextWeek(date: IsoDate): Promise<string | null> {
-  const plan = await loadPlan();
+export async function copyToNextWeek(salonId: string, date: IsoDate): Promise<string | null> {
+  const plan = await loadPlan(salonId);
 
   return changeShifts(
+    salonId,
     workWeekOf(date).flatMap((day) =>
-      STAFF_IDS.map((staffId) => ({
+      plan.team.map(({ id: staffId }) => ({
         staffId,
         date: addDays(day, 7),
         shift: plannedShift(plan, staffId, day),
@@ -108,9 +131,12 @@ export async function copyToNextWeek(date: IsoDate): Promise<string | null> {
   );
 }
 
-export async function changeOpening(opening: OpeningHours): Promise<string | null> {
-  const plan = await loadPlan();
-  const problem = await findBlocking(plan, { ...plan, opening });
+export async function changeOpening(
+  salonId: string,
+  opening: OpeningHours,
+): Promise<string | null> {
+  const plan = await loadPlan(salonId);
+  const problem = await findBlocking({ salonId, before: plan, after: { ...plan, opening } });
 
   if (problem) return problem;
 
@@ -121,21 +147,30 @@ export async function changeOpening(opening: OpeningHours): Promise<string | nul
         endMinute: opening[day]?.end ?? null,
       };
 
-      return db.openingDay.upsert({ where: { day }, create: { day, ...range }, update: range });
+      return db.openingDay.upsert({
+        where: { salonId_day: { salonId, day } },
+        create: { salonId, day, ...range },
+        update: range,
+      });
     }),
   );
 
   return null;
 }
 
-export async function decideLeave(id: string, status: LeaveStatus): Promise<string | null> {
-  const leave = (await loadLeaves()).find((candidate) => candidate.id === id);
+export async function decideLeave(
+  salonId: string,
+  id: string,
+  status: LeaveStatus,
+): Promise<string | null> {
+  const leaves = await findLeaves({ staff: { salonId } });
+  const leave = leaves.find((candidate) => candidate.id === id);
 
   if (!leave) return LEAVE_GONE;
 
   if (status === "approved") {
-    const plan = await loadPlan();
-    const problem = await findBlocking(plan, withLeave(plan, leave));
+    const before = await loadPlan(salonId);
+    const problem = await findBlocking({ salonId, before, after: withLeave(before, leave) });
 
     if (problem) return problem;
   }

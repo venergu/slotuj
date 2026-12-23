@@ -3,9 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { auth } from "@/server/auth";
 
 function sendToSignIn(request: NextRequest): NextResponse {
-  const isClientPage = request.nextUrl.pathname.startsWith("/konto");
-
-  return NextResponse.redirect(new URL(isClientPage ? "/logowanie" : "/", request.url));
+  return NextResponse.redirect(new URL("/logowanie", request.url));
 }
 
 export async function proxy(request: NextRequest) {

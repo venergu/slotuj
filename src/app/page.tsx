@@ -1,24 +1,73 @@
-import type { Metadata } from "next";
-import { AccountForm } from "@/features/account/account-form";
-import { DemoEntry } from "@/features/account/demo-entry";
-import { EntryFrame } from "@/features/account/entry-frame";
+import Link from "next/link";
+import { io } from "next/cache";
+import { Suspense } from "react";
+import { buttonClass } from "@/components/button";
+import { Loading } from "@/components/loading";
+import { SiteHeader } from "@/components/site-header";
+import { CatalogueScreen } from "@/features/catalogue/catalogue-screen";
+import { HOME } from "@/lib/roles";
+import { loadCatalogue } from "@/server/catalogue";
+import { getUser } from "@/server/session";
 
-export const metadata: Metadata = { title: "Logowanie i demo" };
+const headerLink = "inline-flex min-h-11 items-center font-semibold underline underline-offset-[3px]";
 
-export default function EntryPage() {
+export default function CataloguePage() {
   return (
-    <EntryFrame>
-      <section className="flex flex-col gap-3">
-        <h1 className="display mb-1 text-[44px] leading-none tracking-[-0.03em]">
-          Wejdź jako demo
-        </h1>
-        <p className="mb-2 text-muted">Bez zakładania konta. Wybierz, kim chcesz być.</p>
-        <DemoEntry />
-      </section>
-      <section className="flex flex-col gap-4 border-t-[1.5px] border-line pt-7">
-        <h2 className="text-[18px] font-bold">Mam już konto</h2>
-        <AccountForm />
-      </section>
-    </EntryFrame>
+    <>
+      <SiteHeader>
+        <Suspense>
+          <AccountLink />
+        </Suspense>
+      </SiteHeader>
+      <main>
+        <div className="bg-wall text-white">
+          <div className="mx-auto flex max-w-[1200px] flex-col gap-5 px-5 pt-8 pb-7 md:px-6 md:pt-14">
+            <h1 className="display text-[48px] leading-[.95] tracking-[-0.04em] text-balance md:text-[80px]">
+              Znajdź wolne okienko
+            </h1>
+            <p className="max-w-[34em] text-[18px] text-pretty text-hush-strong">
+              Fryzjer, barber, paznokcie albo masaż. Zapalone okienka to wolne terminy w sześciu
+              najbliższych dniach.
+            </p>
+          </div>
+        </div>
+        <Suspense fallback={<Loading />}>
+          <Salons />
+        </Suspense>
+      </main>
+      <footer className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 border-t-[1.5px] border-line px-5 py-8 md:px-6">
+        <p className="text-[18px]">
+          <strong>Prowadzisz salon?</strong> Zobacz kalendarz, grafik i statystyki na przykładowych
+          danych.
+        </p>
+        <Link href="/demo" className={buttonClass({ variant: "outline" })}>
+          Otwórz demo
+        </Link>
+      </footer>
+    </>
+  );
+}
+
+async function Salons() {
+  await io();
+
+  return <CatalogueScreen cards={await loadCatalogue()} />;
+}
+
+async function AccountLink() {
+  const user = await getUser();
+
+  if (!user) {
+    return (
+      <Link href="/logowanie" className={headerLink}>
+        Zaloguj się
+      </Link>
+    );
+  }
+
+  return (
+    <Link href={HOME[user.role]} className={headerLink}>
+      {user.role === "client" ? "Moje wizyty" : "Mój panel"}
+    </Link>
   );
 }

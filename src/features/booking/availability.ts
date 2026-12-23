@@ -1,17 +1,40 @@
-import { BREAKS, NOW, STAFF_IDS, TODAY, type StaffId } from "@/data/salon";
+import { NOW, TODAY, type OpeningHours, type StaffId } from "@/data/salon";
 import type { IsoDate } from "@/lib/dates";
 import { freeStarts } from "@/lib/free-starts";
 import { overlaps, type TimeRange } from "@/lib/time";
-import { dayFrame, shiftOn, type SalonPlan, type Service } from "../salon/plan";
+import {
+  dayFrame,
+  nameOf,
+  shiftOn,
+  type SalonInfo,
+  type SalonPlan,
+  type Service,
+  type TeamMember,
+} from "../salon/plan";
 
 export type StaffChoice = StaffId | "any";
 export type Slot = { date: IsoDate; start: number };
 export type StaffTime = TimeRange & { staffId: StaffId; date: IsoDate };
-export type Reservation = { service: Service; staffId: StaffId; slot: Slot };
-export type SlotRequest = { serviceId: string; staffChoice: StaffChoice; slot: Slot };
+export type Colleague = Pick<TeamMember, "id" | "name" | "pause">;
+export type Reservation = {
+  salon: SalonInfo;
+  service: Service;
+  staffId: StaffId;
+  staffName: string;
+  slot: Slot;
+};
+export type SlotRequest = {
+  salonId: string;
+  serviceId: string;
+  staffChoice: StaffChoice;
+  slot: Slot;
+};
 
 export type Offer = {
+  salon: SalonInfo;
+  team: readonly Colleague[];
   services: readonly Service[];
+  opening: OpeningHours;
   frame: TimeRange;
   working: readonly StaffTime[];
 };
@@ -37,9 +60,9 @@ export const BOOKING_DAYS: readonly IsoDate[] = [
 const SHORTEST_STEP = 45;
 const MINUTES_IN_DAY = 1440;
 
-export function buildOffer(plan: SalonPlan): Offer {
+export function buildOffer(salon: SalonInfo, plan: SalonPlan): Offer {
   const working = BOOKING_DAYS.flatMap((date) =>
-    STAFF_IDS.flatMap((staffId): StaffTime[] => {
+    plan.team.flatMap(({ id: staffId }): StaffTime[] => {
       const shift = shiftOn(plan, staffId, date);
 
       return shift ? [{ staffId, date, ...shift }] : [];
@@ -47,10 +70,17 @@ export function buildOffer(plan: SalonPlan): Offer {
   );
 
   return {
+    salon,
+    team: plan.team.map(({ id, name, pause }) => ({ id, name, pause })),
     services: plan.services.filter(({ online }) => online),
+    opening: plan.opening,
     frame: dayFrame(plan),
     working,
   };
+}
+
+export function whoPerforms({ offer, service }: Pick<Query, "offer" | "service">): Colleague[] {
+  return offer.team.filter(({ id }) => service.staff.includes(id));
 }
 
 export function isSameSlot(a: Slot, b: Slot): boolean {
@@ -66,7 +96,9 @@ export function slotStarts({ frame }: Offer, { minutes }: Service): number[] {
   });
 }
 
-export function toBusyTime({ service, staffId, slot }: Reservation): StaffTime {
+type BookedTime = Pick<Reservation, "service" | "staffId" | "slot">;
+
+export function toBusyTime({ service, staffId, slot }: BookedTime): StaffTime {
   const { date, start } = slot;
 
   return { staffId, date, start, end: start + service.minutes + service.pauseAfter };
@@ -78,35 +110,46 @@ function isStaffFree(staffId: StaffId, slot: Slot, { offer, service, busy }: Que
   const blocked = toBusyTime({ service, staffId, slot });
   const isTheirs = (time: StaffTime) => time.staffId === staffId && time.date === date;
   const working = offer.working.find(isTheirs);
+  const pause = offer.team.find(({ id }) => id === staffId)?.pause;
 
   if (!working || visit.start < working.start || visit.end > working.end) return false;
   if (!service.staff.includes(staffId)) return false;
   if (date === TODAY && start <= NOW) return false;
-  if (overlaps(visit, BREAKS[staffId])) return false;
+  if (pause && overlaps(visit, pause)) return false;
 
   return !busy.some((taken) => isTheirs(taken) && overlaps(blocked, taken));
 }
 
 export function findFreeStaff(slot: Slot, query: Query): StaffId | null {
-  const candidates = query.staffChoice === "any" ? STAFF_IDS : [query.staffChoice];
+  const everyone = query.offer.team.map(({ id }) => id);
+  const candidates = query.staffChoice === "any" ? everyone : [query.staffChoice];
 
   return candidates.find((staffId) => isStaffFree(staffId, slot, query)) ?? null;
+}
+
+export function toReservation(
+  { salon, team }: Offer,
+  { service, staffId, slot }: BookedTime,
+): Reservation {
+  return { salon, service, staffId, staffName: nameOf(team, staffId), slot };
+}
+
+export function freeSlots(query: Query): Slot[] {
+  return BOOKING_DAYS.flatMap((date) =>
+    slotStarts(query.offer, query.service)
+      .map((start) => ({ date, start }))
+      .filter((slot) => findFreeStaff(slot, query)),
+  );
 }
 
 export function nearestFreeSlots(target: Slot, query: Query, limit: number): Slot[] {
   const targetDay = BOOKING_DAYS.indexOf(target.date);
 
-  return BOOKING_DAYS.flatMap((date, dayIndex) =>
-    slotStarts(query.offer, query.service)
-      .map((start) => ({ date, start }))
-      .filter((slot) => findFreeStaff(slot, query))
-      .map((slot) => ({
-        slot,
-        distance:
-          Math.abs(dayIndex - targetDay) * MINUTES_IN_DAY + Math.abs(slot.start - target.start),
-      })),
-  )
-    .sort((a, b) => a.distance - b.distance)
-    .slice(0, limit)
-    .map(({ slot }) => slot);
+  const distanceTo = ({ date, start }: Slot) =>
+    Math.abs(BOOKING_DAYS.indexOf(date) - targetDay) * MINUTES_IN_DAY +
+    Math.abs(start - target.start);
+
+  return freeSlots(query)
+    .sort((a, b) => distanceTo(a) - distanceTo(b))
+    .slice(0, limit);
 }

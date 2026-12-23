@@ -1,13 +1,17 @@
 import { useState } from "react";
-import { SALON, STAFF } from "@/data/salon";
 import { dayOfMonth, formatLongDay, weekdayOf } from "@/lib/dates";
+import { firstNameOf } from "@/lib/names";
 import { formatTime } from "@/lib/time";
+import { nameOf } from "../salon/plan";
+import { AllSalonsLink } from "./all-salons-link";
 import {
   BOOKING_DAYS,
   findFreeStaff,
+  freeSlots,
   isSameSlot,
   nearestFreeSlots,
   slotStarts,
+  whoPerforms,
   type Slot,
 } from "./availability";
 import type { ChooserProps } from "./booking-flow";
@@ -28,14 +32,17 @@ export function PhoneChooser(props: ChooserProps) {
 type PhoneSlotsProps = Omit<ChooserProps, "step"> & { slot: Slot | null };
 
 function PhoneSlots({ state, slot, pending, onReserve, dispatch }: PhoneSlotsProps) {
-  const [date, setDate] = useState(slot?.date ?? BOOKING_DAYS[0]);
+  const [date, setDate] = useState(slot?.date ?? freeSlots(state)[0]?.date ?? BOOKING_DAYS[0]);
   const [editing, setEditing] = useState(false);
   const { service } = state;
 
   return (
     <main className="flex min-h-dvh flex-col md:hidden">
       <div className="flex flex-col gap-3.5 px-5 pt-5 pb-[18px]">
-        <span className="font-bold">{SALON.name}</span>
+        <div className="-my-2.5 flex items-center justify-between gap-4">
+          <span className="font-bold">{state.offer.salon.name}</span>
+          <AllSalonsLink />
+        </div>
         <h1 className="display text-[38px] leading-none tracking-[-0.03em]">Zarezerwuj wizytę</h1>
         <button
           type="button"
@@ -48,7 +55,7 @@ function PhoneSlots({ state, slot, pending, onReserve, dispatch }: PhoneSlotsPro
               {service.name}, {service.price} zł
             </strong>
             <span className="text-[14px] text-muted">
-              {state.staffChoice === "any" ? "Ktokolwiek" : STAFF[state.staffChoice].name},{" "}
+              {state.staffChoice === "any" ? "Ktokolwiek" : nameOf(state.offer.team, state.staffChoice)},{" "}
               {service.minutes} min
             </span>
           </span>
@@ -64,7 +71,7 @@ function PhoneSlots({ state, slot, pending, onReserve, dispatch }: PhoneSlotsPro
               onSelect={(service) => dispatch({ type: "chooseService", service })}
             />
             <StaffChoices
-              staff={state.service.staff}
+              staff={whoPerforms(state)}
               selected={state.staffChoice}
               onSelect={(staffChoice) => dispatch({ type: "chooseStaff", staffChoice })}
             />
@@ -132,7 +139,9 @@ type PhoneConflictProps = Omit<ChooserProps, "step"> & { lost: Slot };
 
 function PhoneConflict({ state, lost, pending, onReserve, dispatch }: PhoneConflictProps) {
   const whoIsFree =
-    state.staffChoice === "any" ? "Mamy" : `${STAFF[state.staffChoice].firstName} ma`;
+    state.staffChoice === "any"
+      ? "Mamy"
+      : `${firstNameOf(nameOf(state.offer.team, state.staffChoice))} ma`;
 
   return (
     <main className="flex min-h-dvh flex-col gap-6 bg-wall px-5 pt-9 pb-7 text-white md:hidden">

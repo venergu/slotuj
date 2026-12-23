@@ -6,7 +6,7 @@ import { requireOwner } from "@/server/session";
 export const metadata: Metadata = { title: "Grafik pracowników" };
 
 export default async function SchedulePage() {
-  await requireOwner();
+  const { salonId } = await requireOwner();
 
-  return <ScheduleScreen schedule={await loadSchedule()} />;
+  return <ScheduleScreen schedule={await loadSchedule(salonId)} />;
 }

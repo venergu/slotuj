@@ -3,18 +3,18 @@
 import { useState } from "react";
 import { buttonClass } from "@/components/button";
 import { PanelHeading } from "@/components/panel-heading";
-import { STAFF } from "@/data/salon";
+import { firstNameOf } from "@/lib/names";
 import { useSaved } from "@/lib/use-saved";
-import type { Service } from "../salon/plan";
+import { nameOf, type Service, type TeamMember } from "../salon/plan";
 import { removeService, saveService, toggleOnline } from "./actions";
 import type { ServiceForm } from "./catalog";
 import { ServiceEditor } from "./service-editor";
 
 const NEW_SERVICE = "new";
 
-type ServicesScreenProps = { services: readonly Service[] };
+type ServicesScreenProps = { team: readonly TeamMember[]; services: readonly Service[] };
 
-export function ServicesScreen({ services }: ServicesScreenProps) {
+export function ServicesScreen({ team, services }: ServicesScreenProps) {
   const { data: catalog, problem, pending, save, clearProblem } = useSaved(services);
   const [editedId, setEditedId] = useState((services[1] ?? services[0])?.id ?? NEW_SERVICE);
   const [savedNow, setSavedNow] = useState(false);
@@ -68,6 +68,7 @@ export function ServicesScreen({ services }: ServicesScreenProps) {
       <div className="flex flex-wrap items-start gap-6">
         <div className="min-w-0 flex-[999_1_620px] overflow-x-auto">
           <ServicesTable
+            team={team}
             catalog={catalog}
             editedId={editedId}
             pending={pending}
@@ -77,6 +78,7 @@ export function ServicesScreen({ services }: ServicesScreenProps) {
         </div>
         <ServiceEditor
           key={editedId}
+          team={team}
           service={edited}
           problem={problem}
           savedNow={savedNow}
@@ -91,6 +93,7 @@ export function ServicesScreen({ services }: ServicesScreenProps) {
 }
 
 type ServicesTableProps = {
+  team: readonly TeamMember[];
   catalog: readonly Service[];
   editedId: string;
   pending: boolean;
@@ -108,7 +111,7 @@ const COLUMNS = [
 ] as const;
 
 function ServicesTable(props: ServicesTableProps) {
-  const { catalog, editedId, pending, onEdit, onToggleOnline } = props;
+  const { team, catalog, editedId, pending, onEdit, onToggleOnline } = props;
   const cell = "border-b border-line-soft px-5 py-[18px] group-last:border-b-0";
   const number = `${cell} text-right tabular-nums`;
 
@@ -142,7 +145,7 @@ function ServicesTable(props: ServicesTableProps) {
             <td className={number}>{service.minutes} min</td>
             <td className={number}>{service.price} zł</td>
             <td className={number}>{service.deposit ? `${service.deposit} zł` : "brak"}</td>
-            <td className={cell}>{service.staff.map((id) => STAFF[id].firstName).join(", ")}</td>
+            <td className={cell}>{service.staff.map((id) => firstNameOf(nameOf(team, id))).join(", ")}</td>
             <td className={cell}>
               <input
                 type="checkbox"

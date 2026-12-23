@@ -32,7 +32,7 @@ async function signedBy({ name, email }: Contact): Promise<BookedBy> {
 export async function reserveSlot(input: unknown): Promise<HoldResult> {
   const request = parseSlotRequest(input);
 
-  if (!request) return { kind: "taken", availability: await loadAvailability() };
+  if (!request) throw new Error("Wrong slot request.");
 
   return holdSlot(request);
 }
@@ -60,8 +60,10 @@ export async function finishCardPayment(paymentId: unknown): Promise<PaymentOutc
 
 type ReleasedSlot = { paid: boolean; availability: Availability };
 
-export async function releaseSlot(visitId: unknown): Promise<ReleasedSlot> {
+export async function releaseSlot(salonId: unknown, visitId: unknown): Promise<ReleasedSlot> {
+  if (!isShortText(salonId)) throw new Error("Wrong salon.");
+
   const { paid } = isUuid(visitId) ? await releaseUnpaid(visitId) : { paid: false };
 
-  return { paid, availability: await loadAvailability() };
+  return { paid, availability: await loadAvailability(salonId) };
 }

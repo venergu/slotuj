@@ -1,10 +1,5 @@
-import {
-  SERVICE_IDS,
-  SERVICES,
-  STAFF_IDS,
-  type ServiceId,
-  type StaffId,
-} from "@/data/salon";
+import { SERVICE_IDS, SERVICES, TEAM_IDS, type ServiceId } from "@/data/brzytwa";
+import type { StaffId } from "@/data/salon";
 import { weekdayIndex, type IsoDate } from "@/lib/dates";
 import { seededRandom } from "@/lib/seeded-random";
 
@@ -60,7 +55,7 @@ function demandAt(day: number, weekday: number, start: number): number {
 function visitsOn(day: number, weekday: number, staffId: StaffId, closes: number): PastVisit[] {
   const visits: PastVisit[] = [];
   let start = OPENS;
-  let seed = day * 100 + STAFF_IDS.indexOf(staffId) * 30;
+  let seed = day * 100 + TEAM_IDS.indexOf(staffId) * 30;
 
   while (start < closes) {
     seed += 1;
@@ -92,7 +87,7 @@ function buildDecember() {
 
     const closes = weekday === SATURDAY || SHORT_DAYS.has(day) ? 900 : 1140;
 
-    for (const staffId of STAFF_IDS) {
+    for (const staffId of TEAM_IDS) {
       if (DAYS_OFF[staffId].includes(weekday)) continue;
 
       for (let hour = OPENS / 60; hour < closes / 60; hour += 1) {

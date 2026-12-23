@@ -1,4 +1,4 @@
-import { NOW, STAFF, TODAY, type StaffId } from "@/data/salon";
+import { NOW, TODAY, type StaffId } from "@/data/salon";
 import type { IsoDate } from "@/lib/dates";
 import { formatRange, formatTime, overlaps, type TimeRange } from "@/lib/time";
 import { breakOn, dayFrame, isOnLeave, shiftOn, type SalonPlan } from "../salon/plan";
@@ -36,7 +36,11 @@ export function findObstacle(
   candidate: Visit,
 ): string | null {
   const { id, date, staffId, serviceId } = candidate;
-  const { name } = STAFF[staffId];
+  const member = plan.team.find((known) => known.id === staffId);
+
+  if (!member) return "Tej osoby nie ma w zespole";
+
+  const { name } = member;
   const service = plan.services.find((known) => known.id === serviceId);
   const shift = shiftOn(plan, staffId, date);
   const pause = breakOn(plan, staffId, date);

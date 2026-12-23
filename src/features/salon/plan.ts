@@ -1,7 +1,5 @@
 import {
-  BREAKS,
   OPENING,
-  usualShift,
   type DayKind,
   type OpeningHours,
   type Shift,
@@ -9,6 +7,23 @@ import {
 } from "@/data/salon";
 import { weekdayIndex, type IsoDate } from "@/lib/dates";
 import { overlaps, type TimeRange } from "@/lib/time";
+import type { Category } from "./category";
+
+export type SalonInfo = {
+  id: string;
+  name: string;
+  category: Category;
+  street: string;
+  city: string;
+  about: string;
+};
+
+export type TeamMember = {
+  id: StaffId;
+  name: string;
+  pause: TimeRange | null;
+  week: readonly Shift[];
+};
 
 export type Service = {
   id: string;
@@ -25,11 +40,18 @@ export type ShiftChange = { staffId: StaffId; date: IsoDate; shift: Shift };
 export type DaysOff = { staffId: StaffId; from: IsoDate; to: IsoDate };
 
 export type SalonPlan = {
+  team: readonly TeamMember[];
   services: readonly Service[];
   opening: OpeningHours;
   shiftChanges: readonly ShiftChange[];
   daysOff: readonly DaysOff[];
 };
+
+type Named = Pick<TeamMember, "id" | "name">;
+
+export function nameOf(team: readonly Named[], staffId: StaffId): string {
+  return team.find(({ id }) => id === staffId)?.name ?? "Ktoś z zespołu";
+}
 
 const SUNDAY = 0;
 const SATURDAY = 6;
@@ -68,7 +90,11 @@ export function plannedShift(plan: SalonPlan, staffId: StaffId, date: IsoDate): 
     (candidate) => candidate.staffId === staffId && candidate.date === date,
   );
 
-  return change ? change.shift : usualShift(staffId, date);
+  if (change) return change.shift;
+
+  const member = plan.team.find(({ id }) => id === staffId);
+
+  return member?.week[weekdayIndex(date)] ?? null;
 }
 
 export function shiftOn(plan: SalonPlan, staffId: StaffId, date: IsoDate): Shift {
@@ -87,6 +113,7 @@ export function ownPlan(plan: SalonPlan, staffId: StaffId): SalonPlan {
   const isOwn = (entry: { staffId: StaffId }) => entry.staffId === staffId;
 
   return {
+    team: plan.team.filter(({ id }) => id === staffId),
     services: [],
     opening: plan.opening,
     shiftChanges: plan.shiftChanges.filter(isOwn),
@@ -103,5 +130,7 @@ export function dayOffLabel(plan: SalonPlan, staffId: StaffId, date: IsoDate): s
 export function breakOn(plan: SalonPlan, staffId: StaffId, date: IsoDate): TimeRange | null {
   const shift = shiftOn(plan, staffId, date);
 
-  return shift && overlaps(shift, BREAKS[staffId]) ? BREAKS[staffId] : null;
+  const pause = plan.team.find(({ id }) => id === staffId)?.pause ?? null;
+
+  return shift && pause && overlaps(shift, pause) ? pause : null;
 }

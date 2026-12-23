@@ -4,10 +4,10 @@ import { useState } from "react";
 import { buttonClass } from "@/components/button";
 import { Notice } from "@/components/notice";
 import { PanelHeading } from "@/components/panel-heading";
-import { STAFF, TODAY, type Shift, type StaffId } from "@/data/salon";
+import { TODAY, type Shift, type StaffId } from "@/data/salon";
 import { addDays, formatDateSpan, formatShortDay, workWeekOf, type IsoDate } from "@/lib/dates";
 import { useSaved } from "@/lib/use-saved";
-import { openingOn, shiftOn } from "../salon/plan";
+import { nameOf, openingOn, shiftOn } from "../salon/plan";
 import { answerLeave, copyWeek, saveOpening, saveShift } from "./actions";
 import { LeaveRequests } from "./leave-requests";
 import { OpeningHoursCard } from "./opening-hours";
@@ -108,6 +108,7 @@ export function ScheduleScreen({ schedule }: { schedule: Schedule }) {
       />
       <div className="flex flex-wrap items-start gap-6">
         <LeaveRequests
+          team={plan.team}
           leaves={leaves}
           pending={pending}
           onDecide={(id, status) => save(() => answerLeave(id, status))}
@@ -121,7 +122,7 @@ export function ScheduleScreen({ schedule }: { schedule: Schedule }) {
 
       {edited && editedOpening && (
         <ShiftDialog
-          title={`${STAFF[edited.staffId].name}, ${formatShortDay(edited.date)}`}
+          title={`${nameOf(plan.team, edited.staffId)}, ${formatShortDay(edited.date)}`}
           opening={editedOpening}
           shift={shiftOn(plan, edited.staffId, edited.date)}
           onSave={(shift) => changeShift(edited, shift)}

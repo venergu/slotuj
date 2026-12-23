@@ -5,6 +5,14 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  redirects: async () => [
+    { source: "/rezerwacja", destination: "/", permanent: false },
+    {
+      source: "/rezerwacja/zajety-termin",
+      destination: "/salon/zaklad-brzytwa/zajety-termin",
+      permanent: false,
+    },
+  ],
   turbopack: {
     rules: {
       "*.css": {

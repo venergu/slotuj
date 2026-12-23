@@ -35,8 +35,8 @@ export function DemoEntry() {
           </button>
         ))}
       </form>
-      <Link href="/rezerwacja" className={card}>
-        <RoleCard name="Klient" description="Rezerwacja wizyty z zaliczką" />
+      <Link href="/" className={card}>
+        <RoleCard name="Klient" description="Wybór salonu i rezerwacja z zaliczką" />
       </Link>
       <p role="status" className="font-semibold text-alarm-ink empty:hidden">
         {problem}

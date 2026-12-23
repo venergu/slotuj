@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { SlotRequest } from "@/features/booking/availability";
 import { toDate, type IsoDate } from "@/lib/dates";
 import { db } from "./db";
-import { resetSalon } from "./test-salon";
+import { resetSalon, SALON_ID } from "./test-salon";
 import { holdSlot } from "./visits";
 
 const CLIENTS_AT_ONCE = 8;
@@ -53,6 +53,7 @@ afterAll(async () => {
 describe("double booking", () => {
   it("gives a slot to only one of eight clients who click together", async () => {
     const results = await reserveTogether({
+      salonId: SALON_ID,
       serviceId: "cut",
       staffChoice: "kuba",
       slot: { date: "2027-01-14", start: 870 },
@@ -63,6 +64,7 @@ describe("double booking", () => {
 
   it("spreads clients without a preference between the people who are free", async () => {
     const results = await reserveTogether({
+      salonId: SALON_ID,
       serviceId: "cut",
       staffChoice: "any",
       slot: { date: "2027-01-14", start: 870 },

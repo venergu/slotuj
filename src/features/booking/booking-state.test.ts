@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { BRZYTWA } from "@/data/brzytwa";
 import { DEMO_PLAN, DEMO_SERVICES } from "@/data/demo-plan";
 import {
   buildOffer,
@@ -6,6 +7,7 @@ import {
   nearestFreeSlots,
   slotStarts,
   toBusyTime,
+  toReservation,
   type Reservation,
   type Slot,
   type StaffTime,
@@ -21,12 +23,18 @@ import { parseSlotRequest } from "./slot-request";
 
 const THURSDAY_1430: Slot = { date: "2027-01-14", start: 870 };
 const [CUT, CUT_AND_BEARD] = DEMO_SERVICES;
-const OFFER = buildOffer(DEMO_PLAN);
-const RESERVATION: Reservation = { service: CUT, staffId: "kuba", slot: THURSDAY_1430 };
+const OFFER = buildOffer(BRZYTWA, DEMO_PLAN);
+const RESERVATION: Reservation = toReservation(OFFER, {
+  service: CUT,
+  staffId: "kuba",
+  slot: THURSDAY_1430,
+});
 const KUBA_BUSY: StaffTime = toBusyTime(RESERVATION);
 
 function start(busy: readonly StaffTime[] = []): BookingState {
-  return initialBooking({ availability: { offer: OFFER, busy }, service: CUT, contact: null });
+  const availability = { offer: OFFER, busy };
+
+  return initialBooking({ availability, service: CUT, showNearest: false, contact: null });
 }
 
 function run(state: BookingState, ...actions: BookingAction[]): BookingState {
@@ -78,6 +86,18 @@ describe("booking", () => {
     expect(start([KUBA_BUSY]).step).toEqual({ kind: "choosing", slot: null });
   });
 
+  it("opens on the nearest slot of the service chosen in the catalogue", () => {
+    const { service, staffChoice, step } = initialBooking({
+      availability: { offer: OFFER, busy: [] },
+      service: CUT_AND_BEARD,
+      showNearest: true,
+      contact: null,
+    });
+
+    expect({ service, staffChoice }).toEqual({ service: CUT_AND_BEARD, staffChoice: "any" });
+    expect(step).toEqual({ kind: "choosing", slot: { date: "2027-01-13", start: 750 } });
+  });
+
   it("marks the slot as busy once the deposit is paid", () => {
     const state = run(
       start(),
@@ -123,7 +143,7 @@ describe("offer", () => {
       shiftChanges: [{ staffId: "marta", date, shift: { start: 540, end: 1140 } }],
       daysOff: [{ staffId: "igor", from: date, to: date }],
     };
-    const { working, frame } = buildOffer(plan);
+    const { working, frame } = buildOffer(BRZYTWA, plan);
 
     expect(frame).toEqual({ start: 540, end: 1080 });
     expect(working.filter((time) => time.date === date)).toEqual([
@@ -149,7 +169,7 @@ describe("offer", () => {
 });
 
 describe("parseSlotRequest", () => {
-  const valid = { serviceId: "cut", staffChoice: "any", slot: THURSDAY_1430 };
+  const valid = { salonId: BRZYTWA.id, serviceId: "cut", staffChoice: "any", slot: THURSDAY_1430 };
 
   it("accepts a slot from the grid", () => {
     expect(parseSlotRequest(valid)).toEqual(valid);
@@ -159,7 +179,8 @@ describe("parseSlotRequest", () => {
     null,
     "cut",
     { ...valid, serviceId: 7 },
-    { ...valid, staffChoice: "olga" },
+    { ...valid, salonId: undefined },
+    { ...valid, staffChoice: ["kuba"] },
     { ...valid, slot: { ...THURSDAY_1430, date: "2030-01-01" } },
     { ...valid, slot: { ...THURSDAY_1430, start: 870.5 } },
   ])("rejects %j", (input) => {

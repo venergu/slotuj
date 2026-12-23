@@ -1,5 +1,5 @@
 import type { Dispatch } from "react";
-import { NOW, STAFF, STAFF_IDS, TODAY, type StaffId } from "@/data/salon";
+import { NOW, TODAY, type StaffId } from "@/data/salon";
 import type { IsoDate } from "@/lib/dates";
 import { formatDuration, formatRange, formatTime, type TimeRange } from "@/lib/time";
 import { breakOn, dayOffLabel, shiftOn, type SalonPlan } from "../salon/plan";
@@ -11,11 +11,19 @@ import { useVisitDrag } from "./use-visit-drag";
 
 const PX_PER_MINUTE = 774 / 540;
 
-const block = "absolute mx-1 w-[calc(33.333%-8px)] px-3";
+const TIME_COLUMN = 64;
+const STAFF_COLUMN = 190;
 
-function place(frame: TimeRange, staffId: StaffId, { start, end }: TimeRange) {
+const block = "absolute mx-1 px-3";
+
+type Board = { frame: TimeRange; staffIds: readonly StaffId[] };
+
+function place({ frame, staffIds }: Board, staffId: StaffId, { start, end }: TimeRange) {
+  const width = 100 / staffIds.length;
+
   return {
-    left: `${(STAFF_IDS.indexOf(staffId) * 100) / STAFF_IDS.length}%`,
+    left: `${staffIds.indexOf(staffId) * width}%`,
+    width: `calc(${width}% - 8px)`,
     top: (start - frame.start) * PX_PER_MINUTE,
     height: (end - start) * PX_PER_MINUTE - 2,
   };
@@ -48,6 +56,8 @@ type DayBoardProps = {
 export function DayBoard(props: DayBoardProps) {
   const { plan, date, visits, selectedId, dispatch, onChange } = props;
   const frame = boardFrame(plan, visits);
+  const staffIds = plan.team.map(({ id }) => id);
+  const board = { frame, staffIds };
   const boardHeight = (frame.end - frame.start) * PX_PER_MINUTE;
   const hours = Array.from(
     { length: Math.floor((frame.end - frame.start) / 60) + 1 },
@@ -55,25 +65,30 @@ export function DayBoard(props: DayBoardProps) {
   );
   const toTop = (minutes: number) => (minutes - frame.start) * PX_PER_MINUTE;
 
-  const { drag, gridRef, beginDrag } = useVisitDrag(frame, (drop) => {
+  const { drag, gridRef, beginDrag } = useVisitDrag({ ...board, onDrop: (drop) => {
     const visit = visits.find(({ id }) => id === drop.id);
     const moved = visit?.staffId !== drop.staffId || visit.start !== drop.start;
 
     if (moved) onChange({ kind: "move", ...drop });
-  });
+  } });
   const isToday = date === TODAY;
 
   return (
     <div className="min-w-0 flex-[999_1_620px] overflow-x-auto rounded-[10px] bg-white">
-      <div className="min-w-[640px] pr-4 pb-5">
-        <div className="grid h-16 grid-cols-[64px_repeat(3,minmax(0,1fr))] items-center">
+      <div className="pr-4 pb-5" style={{ minWidth: TIME_COLUMN + staffIds.length * STAFF_COLUMN }}>
+        <div
+          className="grid h-16 items-center"
+          style={{
+            gridTemplateColumns: `${TIME_COLUMN}px repeat(${staffIds.length}, minmax(0, 1fr))`,
+          }}
+        >
           <span />
-          {STAFF_IDS.map((staffId) => {
+          {plan.team.map(({ id: staffId, name }) => {
             const shift = shiftOn(plan, staffId, date);
 
             return (
               <div key={staffId} className="flex items-baseline gap-2.5 px-2.5">
-                <strong className="text-[18px]">{STAFF[staffId].name}</strong>
+                <strong className="text-[18px]">{name}</strong>
                 <span className="text-[15px] text-muted">
                   {shift
                     ? formatRange(shift)
@@ -115,11 +130,11 @@ export function DayBoard(props: DayBoardProps) {
               />
             ))}
 
-            {STAFF_IDS.flatMap((staffId) =>
+            {staffIds.flatMap((staffId) =>
               closedBlocks({ plan, frame, date }, staffId).map(({ range, label }) => (
                 <div
                   key={`${staffId}-${label}`}
-                  style={place(frame, staffId, range)}
+                  style={place(board, staffId, range)}
                   className={`${block} stripes flex items-center rounded-sm text-[14px] text-[#44534f]`}
                 >
                   {label}
@@ -127,13 +142,13 @@ export function DayBoard(props: DayBoardProps) {
               )),
             )}
 
-            {STAFF_IDS.flatMap((staffId) =>
+            {staffIds.flatMap((staffId) =>
               freeGaps(plan, visits, date, staffId).map((gap) => (
                 <button
                   key={`${staffId}-${gap.start}`}
                   type="button"
                   onClick={() => dispatch({ type: "startNew", staffId, gap })}
-                  style={place(frame, staffId, gap)}
+                  style={place(board, staffId, gap)}
                   className={`${block} rounded-[12px_12px_3px_3px] bg-lamp text-left text-[15px] font-semibold hover:bg-lamp-bright`}
                 >
                   Wolne {formatDuration(gap.end - gap.start)}
@@ -148,7 +163,7 @@ export function DayBoard(props: DayBoardProps) {
               return (
                 <VisitBlock
                   key={visit.id}
-                  frame={frame}
+                  board={board}
                   visit={shown}
                   selected={visit.id === selectedId}
                   dragged={isDragged}
@@ -177,7 +192,7 @@ export function DayBoard(props: DayBoardProps) {
 }
 
 type VisitBlockProps = {
-  frame: TimeRange;
+  board: Board;
   visit: Visit;
   selected: boolean;
   dragged: boolean;
@@ -195,7 +210,7 @@ function visitColors({ visit, selected, blocked }: VisitBlockProps): string {
 }
 
 function VisitBlock(props: VisitBlockProps) {
-  const { frame, visit, selected, dragged, blocked, onPointerDown, onClick } = props;
+  const { board, visit, selected, dragged, blocked, onPointerDown, onClick } = props;
   const { serviceName } = visit;
   const description = visit.depositPaid ? serviceName : `${serviceName}, bez zaliczki`;
 
@@ -205,7 +220,7 @@ function VisitBlock(props: VisitBlockProps) {
       aria-pressed={selected}
       onPointerDown={onPointerDown}
       onClick={onClick}
-      style={place(frame, visit.staffId, visit)}
+      style={place(board, visit.staffId, visit)}
       className={`${block} flex cursor-grab! flex-col justify-center overflow-hidden rounded-md border-[1.5px] py-[3px] text-left leading-tight select-none active:cursor-grabbing! ${dragged ? "z-5 shadow-[0_10px_24px_rgb(18_48_46/0.35)]" : "z-2"} ${visitColors(props)}`}
     >
       <span className="text-[15px] font-bold whitespace-nowrap">

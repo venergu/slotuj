@@ -1,12 +1,14 @@
 import { buttonClass } from "@/components/button";
 import { Cornice } from "@/components/cornice";
 import { dayOfMonth, weekdayOf } from "@/lib/dates";
+import { nameOf } from "../salon/plan";
 import {
   BOOKING_DAYS,
   findFreeStaff,
   isSameSlot,
   nearestFreeSlots,
   slotStarts,
+  whoPerforms,
   type Slot,
 } from "./availability";
 import type { ChooserProps } from "./booking-flow";
@@ -30,7 +32,7 @@ export function DesktopChooser(props: ChooserProps) {
           onSelect={(service) => dispatch({ type: "chooseService", service })}
         />
         <StaffChoices
-          staff={state.service.staff}
+          staff={whoPerforms(state)}
           selected={state.staffChoice}
           onSelect={(staffChoice) => dispatch({ type: "chooseStaff", staffChoice })}
         />
@@ -110,7 +112,7 @@ function ChosenSlot({ state, slot, pending, onReserve }: ChosenSlotProps) {
         </span>
         {staffId && (
           <span className="text-hush">
-            {service.name}, {describeStaffAndTime(staffId, service)}
+            {service.name}, {describeStaffAndTime(nameOf(state.offer.team, staffId), service.minutes)}
           </span>
         )}
       </div>

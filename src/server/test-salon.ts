@@ -1,15 +1,19 @@
-import { DEMO_SERVICES } from "@/data/demo-plan";
-import { db } from "./db";
+import { BRZYTWA, BRZYTWA_PLAN } from "@/data/brzytwa";
+import { DEMO_SALONS } from "@/data/demo-salons";
+import { insertSalon, removeSalons } from "./demo-data";
+
+export const SALON_ID = BRZYTWA.id;
+
+const [, NEIGHBOUR] = DEMO_SALONS;
+
+export const NEIGHBOUR_ID = NEIGHBOUR.info.id;
+export const NEIGHBOUR_PLAN = NEIGHBOUR.plan;
 
 export async function resetSalon(): Promise<void> {
-  await db.$transaction([
-    db.visit.deleteMany(),
-    db.service.deleteMany(),
-    db.shiftChange.deleteMany(),
-    db.openingDay.deleteMany(),
-    db.leave.deleteMany(),
-    db.service.createMany({
-      data: DEMO_SERVICES.map((service) => ({ ...service, staff: [...service.staff] })),
-    }),
-  ]);
+  await removeSalons();
+  await insertSalon({ info: BRZYTWA, plan: BRZYTWA_PLAN, leaves: [], visits: [] });
+}
+
+export async function addNeighbour(): Promise<void> {
+  await insertSalon({ ...NEIGHBOUR, visits: [] });
 }

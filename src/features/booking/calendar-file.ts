@@ -1,4 +1,3 @@
-import { SALON, STAFF } from "@/data/salon";
 import type { Reservation } from "./availability";
 
 const WINTER_OFFSET = "+01:00";
@@ -7,7 +6,11 @@ function toUtcStamp(moment: Date): string {
   return moment.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 }
 
-export function buildCalendarFile({ service, staffId, slot }: Reservation): string {
+function toText(value: string): string {
+  return value.replace(/[\\;,]/g, "\\$&").replace(/\s+/g, " ");
+}
+
+export function buildCalendarFile({ salon, service, staffId, staffName, slot }: Reservation): string {
   const midnight = new Date(`${slot.date}T00:00:00${WINTER_OFFSET}`).getTime();
   const starts = new Date(midnight + slot.start * 60_000);
   const ends = new Date(starts.getTime() + service.minutes * 60_000);
@@ -21,9 +24,9 @@ export function buildCalendarFile({ service, staffId, slot }: Reservation): stri
     `DTSTAMP:${toUtcStamp(starts)}`,
     `DTSTART:${toUtcStamp(starts)}`,
     `DTEND:${toUtcStamp(ends)}`,
-    `SUMMARY:${service.name}\\, ${SALON.name}`,
-    `DESCRIPTION:${STAFF[staffId].name}`,
-    `LOCATION:${SALON.street}\\, ${SALON.city}`,
+    `SUMMARY:${toText(service.name)}\\, ${toText(salon.name)}`,
+    `DESCRIPTION:${toText(staffName)}`,
+    `LOCATION:${toText(salon.street)}\\, ${toText(salon.city)}`,
     "END:VEVENT",
     "END:VCALENDAR",
     "",

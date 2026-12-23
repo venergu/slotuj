@@ -1,10 +1,11 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { SlotRequest } from "@/features/booking/availability";
 import { db } from "./db";
-import { resetSalon } from "./test-salon";
+import { resetSalon, SALON_ID } from "./test-salon";
 import { confirmHold, holdSlot, loadBusyTimes, loadVisits, releaseHold } from "./visits";
 
 const REQUEST: SlotRequest = {
+  salonId: SALON_ID,
   serviceId: "cut",
   staffChoice: "kuba",
   slot: { date: "2027-01-14", start: 870 },
@@ -29,10 +30,10 @@ describe("holding a slot", () => {
   it("makes the slot busy but keeps it out of the calendar", async () => {
     await hold();
 
-    expect(await loadBusyTimes()).toEqual([
+    expect(await loadBusyTimes(SALON_ID)).toEqual([
       { staffId: "kuba", date: "2027-01-14", start: 870, end: 915 },
     ]);
-    expect(await loadVisits()).toEqual([]);
+    expect(await loadVisits({ salonId: SALON_ID })).toEqual([]);
   });
 
   it("refuses a slot that is already held", async () => {
@@ -54,7 +55,7 @@ describe("holding a slot", () => {
 
     await db.visit.update({ where: { id: visitId }, data: { heldUntil: new Date(0) } });
 
-    expect(await loadBusyTimes()).toEqual([]);
+    expect(await loadBusyTimes(SALON_ID)).toEqual([]);
     expect((await hold()).visitId).not.toBe(visitId);
     expect(await confirmHold(visitId, ADAM)).toBe(false);
   });
@@ -65,7 +66,7 @@ describe("finishing a booking", () => {
     const { visitId } = await hold();
 
     expect(await confirmHold(visitId, ADAM)).toBe(true);
-    expect(await loadVisits()).toEqual([
+    expect(await loadVisits({ salonId: SALON_ID })).toEqual([
       {
         id: visitId,
         date: "2027-01-14",
@@ -89,12 +90,12 @@ describe("finishing a booking", () => {
     const first = await hold();
 
     await releaseHold(first.visitId);
-    expect(await loadBusyTimes()).toEqual([]);
+    expect(await loadBusyTimes(SALON_ID)).toEqual([]);
 
     const second = await hold();
 
     await confirmHold(second.visitId, ADAM);
     await releaseHold(second.visitId);
-    expect(await loadVisits()).toHaveLength(1);
+    expect(await loadVisits({ salonId: SALON_ID })).toHaveLength(1);
   });
 });

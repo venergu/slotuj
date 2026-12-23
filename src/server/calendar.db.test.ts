@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { Visit } from "@/features/calendar/visit";
 import { changeVisits } from "./calendar";
 import { db } from "./db";
-import { resetSalon } from "./test-salon";
+import { resetSalon, SALON_ID } from "./test-salon";
 import { finishVisit, holdSlot, loadVisits } from "./visits";
 
 const ADAM: Visit = {
@@ -26,7 +26,7 @@ const OTHER_ID = "8a4f8f0e-6d0f-4a52-8d0c-5a0a4f2f9c22";
 
 beforeEach(async () => {
   await resetSalon();
-  await changeVisits({ kind: "add", visit: ADAM });
+  await changeVisits(SALON_ID, { kind: "add", visit: ADAM });
 });
 
 afterAll(async () => {
@@ -35,7 +35,7 @@ afterAll(async () => {
 
 describe("saving calendar changes", () => {
   it("saves a moved visit together with its new end", async () => {
-    const { problem } = await changeVisits({
+    const { problem } = await changeVisits(SALON_ID, {
       kind: "move",
       id: ADAM.id,
       staffId: "igor",
@@ -48,16 +48,16 @@ describe("saving calendar changes", () => {
   });
 
   it("cancels a visit and restores it with the client's email", async () => {
-    await changeVisits({ kind: "cancel", id: ADAM.id });
-    expect(await loadVisits()).toEqual([]);
+    await changeVisits(SALON_ID, { kind: "cancel", id: ADAM.id });
+    expect(await loadVisits({ salonId: SALON_ID })).toEqual([]);
 
-    await changeVisits({ kind: "add", visit: ADAM });
-    expect(await loadVisits()).toEqual([ADAM]);
+    await changeVisits(SALON_ID, { kind: "add", visit: ADAM });
+    expect(await loadVisits({ salonId: SALON_ID })).toEqual([ADAM]);
   });
 
   it("checks the saved visits, not what the browser remembers", async () => {
     const other = { ...ADAM, id: OTHER_ID, client: "Ewa", start: 900, end: 945 };
-    const { problem, visits } = await changeVisits({ kind: "add", visit: other });
+    const { problem, visits } = await changeVisits(SALON_ID, { kind: "add", visit: other });
 
     expect(problem).toBe("Ten termin zajmuje już Adam Nowak, 14:30");
     expect(visits).toEqual([ADAM]);
@@ -65,19 +65,20 @@ describe("saving calendar changes", () => {
 
   it("refuses a visit for a service that does not exist", async () => {
     const visit = { ...ADAM, id: OTHER_ID, serviceId: "gone", start: 600, end: 645 };
-    const { problem } = await changeVisits({ kind: "add", visit });
+    const { problem } = await changeVisits(SALON_ID, { kind: "add", visit });
 
     expect(problem).toBe("Tej usługi już nie ma w cenniku.");
   });
 
   it("does not take a slot that a client is paying for", async () => {
     await holdSlot({
+      salonId: SALON_ID,
       serviceId: "cut",
       staffChoice: "kuba",
       slot: { date: "2027-01-14", start: 960 },
     });
 
-    const { problem } = await changeVisits({
+    const { problem } = await changeVisits(SALON_ID, {
       kind: "move",
       id: ADAM.id,
       staffId: "kuba",
@@ -91,7 +92,7 @@ describe("saving calendar changes", () => {
     expect(await finishVisit(ADAM.id, "kuba")).toBe(true);
     expect(await finishVisit(ADAM.id, "kuba")).toBe(false);
 
-    const { problem, visits } = await changeVisits({ kind: "cancel", id: ADAM.id });
+    const { problem, visits } = await changeVisits(SALON_ID, { kind: "cancel", id: ADAM.id });
 
     expect(problem).toBe("Zakończonej wizyty nie można już zmienić.");
     expect(visits).toEqual([{ ...ADAM, finished: true }]);
@@ -99,7 +100,7 @@ describe("saving calendar changes", () => {
 
   it("does not let one person finish someone else's visit", async () => {
     expect(await finishVisit(ADAM.id, "igor")).toBe(false);
-    expect(await loadVisits()).toEqual([ADAM]);
+    expect(await loadVisits({ salonId: SALON_ID })).toEqual([ADAM]);
   });
 
   it("loads only the visits of one person on one day", async () => {

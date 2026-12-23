@@ -6,7 +6,7 @@ import { requireEmployee } from "@/server/session";
 export const metadata: Metadata = { title: "Mój grafik" };
 
 export default async function MyShiftsPage() {
-  const { staffId } = await requireEmployee();
+  const { name, salonId, staffId } = await requireEmployee();
 
-  return <MyShiftsScreen staffId={staffId} plan={await loadPlan()} />;
+  return <MyShiftsScreen name={name} staffId={staffId} plan={await loadPlan(salonId)} />;
 }

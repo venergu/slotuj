@@ -1,14 +1,12 @@
-import { STAFF_IDS } from "@/data/salon";
 import { parseIsoDate } from "@/lib/dates";
 import { isRecord, isShortText, isUuid, isWholeNumber } from "@/lib/parse";
 import type { Change } from "./changes";
 import type { Visit } from "./visit";
 
 function parsePlace(input: Record<string, unknown>) {
-  const staffId = STAFF_IDS.find((id) => id === input.staffId);
-  const { start } = input;
+  const { staffId, start } = input;
 
-  if (!staffId || !isWholeNumber(start)) return null;
+  if (!isShortText(staffId) || !isWholeNumber(start)) return null;
 
   return { staffId, start };
 }

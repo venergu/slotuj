@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { PanelNav } from "@/components/panel-nav";
-import { PRODUCT_NAME, SALON } from "@/data/salon";
+import { PRODUCT_NAME } from "@/data/salon";
 import { SignOutButton } from "@/features/account/sign-out-button";
+import { findSalonInfo } from "@/server/salon";
 import { requireOwner } from "@/server/session";
 
 export default function PanelLayout({ children }: LayoutProps<"/panel">) {
@@ -27,11 +28,12 @@ export default function PanelLayout({ children }: LayoutProps<"/panel">) {
 }
 
 async function SignedInAs() {
-  const { name } = await requireOwner();
+  const { name, salonId } = await requireOwner();
+  const salon = await findSalonInfo(salonId);
 
   return (
     <span className="text-hush">
-      {name}, {SALON.name}
+      {name}, {salon?.name}
     </span>
   );
 }

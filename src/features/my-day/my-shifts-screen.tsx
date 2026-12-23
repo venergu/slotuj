@@ -1,5 +1,6 @@
-import { STAFF, TODAY, type StaffId } from "@/data/salon";
+import { TODAY, type StaffId } from "@/data/salon";
 import { addDays, dayOfMonth, weekdayOf, workWeekOf, type IsoDate } from "@/lib/dates";
+import { firstNameOf } from "@/lib/names";
 import { countHours } from "@/lib/polish";
 import { formatRange } from "@/lib/time";
 import { breakOn, dayOffLabel, shiftOn, type SalonPlan } from "../salon/plan";
@@ -11,11 +12,11 @@ const WEEKS = [
   { title: "Następny tydzień", dates: workWeekOf(addDays(TODAY, 7)) },
 ];
 
-type MyShiftsScreenProps = { staffId: StaffId; plan: SalonPlan };
+type MyShiftsScreenProps = { name: string; staffId: StaffId; plan: SalonPlan };
 
-export function MyShiftsScreen({ staffId, plan }: MyShiftsScreenProps) {
+export function MyShiftsScreen({ name, staffId, plan }: MyShiftsScreenProps) {
   return (
-    <PhoneFrame staffId={staffId} title="Grafik">
+    <PhoneFrame name={name} title="Grafik">
       <div className="flex flex-col gap-6 px-5 pb-6">
         {WEEKS.map(({ title, dates }) => (
           <section key={title} className="flex flex-col gap-2">
@@ -31,8 +32,8 @@ export function MyShiftsScreen({ staffId, plan }: MyShiftsScreenProps) {
           </section>
         ))}
         <p className="text-[14px] text-muted">
-          Grafik układa właścicielka. {STAFF[staffId].firstName}, jeśli coś się nie zgadza, daj znać
-          w salonie.
+          Grafik układa właścicielka. {firstNameOf(name)}, jeśli coś się nie zgadza, daj znać w
+          salonie.
         </p>
       </div>
     </PhoneFrame>
@@ -47,7 +48,7 @@ function hoursIn(plan: SalonPlan, staffId: StaffId, dates: readonly IsoDate[]): 
   }, 0);
 }
 
-type ShiftRowProps = MyShiftsScreenProps & { date: IsoDate };
+type ShiftRowProps = Omit<MyShiftsScreenProps, "name"> & { date: IsoDate };
 
 function ShiftRow({ plan, staffId, date }: ShiftRowProps) {
   const shift = shiftOn(plan, staffId, date);

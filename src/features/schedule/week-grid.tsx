@@ -1,4 +1,4 @@
-import { STAFF, STAFF_IDS, type Shift, type StaffId } from "@/data/salon";
+import { type Shift, type StaffId } from "@/data/salon";
 import { formatShortDay, type IsoDate } from "@/lib/dates";
 import { countHours, countPeople } from "@/lib/polish";
 import { formatRange, type TimeRange } from "@/lib/time";
@@ -9,6 +9,7 @@ import {
   openingOn,
   shiftOn,
   type SalonPlan,
+  type TeamMember,
 } from "../salon/plan";
 
 type ShiftOpener = (staffId: StaffId, date: IsoDate) => void;
@@ -37,14 +38,14 @@ export function WeekGrid({ plan, dates, onEdit }: WeekGridProps) {
           </strong>
         ))}
 
-        {STAFF_IDS.map((staffId) => (
-          <StaffRow key={staffId} plan={plan} staffId={staffId} dates={dates} onEdit={onEdit} />
+        {plan.team.map((member) => (
+          <StaffRow key={member.id} plan={plan} member={member} dates={dates} onEdit={onEdit} />
         ))}
 
         <span className="text-hush">Na zmianie</span>
         {dates.map((date) => (
           <span key={date} className="pl-0.5 font-semibold">
-            {countPeople(STAFF_IDS.filter((staffId) => shiftOn(plan, staffId, date)).length)}
+            {countPeople(plan.team.filter(({ id }) => shiftOn(plan, id, date)).length)}
           </span>
         ))}
       </div>
@@ -52,10 +53,10 @@ export function WeekGrid({ plan, dates, onEdit }: WeekGridProps) {
   );
 }
 
-type StaffRowProps = WeekGridProps & { staffId: StaffId };
+type StaffRowProps = WeekGridProps & { member: TeamMember };
 
-function StaffRow({ plan, staffId, dates, onEdit }: StaffRowProps) {
-  const { name } = STAFF[staffId];
+function StaffRow({ plan, member, dates, onEdit }: StaffRowProps) {
+  const { id: staffId, name } = member;
   const weekHours = dates.reduce(
     (total, date) => total + hoursOf(shiftOn(plan, staffId, date)),
     0,

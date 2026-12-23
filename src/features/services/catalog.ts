@@ -1,4 +1,4 @@
-import { STAFF_IDS, type StaffId } from "@/data/salon";
+import type { StaffId } from "@/data/salon";
 import { isRecord, isShortText, isWholeNumber } from "@/lib/parse";
 import type { Service } from "../salon/plan";
 
@@ -19,14 +19,9 @@ export const PAUSES: readonly number[] = [0, 5, 10, 15];
 const LONGEST_SERVICE = 480;
 const SMALLEST_CARD_PAYMENT = 2;
 
-export const EMPTY_FORM: ServiceForm = {
-  name: "",
-  minutes: "",
-  price: "",
-  deposit: "",
-  pauseAfter: 0,
-  staff: STAFF_IDS,
-};
+export function emptyForm(staff: readonly StaffId[]): ServiceForm {
+  return { name: "", minutes: "", price: "", deposit: "", pauseAfter: 0, staff };
+}
 
 export function toForm(service: Service): ServiceForm {
   const { name, minutes, price, deposit, pauseAfter, staff } = service;
@@ -70,7 +65,7 @@ export function parseForm(form: ServiceForm): ParsedForm {
   };
 }
 
-export function readForm(input: unknown): ServiceForm | null {
+export function readForm(input: unknown, team: readonly StaffId[]): ServiceForm | null {
   if (!isRecord(input)) return null;
 
   const { name, minutes, price, deposit, pauseAfter, staff } = input;
@@ -87,6 +82,6 @@ export function readForm(input: unknown): ServiceForm | null {
     price,
     deposit,
     pauseAfter,
-    staff: STAFF_IDS.filter((id) => staff.includes(id)),
+    staff: team.filter((id) => staff.includes(id)),
   };
 }

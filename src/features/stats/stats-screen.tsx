@@ -2,13 +2,16 @@
 
 import { useState } from "react";
 import { CardHeading, PanelHeading } from "@/components/panel-heading";
-import { SERVICES, STAFF, STAFF_IDS, type StaffId } from "@/data/salon";
+import { BRZYTWA_PLAN, SERVICES, TEAM_IDS } from "@/data/brzytwa";
+import type { StaffId } from "@/data/salon";
+import { firstNameOf } from "@/lib/names";
 import { countVisits, formatAmount } from "@/lib/polish";
+import { nameOf } from "../salon/plan";
 import { DECEMBER, revenueByDay, revenueByService, type PastVisit } from "./december";
 import { IdleHours } from "./idle-hours";
 import { RevenueChart } from "./revenue-chart";
 
-const FILTERS: readonly (StaffId | "all")[] = ["all", ...STAFF_IDS];
+const FILTERS: readonly (StaffId | "all")[] = ["all", ...TEAM_IDS];
 
 export function StatsScreen() {
   const [filter, setFilter] = useState<StaffId | "all">("all");
@@ -28,7 +31,7 @@ export function StatsScreen() {
               onClick={() => setFilter(option)}
               className={`min-h-11 rounded-lg px-[18px] font-bold ${option === filter ? "bg-wall text-white" : "bg-white"}`}
             >
-              {option === "all" ? "Wszyscy" : STAFF[option].firstName}
+              {option === "all" ? "Wszyscy" : firstNameOf(nameOf(BRZYTWA_PLAN.team, option))}
             </button>
           ))}
         </div>

@@ -65,6 +65,10 @@ export function AccountForm() {
         Nie masz konta?{" "}
         <Link href="/rejestracja" className="font-semibold underline underline-offset-[3px]">
           Zarejestruj się
+        </Link>{" "}
+        albo{" "}
+        <Link href="/demo" className="font-semibold underline underline-offset-[3px]">
+          obejrzyj demo
         </Link>
       </p>
     </form>

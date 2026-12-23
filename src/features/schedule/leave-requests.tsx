@@ -2,16 +2,17 @@ import type { Route } from "next";
 import Link from "next/link";
 import { buttonClass } from "@/components/button";
 import { CardHeading } from "@/components/panel-heading";
-import { STAFF } from "@/data/salon";
+import { nameOf, type TeamMember } from "../salon/plan";
 import { describeBlocking, describeLeave, type LeaveRequest, type LeaveStatus } from "./schedule";
 
 type LeaveRequestsProps = {
+  team: readonly TeamMember[];
   leaves: readonly LeaveRequest[];
   pending: boolean;
   onDecide: (id: string, status: LeaveStatus) => void;
 };
 
-export function LeaveRequests({ leaves, pending, onDecide }: LeaveRequestsProps) {
+export function LeaveRequests({ team, leaves, pending, onDecide }: LeaveRequestsProps) {
   return (
     <section className="min-w-0 flex-[1.8_1_min(520px,100%)] rounded-[10px] bg-white px-6 pt-6 pb-2">
       <CardHeading>Prośby o urlop</CardHeading>
@@ -30,7 +31,7 @@ export function LeaveRequests({ leaves, pending, onDecide }: LeaveRequestsProps)
               className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-line-soft py-[18px]"
             >
               <div className="flex flex-[1_1_280px] flex-col">
-                <strong className="text-[17px]">{STAFF[leave.staffId].name}</strong>
+                <strong className="text-[17px]">{nameOf(team, leave.staffId)}</strong>
                 <span>{describeLeave(leave)}</span>
                 {leave.status === "pending" && (
                   <span className={isBlocked ? "font-semibold text-alarm-text" : "text-muted"}>

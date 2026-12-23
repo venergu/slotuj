@@ -7,12 +7,14 @@ datasource db {
   provider = "postgresql"
 }
 
-enum StaffId {
-  kuba
-  marta
-  igor
+enum SalonCategory {
+  barber
+  hairdresser
+  beauty
+  nails
+  massage
 
-  @@map("staff_id")
+  @@map("salon_category")
 }
 
 enum DayKind {
@@ -31,24 +33,73 @@ enum LeaveStatus {
   @@map("leave_status")
 }
 
+model Salon {
+  id        String        @id
+  name      String
+  category  SalonCategory
+  street    String
+  city      String
+  about     String        @default("")
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  team      Staff[]
+  services  Service[]
+  opening   OpeningDay[]
+  users     User[]
+
+  @@map("salons")
+}
+
+model Staff {
+  id           String        @id
+  salonId      String        @map("salon_id")
+  salon        Salon         @relation(fields: [salonId], references: [id])
+  name         String
+  position     Int           @default(autoincrement())
+  pauseStart   Int?          @map("pause_start")
+  pauseEnd     Int?          @map("pause_end")
+  usualShifts  UsualShift[]
+  shiftChanges ShiftChange[]
+  leaves       Leave[]
+  visits       Visit[]
+  users        User[]
+
+  @@index([salonId])
+  @@map("staff")
+}
+
+model UsualShift {
+  staffId     String @map("staff_id")
+  staff       Staff  @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  weekday     Int
+  startMinute Int    @map("start_minute")
+  endMinute   Int    @map("end_minute")
+
+  @@id([staffId, weekday])
+  @@map("usual_shifts")
+}
+
 model Service {
   id         String    @id
+  salonId    String    @map("salon_id")
+  salon      Salon     @relation(fields: [salonId], references: [id])
   name       String
   minutes    Int
   price      Int
   deposit    Int
   pauseAfter Int       @default(0) @map("pause_after")
-  staff      StaffId[]
+  staff      String[]
   online     Boolean   @default(false)
   position   Int       @default(autoincrement())
   archivedAt DateTime? @map("archived_at") @db.Timestamptz
   visits     Visit[]
 
+  @@index([salonId])
   @@map("services")
 }
 
 model ShiftChange {
-  staffId     StaffId  @map("staff_id")
+  staffId     String   @map("staff_id")
+  staff       Staff    @relation(fields: [staffId], references: [id], onDelete: Cascade)
   date        DateTime @db.Date
   startMinute Int?     @map("start_minute")
   endMinute   Int?     @map("end_minute")
@@ -58,16 +109,20 @@ model ShiftChange {
 }
 
 model OpeningDay {
-  day         DayKind @id
+  salonId     String  @map("salon_id")
+  salon       Salon   @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  day         DayKind
   startMinute Int?    @map("start_minute")
   endMinute   Int?    @map("end_minute")
 
+  @@id([salonId, day])
   @@map("opening_hours")
 }
 
 model Leave {
   id        String      @id @default(uuid()) @db.Uuid
-  staffId   StaffId     @map("staff_id")
+  staffId   String      @map("staff_id")
+  staff     Staff       @relation(fields: [staffId], references: [id], onDelete: Cascade)
   from      DateTime    @map("first_day") @db.Date
   to        DateTime    @map("last_day") @db.Date
   status    LeaveStatus @default(pending)
@@ -80,7 +135,8 @@ model Leave {
 model Visit {
   id          String    @id @default(uuid()) @db.Uuid
   date        DateTime  @db.Date
-  staffId     StaffId   @map("staff_id")
+  staffId     String    @map("staff_id")
+  staff       Staff     @relation(fields: [staffId], references: [id])
   serviceId   String    @map("service_id")
   service     Service   @relation(fields: [serviceId], references: [id])
   serviceName String    @map("service_name")
@@ -119,7 +175,10 @@ model User {
   emailVerified Boolean   @default(false) @map("email_verified")
   image         String?
   role          Role      @default(client)
-  staffId       StaffId?  @map("staff_id")
+  salonId       String?   @map("salon_id")
+  salon         Salon?    @relation(fields: [salonId], references: [id], onDelete: SetNull)
+  staffId       String?   @map("staff_id")
+  staff         Staff?    @relation(fields: [staffId], references: [id], onDelete: SetNull)
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz
   sessions      Session[]

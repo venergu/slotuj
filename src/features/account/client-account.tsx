@@ -1,17 +1,17 @@
 import Link from "next/link";
 import { buttonClass } from "@/components/button";
-import { NOW, SALON, STAFF, TODAY } from "@/data/salon";
+import { NOW, PRODUCT_NAME, TODAY } from "@/data/salon";
 import { formatLongDay } from "@/lib/dates";
 import { formatTime } from "@/lib/time";
-import type { Visit } from "../calendar/visit";
+import type { ClientVisit } from "@/server/visits";
 import { PasswordForm } from "./password-form";
 import { SignOutButton } from "./sign-out-button";
 
-function isUpcoming({ date, end }: Visit): boolean {
+function isUpcoming({ date, end }: ClientVisit): boolean {
   return date > TODAY || (date === TODAY && end > NOW);
 }
 
-type ClientAccountProps = { name: string; email: string; visits: readonly Visit[] };
+type ClientAccountProps = { name: string; email: string; visits: readonly ClientVisit[] };
 
 export function ClientAccount({ name, email, visits }: ClientAccountProps) {
   const upcoming = visits.filter(isUpcoming);
@@ -20,8 +20,8 @@ export function ClientAccount({ name, email, visits }: ClientAccountProps) {
   return (
     <div className="mx-auto flex max-w-[1200px] flex-col px-5 pb-14 md:px-6">
       <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-1 py-5">
-        <Link href="/rezerwacja" className="display text-[24px] tracking-[-0.01em]">
-          {SALON.name}
+        <Link href="/" className="display text-[24px] tracking-[-0.03em]">
+          {PRODUCT_NAME}
         </Link>
         <SignOutButton />
       </header>
@@ -35,7 +35,7 @@ export function ClientAccount({ name, email, visits }: ClientAccountProps) {
               {name}, {email}
             </p>
           </div>
-          <Link href="/rezerwacja" className={buttonClass({ variant: "wall", size: "lg" })}>
+          <Link href="/" className={buttonClass({ variant: "wall", size: "lg" })}>
             Zarezerwuj wizytę
           </Link>
         </div>
@@ -73,7 +73,7 @@ export function ClientAccount({ name, email, visits }: ClientAccountProps) {
   );
 }
 
-function UpcomingVisit({ visit }: { visit: Visit }) {
+function UpcomingVisit({ visit }: { visit: ClientVisit }) {
   const paid = visit.depositPaid ? visit.deposit : 0;
 
   return (
@@ -84,7 +84,10 @@ function UpcomingVisit({ visit }: { visit: Visit }) {
       </span>
       <strong className="mt-2 text-[18px]">{visit.serviceName}</strong>
       <span>
-        {STAFF[visit.staffId].name}, {visit.end - visit.start} min
+        {visit.staffName}, {visit.end - visit.start} min
+      </span>
+      <span>
+        {visit.salon.name}, {visit.salon.street}, {visit.salon.city}
       </span>
       <span className="mt-2">
         {paid > 0 && `Zaliczka ${paid} zł opłacona. `}Na miejscu {visit.price - paid} zł.
@@ -93,11 +96,11 @@ function UpcomingVisit({ visit }: { visit: Visit }) {
   );
 }
 
-function PastVisit({ visit }: { visit: Visit }) {
+function PastVisit({ visit }: { visit: ClientVisit }) {
   return (
     <li className="flex flex-wrap justify-between gap-x-6 gap-y-1 border-b border-line-soft py-3">
       <span>
-        <strong>{visit.serviceName}</strong>, {STAFF[visit.staffId].name}
+        <strong>{visit.serviceName}</strong>, {visit.staffName}, {visit.salon.name}
       </span>
       <span className="text-muted">
         {formatLongDay(visit.date)}, {formatTime(visit.start)}

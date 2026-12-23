@@ -9,10 +9,10 @@ import { loadVisits } from "@/server/visits";
 export const metadata: Metadata = { title: "Kalendarz" };
 
 export default async function CalendarPage({ searchParams }: PageProps<"/panel/kalendarz">) {
-  await requireOwner();
+  const { salonId } = await requireOwner();
 
   const { dzien } = await searchParams;
-  const [plan, visits] = await Promise.all([loadPlan(), loadVisits()]);
+  const [plan, visits] = await Promise.all([loadPlan(salonId), loadVisits({ salonId })]);
 
   return <CalendarScreen plan={plan} visits={visits} date={parseIsoDate(dzien) ?? TODAY} />;
 }

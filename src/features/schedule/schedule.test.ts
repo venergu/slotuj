@@ -75,7 +75,7 @@ describe("leave", () => {
 describe("parsing", () => {
   it.each([
     null,
-    { staffId: "olga", date: TODAY, shift: null },
+    { staffId: 7, date: TODAY, shift: null },
     { staffId: "kuba", date: "2027-02-30", shift: null },
     { staffId: "kuba", date: TODAY },
     { staffId: "kuba", date: TODAY, shift: { start: 600, end: 600 } },

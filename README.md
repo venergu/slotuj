@@ -1,8 +1,10 @@
 # slotuj
 
-Appointment booking for barbers, salons and other service businesses. Clients pick a lit window in a building facade, pay a deposit and get a confirmation. The owner sees the whole day and drags visits between people and hours.
+One place to book a barber, a hairdresser, a beautician, nails or a massage. Clients search the salons, pick a lit window in a building facade, pay a deposit and get a confirmation. The owner of a salon sees the whole day and drags visits between people and hours.
 
 Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10 minutes, and a paid visit shows up in the owner's calendar. When two people pick the same slot at the same moment, a PostgreSQL exclusion constraint lets only one of them in. Services, shifts, opening hours and leave are saved too, and they decide which slots clients see. The deposit is paid by card through Stripe in test mode. Emails are not sent yet, and the statistics show made-up December numbers.
+
+![Catalogue of salons, where lit windows are free slots](docs/catalogue.png)
 
 ![Booking page with free slots shown as lit windows](docs/booking.png)
 
@@ -12,11 +14,12 @@ Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10
 
 | Path | Screen |
 |---|---|
-| `/` | Demo entry with three roles |
+| `/` | Catalogue: search by service, salon or street, filter by kind and city |
+| `/salon/[salon]` | Booking in one salon: service, person, slot, deposit, confirmation |
+| `/salon/[salon]/zajety-termin` | The same booking, but someone else takes the slot first |
+| `/demo` | Demo entry with three roles |
 | `/rejestracja`, `/logowanie` | Creating a client account and signing in |
 | `/konto` | A client's visits and password |
-| `/rezerwacja` | Booking: service, person, slot, deposit, confirmation |
-| `/rezerwacja/zajety-termin` | The same booking, but someone else takes the slot first |
 | `/moj-dzien` | An employee's day, made for a phone |
 | `/moj-dzien/grafik` | Their shifts for this week and the next |
 | `/moj-dzien/urlop` | Asking for leave and following the answer |
@@ -26,7 +29,7 @@ Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10
 | `/panel/statystyki` | Revenue by day and service, idle hours |
 | `/mail` | Preview of the confirmation email |
 
-The interface is in Polish. The salon, the people and the numbers are made up, and the clock is set to 13 January 2027, 12:20.
+The interface is in Polish. The ten salons, the people and the numbers are made up, and the clock is set to 13 January 2027, 12:20.
 
 ## Run it
 
@@ -44,11 +47,17 @@ npm run dev
 
 Before the last step, paste the printed value into `.env` as `BETTER_AUTH_SECRET`.
 
-`npm run db:seed` replaces all visits, services, shifts, opening hours and leave with the demo ones, so run it again whenever you want a clean start.
+`npm run db:seed` replaces all salons, visits, services, shifts, opening hours and leave with the demo ones, so run it again whenever you want a clean start.
+
+## Salons
+
+Every salon has its own team, price list, opening hours and visits. The catalogue sorts salons by the nearest free slot, and when you search for a service, it counts only slots for that service. A click opens the salon with that service and slot already chosen.
+
+An owner or an employee belongs to one salon, and that link is kept on the account in the database, never sent from the browser. Every query and every change in the panel is limited to that salon. `src/server/salons.db.test.ts` checks that one salon cannot read or change anything in another.
 
 ## Accounts
 
-There are three roles. The owner gets the panel, an employee gets only their own day, shifts and leave, and a client gets their own visits. Anyone can sign up, always as a client: the role cannot be sent from the browser. Clients can still book without an account.
+There are three roles. The owner gets the panel of their salon, an employee gets only their own day, shifts and leave, and a client gets their own visits. Anyone can sign up, always as a client: the role cannot be sent from the browser. Clients can still book without an account.
 
 Signing in sets two `httpOnly` cookies:
 
@@ -59,7 +68,7 @@ Signing in sets two `httpOnly` cookies:
 
 A client sees visits booked while signed in. Visits with the same email but no account are not added, because emails are not verified yet.
 
-The seed creates two demo accounts, `olga@example.com` (owner) and `kuba@example.com` (employee), with the password from `DEMO_PASSWORD`. The demo buttons on the first page sign in to them. Anyone can use those buttons, so leave `DEMO_PASSWORD` empty and skip the seed when the data is real.
+The seed creates two demo accounts, `olga@example.com` (owner) and `kuba@example.com` (employee), with the password from `DEMO_PASSWORD`. Both work at Zakład Brzytwa. The demo buttons at `/demo` sign in to them. Anyone can use those buttons, so leave `DEMO_PASSWORD` empty and skip the seed when the data is real.
 
 ## Payments
 
@@ -92,16 +101,16 @@ npm run lint
 src/
 ├── app/         routes
 ├── components/  shared interface parts
-├── data/        demo salon: services, staff, shifts
+├── data/        demo salons: services, teams, shifts
 ├── emails/      confirmation email
-├── features/    booking, calendar, salon, services, schedule, stats, my-day
+├── features/    catalogue, booking, calendar, salon, services, schedule, stats, my-day
 ├── lib/         dates, time ranges, free start times, Polish plurals
 └── server/      database access
 
 prisma/          schema, migrations, demo data
 ```
 
-Slot rules live in plain functions without React, so the tests call them directly: `lib/free-starts.ts` lists the start times that fit a shift, `features/calendar/planner.ts` finds conflicts and free gaps, and `features/booking/booking-state.ts` moves a booking from choice to payment. `server/visits.ts` holds, confirms and releases slots, and `server/payments.ts` decides what happens to a visit and the money. `features/calendar/changes.ts` holds the calendar rules, which run in the browser for a quick answer and again on the server before saving. `features/salon/plan.ts` works out who works when from shifts, opening hours and leave, and `features/schedule/schedule.ts` finds visits that a change would leave outside working hours.
+Slot rules live in plain functions without React, so the tests call them directly: `lib/free-starts.ts` lists the start times that fit a shift, `features/calendar/planner.ts` finds conflicts and free gaps, and `features/booking/booking-state.ts` moves a booking from choice to payment. `features/catalogue/catalogue.ts` searches and sorts salons. `server/visits.ts` holds, confirms and releases slots, and `server/payments.ts` decides what happens to a visit and the money. `features/calendar/changes.ts` holds the calendar rules, which run in the browser for a quick answer and again on the server before saving. `features/salon/plan.ts` works out who works when from shifts, opening hours and leave, and `features/schedule/schedule.ts` finds visits that a change would leave outside working hours.
 
 A visit keeps the name, price and deposit from the moment it was booked, so later changes to the price list do not touch it. Removed services stay in the database for the same reason.
 
@@ -111,6 +120,7 @@ One known gap: checking visits and saving a shift are two steps, so a client who
 
 - Statistics counted from saved visits
 - Closing the gap between changing a shift and booking at the same moment
+- Opening your own salon and managing its team
 - Email verification, password reset and Google sign-in
 - Rescheduling and cancelling a visit by the client
 - Refunding the deposit when a visit is cancelled

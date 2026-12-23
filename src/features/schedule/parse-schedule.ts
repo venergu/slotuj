@@ -1,6 +1,6 @@
-import { STAFF_IDS, type OpeningHours, type Shift } from "@/data/salon";
+import { type OpeningHours, type Shift } from "@/data/salon";
 import { parseIsoDate } from "@/lib/dates";
-import { isRecord, isWholeNumber } from "@/lib/parse";
+import { isRecord, isShortText, isWholeNumber } from "@/lib/parse";
 import type { ShiftChange } from "../salon/plan";
 import type { LeaveStatus } from "./schedule";
 
@@ -23,11 +23,11 @@ function parseHours(input: unknown): Shift | undefined {
 export function parseShiftChange(input: unknown): ShiftChange | null {
   if (!isRecord(input)) return null;
 
-  const staffId = STAFF_IDS.find((id) => id === input.staffId);
+  const { staffId } = input;
   const date = parseIsoDate(input.date);
   const shift = parseHours(input.shift);
 
-  return staffId && date && shift !== undefined ? { staffId, date, shift } : null;
+  return isShortText(staffId) && date && shift !== undefined ? { staffId, date, shift } : null;
 }
 
 export function parseOpening(input: unknown): OpeningHours | null {

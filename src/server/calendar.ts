@@ -79,12 +79,12 @@ async function moveVisit(visit: Visit): Promise<boolean> {
   }
 }
 
-async function serviceExists(id: string): Promise<boolean> {
-  return (await db.service.count({ where: { id } })) > 0;
+async function serviceExists(salonId: string, id: string): Promise<boolean> {
+  return (await db.service.count({ where: { id, salonId } })) > 0;
 }
 
-async function save(change: Change): Promise<string | null> {
-  const [plan, visits] = await Promise.all([loadPlan(), loadVisits()]);
+async function save(salonId: string, change: Change): Promise<string | null> {
+  const [plan, visits] = await Promise.all([loadPlan(salonId), loadVisits({ salonId })]);
   const planned = planChange(plan, visits, change);
 
   if (!planned.ok) return planned.problem;
@@ -99,7 +99,7 @@ async function save(change: Change): Promise<string | null> {
 
   if (!visit) return SLOT_TAKEN;
 
-  if (change.kind === "add" && !(await serviceExists(visit.serviceId))) return SERVICE_GONE;
+  if (change.kind === "add" && !(await serviceExists(salonId, visit.serviceId))) return SERVICE_GONE;
 
   await db.visit.deleteMany({ where: { heldUntil: { lte: new Date() } } });
 
@@ -110,12 +110,15 @@ async function save(change: Change): Promise<string | null> {
   return saved ? null : SLOT_TAKEN;
 }
 
-export async function describeSaved(problem: string | null): Promise<SavedChange> {
-  const [visits, plan] = await Promise.all([loadVisits(), loadPlan()]);
+export async function describeSaved(
+  salonId: string,
+  problem: string | null,
+): Promise<SavedChange> {
+  const [visits, plan] = await Promise.all([loadVisits({ salonId }), loadPlan(salonId)]);
 
   return { problem, visits, plan };
 }
 
-export async function changeVisits(change: Change): Promise<SavedChange> {
-  return describeSaved(await save(change));
+export async function changeVisits(salonId: string, change: Change): Promise<SavedChange> {
+  return describeSaved(salonId, await save(salonId, change));
 }

@@ -1,8 +1,6 @@
-import { STAFF, type StaffId } from "@/data/salon";
 import { capitalize } from "@/lib/polish";
 import { addDays, formatDayMonth, formatLongDay, weekdayOf } from "@/lib/dates";
 import { formatTime } from "@/lib/time";
-import type { Service } from "../salon/plan";
 import type { Reservation, Slot } from "./availability";
 
 export function describeSlot({ date, start }: Slot): string {
@@ -13,11 +11,11 @@ export function describeShortSlot({ date, start }: Slot): string {
   return `${weekdayOf(date).short} ${formatTime(start)}`;
 }
 
-export function describeStaffAndTime(staffId: StaffId, { minutes }: Service): string {
-  return `${STAFF[staffId].name}, ${minutes} min`;
+export function describeStaffAndTime(staffName: string, minutes: number): string {
+  return `${staffName}, ${minutes} min`;
 }
 
-export function describeReservation({ service, staffId, slot }: Reservation) {
+export function describeReservation({ salon, service, staffName, slot }: Reservation) {
   const dayBefore = addDays(slot.date, -1);
 
   return {
@@ -25,9 +23,10 @@ export function describeReservation({ service, staffId, slot }: Reservation) {
     time: formatTime(slot.start),
     service: service.name,
     serviceWithTime: `${service.name}, ${service.minutes} min`,
-    staff: STAFF[staffId].name,
-    staffGenitive: STAFF[staffId].genitive,
-    staffWithTime: describeStaffAndTime(staffId, service),
+    staff: staffName,
+    staffWithTime: describeStaffAndTime(staffName, service.minutes),
+    salon: salon.name,
+    address: `${salon.street}, ${salon.city}`,
     deposit: service.deposit,
     rest: service.price - service.deposit,
     refundDeadline: `${weekdayOf(dayBefore).genitive} ${formatDayMonth(dayBefore)}, godz.\u00a0${formatTime(slot.start)}`,

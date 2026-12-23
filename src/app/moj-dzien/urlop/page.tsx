@@ -6,7 +6,7 @@ import { requireEmployee } from "@/server/session";
 export const metadata: Metadata = { title: "Mój urlop" };
 
 export default async function MyLeavePage() {
-  const { staffId } = await requireEmployee();
+  const { name, staffId } = await requireEmployee();
 
-  return <MyLeaveScreen staffId={staffId} leaves={await loadLeaves(staffId)} />;
+  return <MyLeaveScreen name={name} leaves={await loadLeaves(staffId)} />;
 }

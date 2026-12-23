@@ -37,7 +37,8 @@ export const auth = betterAuth({
         input: false,
         defaultValue: "client",
       },
-      staffId: { type: ["kuba", "marta", "igor"], required: false, input: false },
+      salonId: { type: "string", required: false, input: false },
+      staffId: { type: "string", required: false, input: false },
     },
   },
   databaseHooks: {

@@ -17,6 +17,7 @@ export function useBooking({ start, rivalWaiting }: BookingOptions) {
   const [problem, setProblem] = useState<string | null>(null);
   const releasedId = useRef<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const salonId = start.availability.offer.salon.id;
 
   if (seen !== start.availability) {
     setSeen(start.availability);
@@ -53,7 +54,7 @@ export function useBooking({ start, rivalWaiting }: BookingOptions) {
     const { service, staffChoice } = state;
 
     send(async () => {
-      const result = await reserveSlot({ serviceId: service.id, staffChoice, slot });
+      const result = await reserveSlot({ salonId, serviceId: service.id, staffChoice, slot });
 
       if (result.kind === "taken") {
         dispatch({ type: "slotLost", slot, availability: result.availability });
@@ -70,7 +71,7 @@ export function useBooking({ start, rivalWaiting }: BookingOptions) {
     releasedId.current = visitId;
 
     send(async () => {
-      const { paid, availability } = await releaseSlot(visitId);
+      const { paid, availability } = await releaseSlot(salonId, visitId);
 
       dispatch(paid ? { type: "paid" } : { type: "slotReleased", slot, availability });
     });
@@ -98,7 +99,7 @@ export function useBooking({ start, rivalWaiting }: BookingOptions) {
         return;
       }
 
-      const { availability } = await releaseSlot(visitId);
+      const { availability } = await releaseSlot(salonId, visitId);
 
       dispatch({ type: "slotReleased", slot: null, availability });
       setProblem(result.kind === "refunded" ? REFUNDED : EXPIRED);

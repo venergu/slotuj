@@ -9,8 +9,13 @@ import { loadVisits } from "@/server/visits";
 export const metadata: Metadata = { title: "Mój dzień" };
 
 export default async function MyDayPage() {
-  const { staffId } = await requireEmployee();
-  const [plan, visits] = await Promise.all([loadPlan(), loadVisits({ date: TODAY, staffId })]);
+  const { name, salonId, staffId } = await requireEmployee();
+  const [plan, visits] = await Promise.all([
+    loadPlan(salonId),
+    loadVisits({ date: TODAY, staffId }),
+  ]);
 
-  return <MyDayScreen staffId={staffId} plan={ownPlan(plan, staffId)} visits={visits} />;
+  return (
+    <MyDayScreen name={name} staffId={staffId} plan={ownPlan(plan, staffId)} visits={visits} />
+  );
 }

@@ -10,9 +10,9 @@ import { buildAgenda, type AgendaItem } from "./agenda";
 import { PhoneFrame } from "./phone-frame";
 import { PlainCard } from "./plain-card";
 
-type MyDayScreenProps = { staffId: StaffId; plan: SalonPlan; visits: readonly Visit[] };
+type MyDayScreenProps = { name: string; staffId: StaffId; plan: SalonPlan; visits: readonly Visit[] };
 
-export function MyDayScreen({ staffId, plan, visits }: MyDayScreenProps) {
+export function MyDayScreen({ name, staffId, plan, visits }: MyDayScreenProps) {
   const [closedIds, setClosedIds] = useState<ReadonlySet<string>>(new Set());
   const [note, setNote] = useState<string | null>(null);
 
@@ -31,7 +31,7 @@ export function MyDayScreen({ staffId, plan, visits }: MyDayScreenProps) {
   }
 
   return (
-    <PhoneFrame staffId={staffId} title="Mój dzień" note={note}>
+    <PhoneFrame name={name} title="Mój dzień" note={note}>
       {agenda.length === 0 && <p className="px-5 text-muted">Dziś masz wolne.</p>}
       <ul className="flex flex-1 flex-col gap-2 px-5 pb-4">
         {agenda.map((item) => (

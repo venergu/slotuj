@@ -3,7 +3,7 @@ import type { SlotRequest } from "@/features/booking/availability";
 import { db } from "./db";
 import { confirmWithoutCard, releaseUnpaid, settlePayment, startPayment } from "./payments";
 import type { Payment } from "./stripe";
-import { resetSalon } from "./test-salon";
+import { resetSalon, SALON_ID } from "./test-salon";
 import { holdSlot, loadBusyTimes, loadVisits } from "./visits";
 
 const stripe = vi.hoisted(() => ({
@@ -44,6 +44,7 @@ vi.mock("./stripe", () => {
 });
 
 const REQUEST: SlotRequest = {
+  salonId: SALON_ID,
   serviceId: "cut",
   staffChoice: "kuba",
   slot: { date: "2027-01-14", start: 870 },
@@ -94,12 +95,12 @@ describe("paying the deposit", () => {
 
     expect(stripe.payments.get(paymentId)?.amount).toBe(20);
     expect(await settlePayment(paymentId)).toEqual({ kind: "unpaid" });
-    expect(await loadVisits()).toEqual([]);
+    expect(await loadVisits({ salonId: SALON_ID })).toEqual([]);
 
     chargeCard(paymentId);
 
     expect(await settlePayment(paymentId)).toEqual({ kind: "paid" });
-    expect(await loadVisits()).toMatchObject([
+    expect(await loadVisits({ salonId: SALON_ID })).toMatchObject([
       { client: "Adam Nowak", email: "adam@example.com", depositPaid: true },
     ]);
   });
@@ -158,7 +159,7 @@ describe("losing the slot", () => {
 
     expect(await releaseUnpaid(visitId)).toEqual({ paid: false });
     expect(stripe.payments.get(paymentId)?.status).toBe("cancelled");
-    expect(await loadBusyTimes()).toEqual([]);
+    expect(await loadBusyTimes(SALON_ID)).toEqual([]);
   });
 
   it("keeps the visit when the money arrived just before the time ran out", async () => {
@@ -167,7 +168,7 @@ describe("losing the slot", () => {
     chargeCard(paymentId);
 
     expect(await releaseUnpaid(visitId)).toEqual({ paid: true });
-    expect(await loadVisits()).toHaveLength(1);
+    expect(await loadVisits({ salonId: SALON_ID })).toHaveLength(1);
   });
 
   it("leaves payments from other sites alone", async () => {
@@ -189,7 +190,7 @@ describe("booking without a card", () => {
     const visitId = await hold();
 
     expect(await confirmWithoutCard(visitId, ADAM)).toBe(false);
-    expect(await loadVisits()).toEqual([]);
+    expect(await loadVisits({ salonId: SALON_ID })).toEqual([]);
   });
 
   it("works for a service without a deposit", async () => {

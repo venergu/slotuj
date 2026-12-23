@@ -1,6 +1,7 @@
 import type { Service } from "../salon/plan";
 import {
   findFreeStaff,
+  freeSlots,
   slotStarts,
   toBusyTime,
   type Availability,
@@ -46,17 +47,29 @@ function staffOrAnyone({ staff }: Service, choice: StaffChoice): StaffChoice {
 export type BookingStart = {
   availability: Availability;
   service: Service;
+  showNearest: boolean;
   contact: Contact | null;
 };
 
-export function initialBooking({ availability, service, contact }: BookingStart): BookingState {
+export function initialBooking(start: BookingStart): BookingState {
+  const { availability, service, showNearest } = start;
+  const contact = start.contact ?? SAMPLE_CONTACT;
+
+  if (showNearest) {
+    const choice = { ...availability, service, staffChoice: "any" };
+    const [slot = null] = freeSlots(choice);
+
+    return { ...choice, contact, step: { kind: "choosing", slot } };
+  }
+
   const staffChoice = staffOrAnyone(service, "kuba");
   const choice = { ...availability, service, staffChoice };
-  const isFree = findFreeStaff(SUGGESTED_SLOT, choice) !== null;
+  const isOffered = slotStarts(choice.offer, service).includes(SUGGESTED_SLOT.start);
+  const isFree = isOffered && findFreeStaff(SUGGESTED_SLOT, choice) !== null;
 
   return {
     ...choice,
-    contact: contact ?? SAMPLE_CONTACT,
+    contact,
     step: { kind: "choosing", slot: isFree ? SUGGESTED_SLOT : null },
   };
 }

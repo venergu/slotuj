@@ -4,7 +4,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { STAFF, TODAY, type StaffId } from "@/data/salon";
+import { TODAY } from "@/data/salon";
 import { formatDayMonth, weekdayOf } from "@/lib/dates";
 import { SignOutButton } from "../account/sign-out-button";
 
@@ -15,13 +15,13 @@ const SECTIONS: readonly { href: Route; label: string }[] = [
 ];
 
 type PhoneFrameProps = {
-  staffId: StaffId;
+  name: string;
   title: string;
   note?: string | null;
   children: ReactNode;
 };
 
-export function PhoneFrame({ staffId, title, note, children }: PhoneFrameProps) {
+export function PhoneFrame({ name, title, note, children }: PhoneFrameProps) {
   const pathname = usePathname();
 
   return (
@@ -30,7 +30,7 @@ export function PhoneFrame({ staffId, title, note, children }: PhoneFrameProps) 
         <div className="flex flex-col gap-1.5 px-5 pt-5 pb-3.5">
           <div className="-my-2.5 flex items-center justify-between gap-4 text-muted">
             <span>
-              {STAFF[staffId].name}, {weekdayOf(TODAY).name} {formatDayMonth(TODAY)}
+              {name}, {weekdayOf(TODAY).name} {formatDayMonth(TODAY)}
             </span>
             <SignOutButton />
           </div>

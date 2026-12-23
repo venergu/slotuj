@@ -4,7 +4,7 @@ import type { Dispatch, ReactNode } from "react";
 import { buttonClass } from "@/components/button";
 import { Notice } from "@/components/notice";
 import { PanelHeading } from "@/components/panel-heading";
-import { STAFF_IDS, TODAY } from "@/data/salon";
+import { TODAY } from "@/data/salon";
 import {
   addDays,
   formatLongDay,
@@ -133,9 +133,9 @@ type DayProps = { plan: SalonPlan; date: IsoDate; visits: readonly Visit[] };
 function describeFreeTime({ plan, date, visits }: DayProps): string {
   if (date < TODAY) return "Dzień zakończony";
 
-  const freeMinutes = STAFF_IDS.flatMap((staffId) =>
-    freeGaps(plan, visits, date, staffId),
-  ).reduce((total, { start, end }) => total + end - start, 0);
+  const freeMinutes = plan.team
+    .flatMap(({ id }) => freeGaps(plan, visits, date, id))
+    .reduce((total, { start, end }) => total + end - start, 0);
 
   if (freeMinutes === 0) return "Wszystko zajęte";
 
@@ -180,7 +180,7 @@ function SidePanel({ plan, date, panel, visits, dispatch, onChange }: SidePanelP
 
   const visit = panel.kind === "visit" && visits.find(({ id }) => id === panel.id);
 
-  if (visit) return <VisitDetails visit={visit} onChange={onChange} />;
+  if (visit) return <VisitDetails plan={plan} visit={visit} onChange={onChange} />;
 
   return (
     <p className="rounded-[10px] bg-white p-5">

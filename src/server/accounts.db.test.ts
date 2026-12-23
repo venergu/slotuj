@@ -1,8 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { auth } from "./auth";
 import { db } from "./db";
-import { resetSalon } from "./test-salon";
-import { confirmHold, holdSlot, loadVisits } from "./visits";
+import { resetSalon, SALON_ID } from "./test-salon";
+import { confirmHold, holdSlot, loadClientVisits, loadVisits } from "./visits";
 
 const SITE = "http://localhost:3000";
 const EWA = { name: " Ewa Lis ", email: "Ewa@Example.com", password: "dobre-haslo-1" };
@@ -59,14 +59,14 @@ describe("signing up", () => {
     expect(JSON.stringify(user)).not.toContain(EWA.password);
   });
 
-  it.each([{ role: "owner" }, { role: "employee", staffId: "kuba" }, { staffId: "kuba" }])(
+  it.each([{ role: "owner" }, { role: "employee", staffId: "kuba" }, { staffId: "kuba" }, { salonId: SALON_ID }])(
     "does not let anyone take %j",
     async (extra) => {
       await post("/sign-up/email", { ...EWA, ...extra });
 
-      const users = await db.user.findMany({ select: { role: true, staffId: true } });
+      const users = await db.user.findMany({ select: { role: true, staffId: true, salonId: true } });
 
-      expect(users.every(({ role, staffId }) => role === "client" && !staffId)).toBe(true);
+      expect(users.every(({ role, staffId, salonId }) => role === "client" && !staffId && !salonId)).toBe(true);
     },
   );
 
@@ -170,6 +170,7 @@ describe("visits of a client", () => {
 
     for (const [start, accountId] of [[870, id], [960, null]] as const) {
       const hold = await holdSlot({
+        salonId: SALON_ID,
         serviceId: "cut",
         staffChoice: "any",
         slot: { date: "2027-01-14", start },
@@ -180,7 +181,9 @@ describe("visits of a client", () => {
       await confirmHold(hold.visitId, { ...contact, accountId });
     }
 
-    expect(await loadVisits({ clientId: id })).toMatchObject([{ start: 870 }]);
-    expect(await loadVisits()).toHaveLength(2);
+    expect(await loadClientVisits(id)).toMatchObject([
+      { start: 870, staffName: "Kuba Wrona", salon: { name: "Zakład Brzytwa" } },
+    ]);
+    expect(await loadVisits({ salonId: SALON_ID })).toHaveLength(2);
   });
 });

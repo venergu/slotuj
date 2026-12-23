@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
-import { SALON } from "@/data/salon";
 import type { Reservation } from "@/features/booking/availability";
 import { describeReservation } from "@/features/booking/reservation-text";
+import { firstNameOf } from "@/lib/names";
 
 const BODY_FONT = "var(--font-figtree), Figtree, 'Segoe UI', sans-serif";
 const DISPLAY_FONT = "var(--font-familjen), 'Familjen Grotesk', 'Trebuchet MS', sans-serif";
@@ -31,12 +31,12 @@ export function ConfirmationEmail({
   manageUrl,
 }: ConfirmationEmailProps) {
   const visit = describeReservation(reservation);
-  const firstName = clientName.trim().split(/\s+/)[0];
+  const firstName = firstNameOf(clientName);
 
   const details = [
     ["Usługa", visit.serviceWithTime],
     ["U kogo", visit.staff],
-    ["Gdzie", `${SALON.street}, ${SALON.city}`],
+    ["Gdzie", `${visit.salon}, ${visit.address}`],
     ["Zaliczka", `${visit.deposit} zł, zapłacona`],
     ["Na miejscu", `${visit.rest} zł`],
   ];

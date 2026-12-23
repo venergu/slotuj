@@ -1,16 +1,9 @@
-import {
-  BREAKS,
-  SERVICE_IDS,
-  SERVICES,
-  usualShift,
-  STAFF_IDS,
-  WEEK,
-  type ServiceId,
-  type StaffId,
-} from "./salon";
 import type { Visit } from "@/features/calendar/visit";
+import { breakOn, shiftOn } from "@/features/salon/plan";
 import { addDays, type IsoDate } from "@/lib/dates";
 import { overlaps } from "@/lib/time";
+import { BRZYTWA_PLAN, SERVICE_IDS, SERVICES, TEAM_IDS, type ServiceId } from "./brzytwa";
+import { WEEK, type StaffId } from "./salon";
 
 type VisitDraft = Pick<Visit, "date" | "staffId" | "start" | "client" | "depositPaid"> & {
   serviceId: ServiceId;
@@ -88,13 +81,13 @@ const EMPTY_WINDOW = 45;
 
 function fillShift(date: IsoDate, staffId: StaffId): VisitDraft[] {
   const dayIndex = DEMO_DAYS.indexOf(date);
-  const staffIndex = STAFF_IDS.indexOf(staffId);
-  const shift = usualShift(staffId, date);
+  const staffIndex = TEAM_IDS.indexOf(staffId);
+  const shift = shiftOn(BRZYTWA_PLAN, staffId, date);
 
   if (!shift) return [];
 
   const visits: VisitDraft[] = [];
-  const pause = BREAKS[staffId];
+  const pause = breakOn(BRZYTWA_PLAN, staffId, date);
   let start = shift.start;
   let seed = dayIndex * 5 + staffIndex * 3;
 
@@ -102,7 +95,7 @@ function fillShift(date: IsoDate, staffId: StaffId): VisitDraft[] {
     const serviceId = SERVICE_IDS[(seed * 7 + staffIndex) % SERVICE_IDS.length];
     const end = start + SERVICES[serviceId].minutes;
 
-    if (overlaps({ start, end }, pause)) {
+    if (pause && overlaps({ start, end }, pause)) {
       start = pause.end;
       seed += 1;
       continue;
@@ -133,7 +126,7 @@ function fillShift(date: IsoDate, staffId: StaffId): VisitDraft[] {
 function visitsOn(date: IsoDate): VisitDraft[] {
   const handWritten = HAND_WRITTEN[date];
 
-  if (!handWritten) return STAFF_IDS.flatMap((staffId) => fillShift(date, staffId));
+  if (!handWritten) return TEAM_IDS.flatMap((staffId) => fillShift(date, staffId));
 
   return handWritten.map(([staffId, start, serviceId, client, depositPaid]) => ({
     date,

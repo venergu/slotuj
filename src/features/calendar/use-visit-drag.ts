@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { STAFF_IDS, type StaffId } from "@/data/salon";
+import type { StaffId } from "@/data/salon";
 import type { TimeRange } from "@/lib/time";
 import type { Visit } from "./visit";
 import { STEP } from "./planner";
@@ -12,7 +12,13 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
-export function useVisitDrag(frame: TimeRange, onDrop: (drag: Drag) => void) {
+type DragOptions = {
+  frame: TimeRange;
+  staffIds: readonly StaffId[];
+  onDrop: (drag: Drag) => void;
+};
+
+export function useVisitDrag({ frame, staffIds, onDrop }: DragOptions) {
   const gridRef = useRef<HTMLDivElement>(null);
   const stopRef = useRef<(() => void) | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -38,11 +44,11 @@ export function useVisitDrag(frame: TimeRange, onDrop: (drag: Drag) => void) {
       if (!current && distance < DRAG_THRESHOLD) return;
 
       const snapped = Math.round((toMinutes(moved.clientY) - grabOffset) / STEP) * STEP;
-      const column = Math.floor(((moved.clientX - grid.left) / grid.width) * STAFF_IDS.length);
+      const column = Math.floor(((moved.clientX - grid.left) / grid.width) * staffIds.length);
 
       current = {
         id: visit.id,
-        staffId: STAFF_IDS[clamp(column, 0, STAFF_IDS.length - 1)],
+        staffId: staffIds[clamp(column, 0, staffIds.length - 1)],
         start: clamp(snapped, frame.start, frame.end - (end - start)),
       };
       setDrag(current);

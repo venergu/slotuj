@@ -100,6 +100,13 @@ describe("calendar", () => {
     }).message).toEqual({ kind: "error", text: "Igor Sowa ma wtedy urlop" });
   });
 
+  it("refuses to give a visit to someone from outside the team", () => {
+    const { id } = visitOf(START, "Michał Król");
+    const state = change(START, { kind: "move", id, staffId: "olga", start: 870 });
+
+    expect(state.message).toEqual({ kind: "error", text: "Tej osoby nie ma w zespole" });
+  });
+
   it("refuses to change a finished visit", () => {
     const { id } = visitOf(START, "Michał Król");
     const visits = START.visits.map((visit) =>
@@ -131,7 +138,7 @@ describe("parseChange", () => {
     null,
     { kind: "drop", id: ID },
     { kind: "cancel", id: "1 OR 1=1" },
-    { kind: "move", id: ID, staffId: "olga", start: 600 },
+    { kind: "move", id: ID, staffId: 7, start: 600 },
     { kind: "move", id: ID, staffId: "kuba", start: 600.5 },
     { kind: "add", visit: { ...visit, date: "2030-02-30" } },
     { kind: "add", visit: { ...visit, end: visit.start } },

@@ -1,8 +1,10 @@
 import type { StaffId } from "@/data/salon";
 import {
+  BOOKING_DAYS,
   buildOffer,
   findFreeStaff,
   HOLD_MINUTES,
+  toReservation,
   type Availability,
   type Reservation,
   type SlotRequest,
@@ -10,27 +12,28 @@ import {
 } from "@/features/booking/availability";
 import type { BookedBy } from "@/features/booking/contact";
 import type { Visit } from "@/features/calendar/visit";
+import type { SalonInfo } from "@/features/salon/plan";
+import type { Prisma } from "@/generated/prisma/client";
 import { toDate, toIsoDate, type IsoDate } from "@/lib/dates";
 import { db } from "./db";
-import { loadPlan } from "./salon";
+import { findSalon, toSalonInfo } from "./salon";
+
+const BY_TIME: Prisma.VisitOrderByWithRelationInput[] = [{ date: "asc" }, { startMinute: "asc" }];
 
 export type HoldResult =
   | { kind: "held"; visitId: string; reservation: Reservation }
   | { kind: "taken"; availability: Availability };
 
-type VisitFilter = { date: IsoDate; staffId: StaffId } | { clientId: string };
+type VisitFilter = { salonId: string } | { date: IsoDate; staffId: StaffId };
 
-function toCondition(filter: VisitFilter) {
-  return "date" in filter ? { ...filter, date: toDate(filter.date) } : filter;
+function toCondition(filter: VisitFilter): Prisma.VisitWhereInput {
+  if ("salonId" in filter) return { staff: { salonId: filter.salonId } };
+
+  return { staffId: filter.staffId, date: toDate(filter.date) };
 }
 
-export async function loadVisits(filter?: VisitFilter): Promise<Visit[]> {
-  const rows = await db.visit.findMany({
-    where: { heldUntil: null, ...(filter && toCondition(filter)) },
-    orderBy: [{ date: "asc" }, { startMinute: "asc" }],
-  });
-
-  return rows.map((row) => ({
+function toVisit(row: Prisma.VisitGetPayload<object>): Visit {
+  return {
     id: row.id,
     date: toIsoDate(row.date),
     staffId: row.staffId,
@@ -45,12 +48,41 @@ export async function loadVisits(filter?: VisitFilter): Promise<Visit[]> {
     email: row.clientEmail,
     depositPaid: row.depositPaid,
     finished: row.finishedAt !== null,
+  };
+}
+
+export async function loadVisits(filter: VisitFilter): Promise<Visit[]> {
+  const rows = await db.visit.findMany({
+    where: { heldUntil: null, ...toCondition(filter) },
+    orderBy: BY_TIME,
+  });
+
+  return rows.map(toVisit);
+}
+
+export type ClientVisit = Visit & { salon: SalonInfo; staffName: string };
+
+export async function loadClientVisits(clientId: string): Promise<ClientVisit[]> {
+  const rows = await db.visit.findMany({
+    where: { heldUntil: null, clientId },
+    orderBy: BY_TIME,
+    include: { staff: { include: { salon: true } } },
+  });
+
+  return rows.map((row) => ({
+    ...toVisit(row),
+    salon: toSalonInfo(row.staff.salon),
+    staffName: row.staff.name,
   }));
 }
 
-export async function loadBusyTimes(): Promise<StaffTime[]> {
+export async function loadBusyTimes(salonId?: string): Promise<StaffTime[]> {
   const rows = await db.visit.findMany({
-    where: { OR: [{ heldUntil: null }, { heldUntil: { gt: new Date() } }] },
+    where: {
+      staff: { salonId },
+      date: { in: BOOKING_DAYS.map(toDate) },
+      OR: [{ heldUntil: null }, { heldUntil: { gt: new Date() } }],
+    },
     select: { staffId: true, date: true, startMinute: true, endMinute: true, pauseAfter: true },
   });
 
@@ -62,18 +94,26 @@ export async function loadBusyTimes(): Promise<StaffTime[]> {
   }));
 }
 
-export async function loadAvailability(): Promise<Availability> {
-  const [plan, busy] = await Promise.all([loadPlan(), loadBusyTimes()]);
+export async function findAvailability(salonId: string): Promise<Availability | null> {
+  const [found, busy] = await Promise.all([findSalon(salonId), loadBusyTimes(salonId)]);
 
-  return { offer: buildOffer(plan), busy };
+  return found && { offer: buildOffer(found.salon, found.plan), busy };
+}
+
+export async function loadAvailability(salonId: string): Promise<Availability> {
+  const availability = await findAvailability(salonId);
+
+  if (!availability) throw new Error("This salon does not exist.");
+
+  return availability;
 }
 
 export async function holdSlot(request: SlotRequest): Promise<HoldResult> {
-  const { serviceId, staffChoice, slot } = request;
+  const { salonId, serviceId, staffChoice, slot } = request;
 
   await db.visit.deleteMany({ where: { heldUntil: { lte: new Date() } } });
 
-  const availability = await loadAvailability();
+  const availability = await loadAvailability(salonId);
   const service = availability.offer.services.find(({ id }) => id === serviceId);
   const staffId = service && findFreeStaff(slot, { ...availability, service, staffChoice });
 
@@ -100,7 +140,9 @@ export async function holdSlot(request: SlotRequest): Promise<HoldResult> {
 
   if (!saved) return holdSlot(request);
 
-  return { kind: "held", visitId: saved.id, reservation: { service, staffId, slot } };
+  const reservation = toReservation(availability.offer, { service, staffId, slot });
+
+  return { kind: "held", visitId: saved.id, reservation };
 }
 
 export async function confirmHold(

@@ -1,7 +1,8 @@
-import { STAFF, TODAY, type StaffId } from "@/data/salon";
+import { TODAY, type StaffId } from "@/data/salon";
 import type { IsoDate } from "@/lib/dates";
+import { firstNameOf } from "@/lib/names";
 import type { TimeRange } from "@/lib/time";
-import type { SalonPlan, Service } from "../salon/plan";
+import { nameOf, type SalonPlan, type Service } from "../salon/plan";
 import { planChange, type Change } from "./changes";
 import type { Visit } from "./visit";
 
@@ -117,7 +118,8 @@ export function calendarReducer(state: CalendarState, action: CalendarAction): C
       const [service] = servicesThatFit(state.plan, staffId, gap);
 
       if (!service) {
-        const text = `Żadna usługa, którą robi ${STAFF[staffId].firstName}, się tu nie zmieści.`;
+        const who = firstNameOf(nameOf(state.plan.team, staffId));
+        const text = `Żadna usługa, którą robi ${who}, się tu nie zmieści.`;
 
         return { ...state, panel: HINT, message: { kind: "error", text } };
       }
