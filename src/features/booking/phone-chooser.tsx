@@ -15,18 +15,20 @@ import { ServiceChoices, StaffChoices } from "./choices";
 import { describeSlot } from "./reservation-text";
 import { SlotWindow } from "./slot-window";
 
-export function PhoneChooser({ state, step, dispatch }: ChooserProps) {
+export function PhoneChooser(props: ChooserProps) {
+  const { step } = props;
+
   if (step.kind === "conflict") {
-    return <PhoneConflict state={state} lost={step.lost} dispatch={dispatch} />;
+    return <PhoneConflict {...props} lost={step.lost} />;
   }
 
-  return <PhoneSlots state={state} slot={step.slot} dispatch={dispatch} />;
+  return <PhoneSlots {...props} slot={step.slot} />;
 }
 
-type PhoneSlotsProps = Pick<ChooserProps, "state" | "dispatch"> & { slot: Slot | null };
+type PhoneSlotsProps = Omit<ChooserProps, "step"> & { slot: Slot | null };
 
-function PhoneSlots({ state, slot, dispatch }: PhoneSlotsProps) {
-  const [date, setDate] = useState(slot?.date ?? BOOKING_DAYS[0].date);
+function PhoneSlots({ state, slot, pending, onReserve, dispatch }: PhoneSlotsProps) {
+  const [date, setDate] = useState(slot?.date ?? BOOKING_DAYS[0]);
   const [editing, setEditing] = useState(false);
   const service = SERVICES[state.serviceId];
 
@@ -76,14 +78,14 @@ function PhoneSlots({ state, slot, dispatch }: PhoneSlotsProps) {
         <div className="grid grid-cols-6 gap-1">
           {BOOKING_DAYS.map((day) => (
             <button
-              key={day.date}
+              key={day}
               type="button"
-              aria-pressed={day.date === date}
-              onClick={() => setDate(day.date)}
-              className={`flex h-[60px] flex-col items-center justify-center rounded-lg leading-[1.15] ${day.date === date ? "bg-white text-ink" : ""}`}
+              aria-pressed={day === date}
+              onClick={() => setDate(day)}
+              className={`flex h-[60px] flex-col items-center justify-center rounded-lg leading-[1.15] ${day === date ? "bg-white text-ink" : ""}`}
             >
-              <span className="text-[14px]">{weekdayOf(day.date).short}</span>
-              <span className="display text-[22px]">{dayOfMonth(day.date)}</span>
+              <span className="text-[14px]">{weekdayOf(day).short}</span>
+              <span className="display text-[22px]">{dayOfMonth(day)}</span>
             </button>
           ))}
         </div>
@@ -112,8 +114,9 @@ function PhoneSlots({ state, slot, dispatch }: PhoneSlotsProps) {
         {slot && (
           <button
             type="button"
-            onClick={() => dispatch({ type: "reserve", slot })}
-            className="min-h-14 rounded-lg bg-white text-[17px] font-bold text-ink"
+            disabled={pending}
+            onClick={() => onReserve(slot)}
+            className="min-h-14 disabled:opacity-60 rounded-lg bg-white text-[17px] font-bold text-ink"
           >
             Przejdź do zaliczki {service.deposit} zł
           </button>
@@ -123,9 +126,9 @@ function PhoneSlots({ state, slot, dispatch }: PhoneSlotsProps) {
   );
 }
 
-type PhoneConflictProps = Pick<ChooserProps, "state" | "dispatch"> & { lost: Slot };
+type PhoneConflictProps = Omit<ChooserProps, "step"> & { lost: Slot };
 
-function PhoneConflict({ state, lost, dispatch }: PhoneConflictProps) {
+function PhoneConflict({ state, lost, pending, onReserve, dispatch }: PhoneConflictProps) {
   const whoIsFree =
     state.staffChoice === "any" ? "Mamy" : `${STAFF[state.staffChoice].firstName} ma`;
 
@@ -147,7 +150,8 @@ function PhoneConflict({ state, lost, dispatch }: PhoneConflictProps) {
           <button
             key={`${slot.date}-${slot.start}`}
             type="button"
-            onClick={() => dispatch({ type: "reserve", slot })}
+            disabled={pending}
+            onClick={() => onReserve(slot)}
             className="flex min-h-[72px] items-center justify-between rounded-[12px_12px_3px_3px] bg-lamp px-5 py-2.5 text-ink"
           >
             <span className="font-semibold">{formatLongDay(slot.date)}</span>

@@ -27,12 +27,16 @@ const MONTHS_GENITIVE = [
   "grudnia",
 ] as const;
 
-function toUtc(date: IsoDate): Date {
+export function toDate(date: IsoDate): Date {
   return new Date(`${date}T00:00:00Z`);
 }
 
+export function toIsoDate(date: Date): IsoDate {
+  return date.toISOString().slice(0, 10) as IsoDate;
+}
+
 export function weekdayIndex(date: IsoDate): number {
-  return toUtc(date).getUTCDay();
+  return toDate(date).getUTCDay();
 }
 
 export function weekdayOf(date: IsoDate) {
@@ -40,22 +44,18 @@ export function weekdayOf(date: IsoDate) {
 }
 
 export function dayOfMonth(date: IsoDate): number {
-  return toUtc(date).getUTCDate();
+  return toDate(date).getUTCDate();
 }
 
 export function monthOf(date: IsoDate): string {
-  return MONTHS_GENITIVE[toUtc(date).getUTCMonth()];
+  return MONTHS_GENITIVE[toDate(date).getUTCMonth()];
 }
 
 export function addDays(date: IsoDate, days: number): IsoDate {
-  const moved = toUtc(date);
+  const moved = toDate(date);
   moved.setUTCDate(moved.getUTCDate() + days);
 
-  const year = moved.getUTCFullYear();
-  const month = String(moved.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(moved.getUTCDate()).padStart(2, "0");
-
-  return `${year}-${month}-${day}` as IsoDate;
+  return toIsoDate(moved);
 }
 
 export function formatDayMonth(date: IsoDate): string {

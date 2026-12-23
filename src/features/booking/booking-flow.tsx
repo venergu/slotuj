@@ -1,46 +1,61 @@
 "use client";
 
 import Link from "next/link";
-import { useReducer, type Dispatch } from "react";
+import type { Dispatch } from "react";
 import { SALON } from "@/data/salon";
-import {
-  bookingReducer,
-  initialBooking,
-  type BookingAction,
-  type BookingState,
-  type Step,
-} from "./booking-state";
+import type { BusyTime, Slot } from "./availability";
+import type { BookingAction, BookingState, Step } from "./booking-state";
 import { DesktopChooser } from "./desktop-chooser";
 import { DoneStep } from "./done-step";
 import { PaymentStep } from "./payment-step";
 import { PhoneChooser } from "./phone-chooser";
+import { useBooking } from "./use-booking";
 
 export type ChooserProps = {
   state: BookingState;
   step: Extract<Step, { kind: "choosing" | "conflict" }>;
+  pending: boolean;
+  onReserve: (slot: Slot) => void;
   dispatch: Dispatch<BookingAction>;
 };
 
-type BookingFlowProps = { rivalWaiting?: boolean };
+type BookingFlowProps = { busy: readonly BusyTime[]; rivalWaiting?: boolean };
 
-export function BookingFlow({ rivalWaiting = false }: BookingFlowProps) {
-  const [state, dispatch] = useReducer(bookingReducer, rivalWaiting, initialBooking);
+export function BookingFlow({ busy, rivalWaiting = false }: BookingFlowProps) {
+  const booking = useBooking({ busy, rivalWaiting });
 
   return (
     <>
       <SalonHeader />
-      <CurrentStep state={state} dispatch={dispatch} />
+      {booking.problem && (
+        <p
+          role="alert"
+          className="mx-auto max-w-[1200px] bg-alarm-soft px-6 py-3 font-semibold text-alarm-ink"
+        >
+          {booking.problem}
+        </p>
+      )}
+      <CurrentStep booking={booking} />
     </>
   );
 }
 
-function CurrentStep({ state, dispatch }: Omit<ChooserProps, "step">) {
+function CurrentStep({ booking }: { booking: ReturnType<typeof useBooking> }) {
+  const { state, dispatch, pending, reserve, release, pay } = booking;
   const { step } = state;
 
   switch (step.kind) {
     case "paying":
       return (
-        <PaymentStep reservation={step.reservation} contact={state.contact} dispatch={dispatch} />
+        <PaymentStep
+          reservation={step.reservation}
+          contact={state.contact}
+          pending={pending}
+          onEditContact={(contact) => dispatch({ type: "editContact", contact })}
+          onPay={() => pay(step.visitId)}
+          onChangeSlot={() => release(step.visitId, step.reservation.slot)}
+          onExpire={() => release(step.visitId, null)}
+        />
       );
 
     case "done":
@@ -49,13 +64,16 @@ function CurrentStep({ state, dispatch }: Omit<ChooserProps, "step">) {
       );
 
     case "choosing":
-    case "conflict":
+    case "conflict": {
+      const chooser = { state, step, pending, onReserve: reserve, dispatch };
+
       return (
         <>
-          <PhoneChooser state={state} step={step} dispatch={dispatch} />
-          <DesktopChooser state={state} step={step} dispatch={dispatch} />
+          <PhoneChooser {...chooser} />
+          <DesktopChooser {...chooser} />
         </>
       );
+    }
 
     default: {
       const unhandled: never = step;

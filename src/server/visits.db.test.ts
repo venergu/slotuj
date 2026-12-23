@@ -1,0 +1,94 @@
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import type { SlotRequest } from "@/features/booking/availability";
+import { db } from "./db";
+import { confirmHold, holdSlot, loadBusyTimes, loadVisits, releaseHold } from "./visits";
+
+const REQUEST: SlotRequest = {
+  serviceId: "cut",
+  staffChoice: "kuba",
+  slot: { date: "2027-01-14", start: 870 },
+};
+const ADAM = { name: " Adam Nowak ", email: "adam@example.com" };
+
+async function hold(request = REQUEST) {
+  const result = await holdSlot(request);
+
+  if (result.kind !== "held") throw new Error("Expected the slot to be free");
+
+  return result;
+}
+
+beforeEach(async () => {
+  await db.visit.deleteMany();
+});
+
+afterAll(async () => {
+  await db.$disconnect();
+});
+
+describe("holding a slot", () => {
+  it("makes the slot busy but keeps it out of the calendar", async () => {
+    await hold();
+
+    expect(await loadBusyTimes()).toEqual([
+      { staffId: "kuba", date: "2027-01-14", start: 870, end: 915 },
+    ]);
+    expect(await loadVisits()).toEqual([]);
+  });
+
+  it("refuses a slot that is already held", async () => {
+    await hold();
+
+    expect((await holdSlot(REQUEST)).kind).toBe("taken");
+  });
+
+  it("picks someone who is free when the client has no preference", async () => {
+    await hold();
+
+    const { reservation } = await hold({ ...REQUEST, staffChoice: "any" });
+
+    expect(reservation.staffId).toBe("igor");
+  });
+
+  it("frees the slot after the hold runs out", async () => {
+    const { visitId } = await hold();
+
+    await db.visit.update({ where: { id: visitId }, data: { heldUntil: new Date(0) } });
+
+    expect(await loadBusyTimes()).toEqual([]);
+    expect((await hold()).visitId).not.toBe(visitId);
+    expect(await confirmHold(visitId, ADAM)).toBe(false);
+  });
+});
+
+describe("finishing a booking", () => {
+  it("puts a paid visit in the calendar", async () => {
+    const { visitId } = await hold();
+
+    expect(await confirmHold(visitId, ADAM)).toBe(true);
+    expect(await loadVisits()).toEqual([
+      {
+        id: visitId,
+        date: "2027-01-14",
+        staffId: "kuba",
+        serviceId: "cut",
+        start: 870,
+        client: "Adam Nowak",
+        depositPaid: true,
+      },
+    ]);
+  });
+
+  it("releases a held slot but never a paid visit", async () => {
+    const first = await hold();
+
+    await releaseHold(first.visitId);
+    expect(await loadBusyTimes()).toEqual([]);
+
+    const second = await hold();
+
+    await confirmHold(second.visitId, ADAM);
+    await releaseHold(second.visitId);
+    expect(await loadVisits()).toHaveLength(1);
+  });
+});

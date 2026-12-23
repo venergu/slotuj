@@ -5,7 +5,7 @@ import { CardHeading } from "@/components/panel-heading";
 import { SERVICES, STAFF, STAFF_IDS } from "@/data/salon";
 import { formatRange, formatTime } from "@/lib/time";
 import { servicesThatFit, type CalendarAction, type NewVisit } from "./calendar-state";
-import type { Visit } from "./demo-visits";
+import type { Visit } from "./visit";
 import { STEP, visitRange } from "./planner";
 
 type VisitDetailsProps = { visit: Visit; dispatch: Dispatch<CalendarAction> };
@@ -112,7 +112,7 @@ export function NewVisitForm({ draft, dispatch }: NewVisitFormProps) {
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        dispatch({ type: "saveNew" });
+        dispatch({ type: "saveNew", id: crypto.randomUUID() });
       }}
       className="flex flex-col gap-4 rounded-[10px] bg-white p-5"
     >

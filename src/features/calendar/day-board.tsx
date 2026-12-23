@@ -13,7 +13,7 @@ import {
 import type { IsoDate } from "@/lib/dates";
 import { formatDuration, formatRange, formatTime, type TimeRange } from "@/lib/time";
 import type { CalendarAction } from "./calendar-state";
-import type { Visit } from "./demo-visits";
+import type { Visit } from "./visit";
 import { findObstacle, freeGaps, isFinished, visitRange } from "./planner";
 import { useVisitDrag } from "./use-visit-drag";
 
@@ -51,7 +51,7 @@ function closedBlocks(staffId: StaffId, date: IsoDate) {
 type DayBoardProps = {
   date: IsoDate;
   visits: readonly Visit[];
-  selectedId: number | null;
+  selectedId: string | null;
   dispatch: Dispatch<CalendarAction>;
 };
 

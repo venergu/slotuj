@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useState } from "react";
+import { HOLD_MINUTES } from "./availability";
 
-const HOLD_SECONDS = 600;
+const HOLD_SECONDS = HOLD_MINUTES * 60;
 
 export function useHoldTimer(onExpire: () => void): string {
   const [secondsLeft, setSecondsLeft] = useState(HOLD_SECONDS);

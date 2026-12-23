@@ -2,24 +2,15 @@ import {
   BREAKS,
   SERVICE_IDS,
   SERVICES,
-  SHIFTS,
+  shiftOn,
   STAFF_IDS,
   WEEK,
   type ServiceId,
   type StaffId,
-} from "@/data/salon";
-import type { IsoDate } from "@/lib/dates";
+} from "./salon";
+import type { Visit } from "@/features/calendar/visit";
+import { addDays, type IsoDate } from "@/lib/dates";
 import { overlaps } from "@/lib/time";
-
-export type Visit = {
-  id: number;
-  date: IsoDate;
-  staffId: StaffId;
-  serviceId: ServiceId;
-  start: number;
-  client: string;
-  depositPaid: boolean;
-};
 
 type VisitDraft = Omit<Visit, "id">;
 type HandWritten = [StaffId, number, ServiceId, string, boolean];
@@ -49,7 +40,6 @@ const HAND_WRITTEN: Partial<Record<IsoDate, readonly HandWritten[]>> = {
     ["kuba", 600, "cut", "Leon Czyż", true],
     ["kuba", 690, "cutAndBeard", "Artur Cis", true],
     ["kuba", 825, "cut", "Filip Drozd", true],
-    ["kuba", 870, "cut", "Adam Nowak", true],
     ["kuba", 1005, "cutAndBeard", "Hubert Sęk", true],
     ["kuba", 1080, "shave", "Daniel Ptak", false],
     ["igor", 600, "cutAndBeard", "Oskar Kalina", true],
@@ -74,12 +64,13 @@ const CLIENTS = [
   "Tymek Buk",
 ];
 
+const DEMO_DAYS = [...WEEK, addDays(WEEK[0], 7), addDays(WEEK[0], 8)];
 const EMPTY_WINDOW = 45;
 
 function fillShift(date: IsoDate, staffId: StaffId): VisitDraft[] {
-  const dayIndex = WEEK.indexOf(date);
+  const dayIndex = DEMO_DAYS.indexOf(date);
   const staffIndex = STAFF_IDS.indexOf(staffId);
-  const shift = SHIFTS[staffId][dayIndex];
+  const shift = shiftOn(staffId, date);
 
   if (!shift) return [];
 
@@ -120,7 +111,7 @@ function fillShift(date: IsoDate, staffId: StaffId): VisitDraft[] {
   return visits;
 }
 
-export const DEMO_VISITS: readonly Visit[] = WEEK.flatMap((date): VisitDraft[] => {
+export const DEMO_VISITS: readonly Visit[] = DEMO_DAYS.flatMap((date): VisitDraft[] => {
   const handWritten = HAND_WRITTEN[date];
 
   if (!handWritten) return STAFF_IDS.flatMap((staffId) => fillShift(date, staffId));
@@ -133,4 +124,4 @@ export const DEMO_VISITS: readonly Visit[] = WEEK.flatMap((date): VisitDraft[] =
     client,
     depositPaid,
   }));
-}).map((visit, id) => ({ ...visit, id }));
+}).map((visit, id) => ({ ...visit, id: `demo-${id}` }));

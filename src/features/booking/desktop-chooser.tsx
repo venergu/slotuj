@@ -15,7 +15,8 @@ import { ServiceChoices, StaffChoices } from "./choices";
 import { describeShortSlot, describeSlot, describeStaffAndTime } from "./reservation-text";
 import { SlotWindow } from "./slot-window";
 
-export function DesktopChooser({ state, step, dispatch }: ChooserProps) {
+export function DesktopChooser(props: ChooserProps) {
+  const { state, step, dispatch } = props;
   const slot = step.kind === "choosing" ? step.slot : null;
 
   return (
@@ -41,15 +42,15 @@ export function DesktopChooser({ state, step, dispatch }: ChooserProps) {
             <h2 className="display text-[28px] tracking-[-0.02em]">Wybierz okienko</h2>
             <span className="text-[15px] text-hush">Zapalone jest wolne, styczeń 2027</span>
           </div>
-          <SlotGrid state={state} step={step} dispatch={dispatch} />
+          <SlotGrid {...props} />
           {step.kind === "conflict" && (
-            <ConflictAlert state={state} step={step} dispatch={dispatch} lost={step.lost} />
+            <ConflictAlert {...props} lost={step.lost} />
           )}
         </div>
         {step.kind === "choosing" && (
           <div className="mt-1 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 bg-wall px-[clamp(12px,3vw,32px)] py-[22px] text-white">
             {slot ? (
-              <ChosenSlot state={state} slot={slot} dispatch={dispatch} />
+              <ChosenSlot {...props} slot={slot} />
             ) : (
               <span className="flex min-h-14 items-center text-[18px]">
                 Kliknij zapalone okienko, żeby wybrać godzinę.
@@ -68,7 +69,7 @@ function SlotGrid({ state, step, dispatch }: ChooserProps) {
 
   return (
     <div className="grid grid-cols-6 gap-[clamp(5px,1vw,10px)]">
-      {BOOKING_DAYS.map(({ date }) => (
+      {BOOKING_DAYS.map((date) => (
         <div key={date} className="flex flex-col gap-1.5">
           <div className="flex flex-col items-center pb-2 leading-[1.15]">
             <span className="text-[14px] text-hush">{weekdayOf(date).short}</span>
@@ -94,9 +95,9 @@ function SlotGrid({ state, step, dispatch }: ChooserProps) {
   );
 }
 
-type ChosenSlotProps = Pick<ChooserProps, "state" | "dispatch"> & { slot: Slot };
+type ChosenSlotProps = Pick<ChooserProps, "state" | "pending" | "onReserve"> & { slot: Slot };
 
-function ChosenSlot({ state, slot, dispatch }: ChosenSlotProps) {
+function ChosenSlot({ state, slot, pending, onReserve }: ChosenSlotProps) {
   const service = SERVICES[state.serviceId];
   const staffId = findFreeStaff(slot, state);
 
@@ -114,8 +115,9 @@ function ChosenSlot({ state, slot, dispatch }: ChosenSlotProps) {
       </div>
       <button
         type="button"
-        onClick={() => dispatch({ type: "reserve", slot })}
-        className={buttonClass({ variant: "light", size: "lg" })}
+        disabled={pending}
+        onClick={() => onReserve(slot)}
+        className={`${buttonClass({ variant: "light", size: "lg" })} disabled:opacity-60`}
       >
         Przejdź do zaliczki {service.deposit} zł
       </button>

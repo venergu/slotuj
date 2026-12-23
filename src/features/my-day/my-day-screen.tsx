@@ -4,18 +4,18 @@ import { useState, type ReactNode } from "react";
 import { SERVICES, STAFF, TODAY } from "@/data/salon";
 import { formatDayMonth, weekdayOf } from "@/lib/dates";
 import { formatDuration, formatTime } from "@/lib/time";
-import { DEMO_VISITS, type Visit } from "../calendar/demo-visits";
+import type { Visit } from "../calendar/visit";
 import { buildAgenda, type AgendaItem } from "./agenda";
 
 const EMPLOYEE = "kuba";
 const LATER_SECTIONS = ["Grafik", "Urlop"];
 
-export function MyDayScreen() {
-  const [closedIds, setClosedIds] = useState<ReadonlySet<number>>(new Set());
+export function MyDayScreen({ visits }: { visits: readonly Visit[] }) {
+  const [closedIds, setClosedIds] = useState<ReadonlySet<string>>(new Set());
   const [note, setNote] = useState<string | null>(null);
 
   const agenda = buildAgenda({
-    visits: DEMO_VISITS,
+    visits,
     date: TODAY,
     staffId: EMPLOYEE,
     closedIds,

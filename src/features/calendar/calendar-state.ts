@@ -1,8 +1,8 @@
 import { SERVICE_IDS, SERVICES, TODAY, type ServiceId, type StaffId } from "@/data/salon";
 import type { IsoDate } from "@/lib/dates";
 import { formatTime, type TimeRange } from "@/lib/time";
-import { DEMO_VISITS, type Visit } from "./demo-visits";
 import { findObstacle } from "./planner";
+import type { Visit } from "./visit";
 
 export type NewVisit = {
   staffId: StaffId;
@@ -13,7 +13,7 @@ export type NewVisit = {
 
 export type Panel =
   | { kind: "hint" }
-  | { kind: "visit"; id: number }
+  | { kind: "visit"; id: string }
   | { kind: "new"; draft: NewVisit };
 
 type Message =
@@ -29,23 +29,23 @@ export type CalendarState = {
 
 export type CalendarAction =
   | { type: "showDay"; date: IsoDate }
-  | { type: "selectVisit"; id: number }
-  | { type: "moveVisit"; id: number; staffId: StaffId; start: number }
-  | { type: "cancelVisit"; id: number }
+  | { type: "selectVisit"; id: string }
+  | { type: "moveVisit"; id: string; staffId: StaffId; start: number }
+  | { type: "cancelVisit"; id: string }
   | { type: "startNew"; staffId: StaffId; gap: TimeRange }
   | { type: "editNew"; change: Partial<Pick<NewVisit, "client" | "serviceId">> }
-  | { type: "saveNew" }
+  | { type: "saveNew"; id: string }
   | { type: "closeNew" }
   | { type: "undo" };
 
 const HINT: Panel = { kind: "hint" };
 
-export function initialCalendar(): CalendarState {
-  const selected = DEMO_VISITS.find((visit) => visit.client === "Michał Król");
+export function initialCalendar(visits: readonly Visit[]): CalendarState {
+  const selected = visits.find((visit) => visit.client === "Michał Król");
 
   return {
     date: TODAY,
-    visits: DEMO_VISITS,
+    visits,
     panel: selected ? { kind: "visit", id: selected.id } : HINT,
     message: null,
   };
@@ -79,7 +79,7 @@ function moveVisit(
   };
 }
 
-function saveNew(state: CalendarState): CalendarState {
+function saveNew(state: CalendarState, id: string): CalendarState {
   if (state.panel.kind !== "new") return state;
 
   const { staffId, gap, client, serviceId } = state.panel.draft;
@@ -89,7 +89,7 @@ function saveNew(state: CalendarState): CalendarState {
   }
 
   const visit: Visit = {
-    id: Math.max(0, ...state.visits.map(({ id }) => id)) + 1,
+    id,
     date: state.date,
     staffId,
     serviceId,
@@ -152,7 +152,7 @@ export function calendarReducer(state: CalendarState, action: CalendarAction): C
       };
 
     case "saveNew":
-      return saveNew(state);
+      return saveNew(state, action.id);
 
     case "closeNew":
       return { ...state, panel: HINT, message: null };

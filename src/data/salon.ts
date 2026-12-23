@@ -1,4 +1,4 @@
-import type { IsoDate } from "@/lib/dates";
+import { weekdayIndex, type IsoDate } from "@/lib/dates";
 import type { TimeRange } from "@/lib/time";
 
 export const PRODUCT_NAME = "Okienko";
@@ -83,5 +83,5 @@ export const BREAKS: Record<StaffId, TimeRange> = {
 };
 
 export function shiftOn(staffId: StaffId, date: IsoDate): Shift {
-  return SHIFTS[staffId][WEEK.indexOf(date)] ?? null;
+  return SHIFTS[staffId][weekdayIndex(date) - 1] ?? null;
 }

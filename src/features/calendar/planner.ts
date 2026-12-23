@@ -9,7 +9,7 @@ import {
 } from "@/data/salon";
 import type { IsoDate } from "@/lib/dates";
 import { formatRange, formatTime, overlaps, type TimeRange } from "@/lib/time";
-import type { Visit } from "./demo-visits";
+import type { Visit } from "./visit";
 
 export const STEP = 15;
 const SHORTEST_GAP = 30;

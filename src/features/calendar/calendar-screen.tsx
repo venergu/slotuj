@@ -15,12 +15,14 @@ import {
   type Panel,
 } from "./calendar-state";
 import { DayBoard } from "./day-board";
-import type { Visit } from "./demo-visits";
+import type { Visit } from "./visit";
 import { freeGaps } from "./planner";
 import { NewVisitForm, VisitDetails } from "./visit-panels";
 
-export function CalendarScreen() {
-  const [state, dispatch] = useReducer(calendarReducer, undefined, initialCalendar);
+type CalendarScreenProps = { visits: readonly Visit[] };
+
+export function CalendarScreen({ visits: savedVisits }: CalendarScreenProps) {
+  const [state, dispatch] = useReducer(calendarReducer, savedVisits, initialCalendar);
   const { date, panel, message } = state;
   const visits = state.visits.filter((visit) => visit.date === date);
 

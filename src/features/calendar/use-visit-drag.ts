@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { OPENING, STAFF_IDS, type StaffId } from "@/data/salon";
-import type { Visit } from "./demo-visits";
+import type { Visit } from "./visit";
 import { STEP, visitRange } from "./planner";
 
-export type Drag = { id: number; staffId: StaffId; start: number };
+export type Drag = { id: string; staffId: StaffId; start: number };
 
 const DRAG_THRESHOLD = 5;
 const DAY_LENGTH = OPENING.end - OPENING.start;

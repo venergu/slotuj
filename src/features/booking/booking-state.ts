@@ -2,25 +2,25 @@ import type { ServiceId } from "@/data/salon";
 import {
   findFreeStaff,
   slotStarts,
+  toBusyTime,
+  type BusyTime,
   type Reservation,
   type Slot,
   type StaffChoice,
 } from "./availability";
-
-export type Contact = { name: string; email: string };
+import type { Contact } from "./contact";
 
 export type Step =
   | { kind: "choosing"; slot: Slot | null }
   | { kind: "conflict"; lost: Slot }
-  | { kind: "paying"; reservation: Reservation }
+  | { kind: "paying"; visitId: string; reservation: Reservation }
   | { kind: "done"; reservation: Reservation };
 
 export type BookingState = {
   serviceId: ServiceId;
   staffChoice: StaffChoice;
   contact: Contact;
-  taken: readonly Reservation[];
-  rivalWaiting: boolean;
+  busy: readonly BusyTime[];
   step: Step;
 };
 
@@ -29,21 +29,23 @@ export type BookingAction =
   | { type: "chooseStaff"; staffChoice: StaffChoice }
   | { type: "chooseSlot"; slot: Slot }
   | { type: "showAllSlots" }
-  | { type: "reserve"; slot: Slot }
-  | { type: "changeSlot" }
-  | { type: "holdExpired" }
+  | { type: "slotHeld"; visitId: string; reservation: Reservation }
+  | { type: "slotLost"; slot: Slot; busy: readonly BusyTime[] }
+  | { type: "slotReleased"; slot: Slot | null; busy: readonly BusyTime[] }
   | { type: "editContact"; contact: Contact }
-  | { type: "pay" }
+  | { type: "paid" }
   | { type: "bookAnother" };
 
-export function initialBooking(rivalWaiting: boolean): BookingState {
+const SUGGESTED_SLOT: Slot = { date: "2027-01-14", start: 870 };
+
+export function initialBooking(busy: readonly BusyTime[]): BookingState {
+  const choice = { serviceId: "cut", staffChoice: "kuba", busy } as const;
+  const isFree = findFreeStaff(SUGGESTED_SLOT, choice) !== null;
+
   return {
-    serviceId: "cut",
-    staffChoice: "kuba",
+    ...choice,
     contact: { name: "Adam Nowak", email: "adam@example.com" },
-    taken: [],
-    rivalWaiting,
-    step: { kind: "choosing", slot: { date: "2027-01-14", start: 870 } },
+    step: { kind: "choosing", slot: isFree ? SUGGESTED_SLOT : null },
   };
 }
 
@@ -61,25 +63,6 @@ function withChoice(state: BookingState, choice: Choice): BookingState {
   return { ...next, step: { kind: "choosing", slot: stillFits ? slot : null } };
 }
 
-function reserve(state: BookingState, slot: Slot): BookingState {
-  const staffId = findFreeStaff(slot, state);
-
-  if (!staffId) return { ...state, step: { kind: "conflict", lost: slot } };
-
-  const reservation: Reservation = { serviceId: state.serviceId, staffId, slot };
-
-  if (state.rivalWaiting) {
-    return {
-      ...state,
-      rivalWaiting: false,
-      taken: [...state.taken, reservation],
-      step: { kind: "conflict", lost: slot },
-    };
-  }
-
-  return { ...state, step: { kind: "paying", reservation } };
-}
-
 export function bookingReducer(state: BookingState, action: BookingAction): BookingState {
   switch (action.type) {
     case "chooseService":
@@ -91,30 +74,34 @@ export function bookingReducer(state: BookingState, action: BookingAction): Book
     case "chooseSlot":
       return { ...state, step: { kind: "choosing", slot: action.slot } };
 
-    case "showAllSlots":
-    case "holdExpired":
-      return { ...state, step: { kind: "choosing", slot: null } };
+    case "slotHeld": {
+      const { visitId, reservation } = action;
 
-    case "reserve":
-      return reserve(state, action.slot);
+      return { ...state, step: { kind: "paying", visitId, reservation } };
+    }
 
-    case "changeSlot":
-      if (state.step.kind !== "paying") return state;
+    case "slotLost":
+      return { ...state, busy: action.busy, step: { kind: "conflict", lost: action.slot } };
 
-      return { ...state, step: { kind: "choosing", slot: state.step.reservation.slot } };
+    case "slotReleased":
+      return { ...state, busy: action.busy, step: { kind: "choosing", slot: action.slot } };
 
     case "editContact":
       return { ...state, contact: action.contact };
 
-    case "pay":
+    case "paid": {
       if (state.step.kind !== "paying") return state;
+
+      const { reservation } = state.step;
 
       return {
         ...state,
-        taken: [...state.taken, state.step.reservation],
-        step: { kind: "done", reservation: state.step.reservation },
+        busy: [...state.busy, toBusyTime(reservation)],
+        step: { kind: "done", reservation },
       };
+    }
 
+    case "showAllSlots":
     case "bookAnother":
       return { ...state, step: { kind: "choosing", slot: null } };
 

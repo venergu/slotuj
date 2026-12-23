@@ -1,7 +1,7 @@
 import { BREAKS, NOW, type StaffId } from "@/data/salon";
 import type { IsoDate } from "@/lib/dates";
 import type { TimeRange } from "@/lib/time";
-import type { Visit } from "../calendar/demo-visits";
+import type { Visit } from "../calendar/visit";
 import { freeGaps, visitRange } from "../calendar/planner";
 
 export type AgendaItem = { range: TimeRange } & (
@@ -14,7 +14,7 @@ type AgendaQuery = {
   visits: readonly Visit[];
   date: IsoDate;
   staffId: StaffId;
-  closedIds: ReadonlySet<number>;
+  closedIds: ReadonlySet<string>;
 };
 
 export function buildAgenda({ visits, date, staffId, closedIds }: AgendaQuery): AgendaItem[] {

@@ -1,33 +1,38 @@
-import { useState, type Dispatch, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { buttonClass } from "@/components/button";
 import { Cornice } from "@/components/cornice";
 import { Field } from "@/components/field";
 import type { Reservation } from "./availability";
-import type { BookingAction, Contact } from "./booking-state";
+import { findContactProblem, type Contact } from "./contact";
 import { describeReservation } from "./reservation-text";
 import { useHoldTimer } from "./use-hold-timer";
 
 type PaymentStepProps = {
   reservation: Reservation;
   contact: Contact;
-  dispatch: Dispatch<BookingAction>;
+  pending: boolean;
+  onEditContact: (contact: Contact) => void;
+  onPay: () => void;
+  onChangeSlot: () => void;
+  onExpire: () => void;
 };
 
-function findContactProblem({ name, email }: Contact): string | null {
-  if (!name.trim()) return "Wpisz imię i nazwisko, żebyśmy wiedzieli, kto przyjdzie.";
-  if (!/^\S+@\S+\.\S+$/.test(email)) return "Sprawdź e-mail. Tam wyślemy potwierdzenie.";
-
-  return null;
-}
-
-export function PaymentStep({ reservation, contact, dispatch }: PaymentStepProps) {
+export function PaymentStep({
+  reservation,
+  contact,
+  pending,
+  onEditContact,
+  onPay,
+  onChangeSlot,
+  onExpire,
+}: PaymentStepProps) {
   const [problem, setProblem] = useState<string | null>(null);
-  const timeLeft = useHoldTimer(() => dispatch({ type: "holdExpired" }));
+  const timeLeft = useHoldTimer(onExpire);
   const visit = describeReservation(reservation);
 
   function edit(change: Partial<Contact>) {
     setProblem(null);
-    dispatch({ type: "editContact", contact: { ...contact, ...change } });
+    onEditContact({ ...contact, ...change });
   }
 
   function submit(event: FormEvent) {
@@ -40,7 +45,7 @@ export function PaymentStep({ reservation, contact, dispatch }: PaymentStepProps
       return;
     }
 
-    dispatch({ type: "pay" });
+    onPay();
   }
 
   return (
@@ -54,7 +59,7 @@ export function PaymentStep({ reservation, contact, dispatch }: PaymentStepProps
       >
         <button
           type="button"
-          onClick={() => dispatch({ type: "changeSlot" })}
+          onClick={onChangeSlot}
           className="hidden min-h-11 self-start font-semibold text-wall underline underline-offset-[3px] md:block"
         >
           Zmień termin
@@ -111,7 +116,11 @@ export function PaymentStep({ reservation, contact, dispatch }: PaymentStepProps
         )}
 
         <div className="mt-auto flex flex-col gap-2.5 md:mt-0 md:flex-row md:flex-wrap md:items-center md:gap-x-6 md:gap-y-4">
-          <button type="submit" className={`${buttonClass({ variant: "wall", size: "lg" })} md:px-8`}>
+          <button
+            type="submit"
+            disabled={pending}
+            className={`${buttonClass({ variant: "wall", size: "lg" })} disabled:opacity-60 md:px-8`}
+          >
             Zapłać {visit.deposit} zł
           </button>
           <span className="hidden flex-[1_1_240px] text-[15px] text-muted md:block">
@@ -122,7 +131,7 @@ export function PaymentStep({ reservation, contact, dispatch }: PaymentStepProps
           </span>
           <button
             type="button"
-            onClick={() => dispatch({ type: "changeSlot" })}
+            onClick={onChangeSlot}
             className="min-h-11 font-semibold underline underline-offset-[3px] md:hidden"
           >
             Zmień termin
