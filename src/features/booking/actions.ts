@@ -2,15 +2,25 @@
 
 import { isShortText, isUuid } from "@/lib/parse";
 import {
-  confirmHold,
-  holdSlot,
-  loadAvailability,
-  releaseHold,
-  type HoldResult,
-} from "@/server/visits";
+  confirmWithoutCard,
+  releaseUnpaid,
+  settlePayment,
+  startPayment,
+  type PaymentOutcome,
+  type StartedPayment,
+} from "@/server/payments";
+import { holdSlot, loadAvailability, type HoldResult } from "@/server/visits";
 import type { Availability } from "./availability";
 import { findContactProblem, type Contact } from "./contact";
 import { parseSlotRequest } from "./slot-request";
+
+const PAYMENT_ID = /^pi_\w{1,100}$/;
+
+function isContact(contact: Contact): boolean {
+  if (!isShortText(contact?.name) || !isShortText(contact?.email)) return false;
+
+  return findContactProblem(contact) === null;
+}
 
 export async function reserveSlot(input: unknown): Promise<HoldResult> {
   const request = parseSlotRequest(input);
@@ -20,15 +30,31 @@ export async function reserveSlot(input: unknown): Promise<HoldResult> {
   return holdSlot(request);
 }
 
-export async function payDeposit(visitId: unknown, contact: Contact): Promise<boolean> {
-  if (!isUuid(visitId) || !isShortText(contact?.name) || !isShortText(contact?.email)) return false;
-  if (findContactProblem(contact)) return false;
+export async function confirmBooking(visitId: unknown, contact: Contact): Promise<boolean> {
+  if (!isUuid(visitId) || !isContact(contact)) return false;
 
-  return confirmHold(visitId, contact);
+  return confirmWithoutCard(visitId, contact);
 }
 
-export async function releaseSlot(visitId: unknown): Promise<Availability> {
-  if (isUuid(visitId)) await releaseHold(visitId);
+export async function startCardPayment(
+  visitId: unknown,
+  contact: Contact,
+): Promise<StartedPayment> {
+  if (!isUuid(visitId) || !isContact(contact)) return { kind: "unpaid" };
 
-  return loadAvailability();
+  return startPayment(visitId, contact);
+}
+
+export async function finishCardPayment(paymentId: unknown): Promise<PaymentOutcome> {
+  if (typeof paymentId !== "string" || !PAYMENT_ID.test(paymentId)) return { kind: "unpaid" };
+
+  return settlePayment(paymentId);
+}
+
+type ReleasedSlot = { paid: boolean; availability: Availability };
+
+export async function releaseSlot(visitId: unknown): Promise<ReleasedSlot> {
+  const { paid } = isUuid(visitId) ? await releaseUnpaid(visitId) : { paid: false };
+
+  return { paid, availability: await loadAvailability() };
 }

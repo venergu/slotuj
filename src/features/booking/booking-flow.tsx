@@ -21,10 +21,12 @@ export type ChooserProps = {
 
 type BookingFlowProps = {
   availability: Availability;
+  stripeKey: string | null;
   rivalWaiting?: boolean;
 };
 
-export function BookingFlow({ availability, rivalWaiting = false }: BookingFlowProps) {
+export function BookingFlow(props: BookingFlowProps) {
+  const { availability, stripeKey, rivalWaiting = false } = props;
   const [service] = availability.offer.services;
 
   if (!service) {
@@ -38,18 +40,28 @@ export function BookingFlow({ availability, rivalWaiting = false }: BookingFlowP
     );
   }
 
-  return <OpenBooking start={{ availability, service }} rivalWaiting={rivalWaiting} />;
+  return (
+    <OpenBooking
+      start={{ availability, service }}
+      stripeKey={stripeKey}
+      rivalWaiting={rivalWaiting}
+    />
+  );
 }
 
-type OpenBookingProps = { start: BookingStart; rivalWaiting: boolean };
+type OpenBookingProps = {
+  start: BookingStart;
+  stripeKey: string | null;
+  rivalWaiting: boolean;
+};
 
-function OpenBooking({ start, rivalWaiting }: OpenBookingProps) {
+function OpenBooking({ start, stripeKey, rivalWaiting }: OpenBookingProps) {
   const booking = useBooking({ start, rivalWaiting });
 
   return (
     <>
       <SalonHeader />
-      {booking.problem && (
+      {booking.problem && booking.state.step.kind !== "paying" && (
         <p
           role="alert"
           className="mx-auto max-w-[1200px] bg-alarm-soft px-6 py-3 font-semibold text-alarm-ink"
@@ -57,13 +69,18 @@ function OpenBooking({ start, rivalWaiting }: OpenBookingProps) {
           {booking.problem}
         </p>
       )}
-      <CurrentStep booking={booking} />
+      <CurrentStep booking={booking} stripeKey={stripeKey} />
     </>
   );
 }
 
-function CurrentStep({ booking }: { booking: ReturnType<typeof useBooking> }) {
-  const { state, dispatch, pending, reserve, release, pay } = booking;
+type CurrentStepProps = {
+  booking: ReturnType<typeof useBooking>;
+  stripeKey: string | null;
+};
+
+function CurrentStep({ booking, stripeKey }: CurrentStepProps) {
+  const { state, dispatch, pending, problem, reserve, release, pay } = booking;
   const { step } = state;
 
   switch (step.kind) {
@@ -72,9 +89,11 @@ function CurrentStep({ booking }: { booking: ReturnType<typeof useBooking> }) {
         <PaymentStep
           reservation={step.reservation}
           contact={state.contact}
+          stripeKey={stripeKey}
           pending={pending}
+          refusal={problem}
           onEditContact={(contact) => dispatch({ type: "editContact", contact })}
-          onPay={() => pay(step.visitId)}
+          onPay={(card) => pay(step.visitId, card)}
           onChangeSlot={() => release(step.visitId, step.reservation.slot)}
           onExpire={() => release(step.visitId, null)}
         />

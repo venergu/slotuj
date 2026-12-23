@@ -17,6 +17,7 @@ export type ParsedForm = { ok: true; values: ServiceValues } | { ok: false; prob
 
 export const PAUSES: readonly number[] = [0, 5, 10, 15];
 const LONGEST_SERVICE = 480;
+const SMALLEST_CARD_PAYMENT = 2;
 
 export const EMPTY_FORM: ServiceForm = {
   name: "",
@@ -57,6 +58,9 @@ export function parseForm(form: ServiceForm): ParsedForm {
   if (minutes > LONGEST_SERVICE) return { ok: false, problem: "Usługa może trwać do 480 minut." };
   if (price === null) return { ok: false, problem: "Podaj cenę w pełnych złotych." };
   if (deposit === null) return { ok: false, problem: "Podaj zaliczkę w pełnych złotych." };
+  if (deposit > 0 && deposit < SMALLEST_CARD_PAYMENT) {
+    return { ok: false, problem: "Zaliczka może wynosić 0 albo co najmniej 2 zł." };
+  }
   if (deposit > price) return { ok: false, problem: "Zaliczka nie może być wyższa niż cena." };
   if (form.staff.length === 0) return { ok: false, problem: "Zaznacz, kto wykonuje usługę." };
 

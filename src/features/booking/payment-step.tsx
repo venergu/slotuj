@@ -1,18 +1,22 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { buttonClass } from "@/components/button";
 import { Cornice } from "@/components/cornice";
 import { Field } from "@/components/field";
 import type { Reservation } from "./availability";
 import { findContactProblem, type Contact } from "./contact";
+import type { CardForm } from "./pay-by-card";
 import { describeReservation } from "./reservation-text";
+import { StripeFields } from "./stripe-fields";
 import { useHoldTimer } from "./use-hold-timer";
 
 type PaymentStepProps = {
   reservation: Reservation;
   contact: Contact;
+  stripeKey: string | null;
   pending: boolean;
+  refusal: string | null;
   onEditContact: (contact: Contact) => void;
-  onPay: () => void;
+  onPay: (card: CardForm | null) => void;
   onChangeSlot: () => void;
   onExpire: () => void;
 };
@@ -20,18 +24,22 @@ type PaymentStepProps = {
 export function PaymentStep({
   reservation,
   contact,
+  stripeKey,
   pending,
+  refusal,
   onEditContact,
   onPay,
   onChangeSlot,
   onExpire,
 }: PaymentStepProps) {
-  const [problem, setProblem] = useState<string | null>(null);
+  const cardRef = useRef<CardForm>(null);
+  const [mistake, setMistake] = useState<string | null>(null);
+  const problem = mistake ?? refusal;
   const timeLeft = useHoldTimer(onExpire);
   const visit = describeReservation(reservation);
 
   function edit(change: Partial<Contact>) {
-    setProblem(null);
+    setMistake(null);
     onEditContact({ ...contact, ...change });
   }
 
@@ -41,11 +49,12 @@ export function PaymentStep({
     const found = findContactProblem(contact);
 
     if (found) {
-      setProblem(found);
+      setMistake(found);
       return;
     }
 
-    onPay();
+    setMistake(null);
+    onPay(cardRef.current);
   }
 
   return (
@@ -59,6 +68,7 @@ export function PaymentStep({
       >
         <button
           type="button"
+          disabled={pending}
           onClick={onChangeSlot}
           className="hidden min-h-11 self-start font-semibold text-wall underline underline-offset-[3px] md:block"
         >
@@ -87,7 +97,12 @@ export function PaymentStep({
           />
         </div>
 
-        {visit.deposit > 0 && <CardFields />}
+        {visit.deposit > 0 &&
+          (stripeKey ? (
+            <StripeFields ref={cardRef} stripeKey={stripeKey} deposit={visit.deposit} />
+          ) : (
+            <SampleCard />
+          ))}
 
         {problem && (
           <div
@@ -118,6 +133,7 @@ export function PaymentStep({
           </span>
           <button
             type="button"
+            disabled={pending}
             onClick={onChangeSlot}
             className="min-h-11 font-semibold underline underline-offset-[3px] md:hidden"
           >
@@ -131,7 +147,7 @@ export function PaymentStep({
   );
 }
 
-function CardFields() {
+function SampleCard() {
   return (
     <fieldset className="flex flex-col gap-3.5 md:gap-[18px]">
       <legend className="sr-only text-[18px] font-bold md:not-sr-only md:mb-2.5">Karta</legend>

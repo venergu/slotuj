@@ -20,6 +20,7 @@ describe("service form", () => {
     [{ minutes: "0" }, "Podaj czas w minutach, na przykład 45."],
     [{ minutes: "481" }, "Usługa może trwać do 480 minut."],
     [{ price: "12,50" }, "Podaj cenę w pełnych złotych."],
+    [{ deposit: "1" }, "Zaliczka może wynosić 0 albo co najmniej 2 zł."],
     [{ deposit: "91" }, "Zaliczka nie może być wyższa niż cena."],
     [{ staff: [] }, "Zaznacz, kto wykonuje usługę."],
   ])("explains what is wrong with %j", (change, problem) => {

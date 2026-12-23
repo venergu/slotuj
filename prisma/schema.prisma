@@ -92,6 +92,7 @@ model Visit {
   clientName  String?   @map("client_name")
   clientEmail String?   @map("client_email")
   depositPaid Boolean   @default(false) @map("deposit_paid")
+  paymentId   String?   @unique @map("payment_id")
   heldUntil   DateTime? @map("held_until") @db.Timestamptz
   finishedAt  DateTime? @map("finished_at") @db.Timestamptz
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz

@@ -2,7 +2,7 @@
 
 Appointment booking for barbers, salons and other service businesses. Clients pick a lit window in a building facade, pay a deposit and get a confirmation. The owner sees the whole day and drags visits between people and hours.
 
-Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10 minutes, and a paid visit shows up in the owner's calendar. When two people pick the same slot at the same moment, a PostgreSQL exclusion constraint lets only one of them in. Services, shifts, opening hours and leave are saved too, and they decide which slots clients see. Payment and email sending are not there yet, and the statistics show made-up December numbers.
+Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10 minutes, and a paid visit shows up in the owner's calendar. When two people pick the same slot at the same moment, a PostgreSQL exclusion constraint lets only one of them in. Services, shifts, opening hours and leave are saved too, and they decide which slots clients see. The deposit is paid by card through Stripe in test mode. Emails are not sent yet, and the statistics show made-up December numbers.
 
 ![Booking page with free slots shown as lit windows](docs/booking.png)
 
@@ -50,6 +50,20 @@ There are two roles. The owner gets the panel, an employee gets only their own d
 
 The seed creates two demo accounts, `olga@example.com` (owner) and `kuba@example.com` (employee), with the password from `DEMO_PASSWORD`. The demo buttons on the first page sign in to them. Anyone can use those buttons, so leave `DEMO_PASSWORD` empty and skip the seed when the data is real.
 
+## Payments
+
+Without Stripe keys the payment step is a mock-up: the card is a sample and nothing leaves the app. To pay through Stripe, copy the two test keys from the [Stripe dashboard](https://dashboard.stripe.com/test/apikeys) into `.env` as `STRIPE_SECRET_KEY` and `STRIPE_PUBLISHABLE_KEY`, restart the app and use the card `4242 4242 4242 4242`. The app refuses live keys.
+
+- The amount comes from the saved visit, never from the browser.
+- A visit is booked only after the server hears from Stripe that the money arrived. The browser asks for that right after paying, and a webhook does the same when the client closes the page.
+- When the hold runs out or the client changes the slot, the payment is cancelled. If the money still arrives too late, it is refunded.
+
+The webhook lives at `/api/stripe/webhook` and needs `STRIPE_WEBHOOK_SECRET`. To try it on your computer, use the Stripe CLI, which prints that secret:
+
+```bash
+stripe listen --events payment_intent.succeeded --forward-to localhost:3000/api/stripe/webhook
+```
+
 ## Checks
 
 ```bash
@@ -76,7 +90,7 @@ src/
 prisma/          schema, migrations, demo data
 ```
 
-Slot rules live in plain functions without React, so the tests call them directly: `lib/free-starts.ts` lists the start times that fit a shift, `features/calendar/planner.ts` finds conflicts and free gaps, and `features/booking/booking-state.ts` moves a booking from choice to payment. `server/visits.ts` holds, confirms and releases slots. `features/calendar/changes.ts` holds the calendar rules, which run in the browser for a quick answer and again on the server before saving. `features/salon/plan.ts` works out who works when from shifts, opening hours and leave, and `features/schedule/schedule.ts` finds visits that a change would leave outside working hours.
+Slot rules live in plain functions without React, so the tests call them directly: `lib/free-starts.ts` lists the start times that fit a shift, `features/calendar/planner.ts` finds conflicts and free gaps, and `features/booking/booking-state.ts` moves a booking from choice to payment. `server/visits.ts` holds, confirms and releases slots, and `server/payments.ts` decides what happens to a visit and the money. `features/calendar/changes.ts` holds the calendar rules, which run in the browser for a quick answer and again on the server before saving. `features/salon/plan.ts` works out who works when from shifts, opening hours and leave, and `features/schedule/schedule.ts` finds visits that a change would leave outside working hours.
 
 A visit keeps the name, price and deposit from the moment it was booked, so later changes to the price list do not touch it. Removed services stay in the database for the same reason.
 
@@ -87,8 +101,9 @@ One known gap: checking visits and saving a shift are two steps, so a client who
 - Statistics counted from saved visits
 - Closing the gap between changing a shift and booking at the same moment
 - Google sign-in, password reset and accounts for clients
-- Stripe in test mode and real confirmation emails
+- Refunding the deposit when a visit is cancelled
+- Real confirmation emails
 
 ## Stack
 
-Next.js 16, React 19, TypeScript, Tailwind CSS 4, PostgreSQL 16, Prisma 7, Better Auth, Vitest.
+Next.js 16, React 19, TypeScript, Tailwind CSS 4, PostgreSQL 16, Prisma 7, Better Auth, Stripe, Vitest.

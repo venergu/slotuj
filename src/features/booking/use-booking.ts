@@ -1,9 +1,12 @@
-import { useReducer, useState, useTransition } from "react";
-import { payDeposit, releaseSlot, reserveSlot } from "./actions";
+import { useReducer, useRef, useState, useTransition } from "react";
+import { confirmBooking, releaseSlot, reserveSlot } from "./actions";
 import { findFreeStaff, toBusyTime, type Slot } from "./availability";
 import { bookingReducer, initialBooking, type BookingStart } from "./booking-state";
+import { payByCard, type CardForm, type PayResult } from "./pay-by-card";
 
 const CONNECTION_PROBLEM = "Nie udało się połączyć z serwerem. Spróbuj jeszcze raz.";
+const EXPIRED = "Rezerwacja wygasła, zanim doszła zaliczka. Wybierz okienko jeszcze raz.";
+const REFUNDED = "Termin przepadł, zanim doszła płatność. Zwracamy całą zaliczkę na kartę.";
 
 type BookingOptions = { start: BookingStart; rivalWaiting: boolean };
 
@@ -12,6 +15,7 @@ export function useBooking({ start, rivalWaiting }: BookingOptions) {
   const [seen, setSeen] = useState(start.availability);
   const [rivalIsWaiting, setRivalIsWaiting] = useState(rivalWaiting);
   const [problem, setProblem] = useState<string | null>(null);
+  const releasedId = useRef<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   if (seen !== start.availability) {
@@ -63,26 +67,41 @@ export function useBooking({ start, rivalWaiting }: BookingOptions) {
   }
 
   function release(visitId: string, slot: Slot | null) {
+    releasedId.current = visitId;
+
     send(async () => {
-      dispatch({ type: "slotReleased", slot, availability: await releaseSlot(visitId) });
+      const { paid, availability } = await releaseSlot(visitId);
+
+      dispatch(paid ? { type: "paid" } : { type: "slotReleased", slot, availability });
     });
   }
 
-  function pay(visitId: string) {
-    send(async () => {
-      const paid = await payDeposit(visitId, state.contact);
+  async function finishBooking(visitId: string, card: CardForm | null): Promise<PayResult> {
+    if (card) return payByCard({ visitId, contact: state.contact, card });
 
-      if (paid) {
+    return { kind: (await confirmBooking(visitId, state.contact)) ? "paid" : "expired" };
+  }
+
+  function pay(visitId: string, card: CardForm | null) {
+    send(async () => {
+      const result = await finishBooking(visitId, card);
+
+      if (result.kind === "paid") {
         dispatch({ type: "paid" });
         return;
       }
 
-      dispatch({
-        type: "slotReleased",
-        slot: null,
-        availability: await releaseSlot(visitId),
-      });
-      setProblem("Rezerwacja wygasła, zanim doszła zaliczka. Wybierz okienko jeszcze raz.");
+      if (releasedId.current === visitId) return;
+
+      if (result.kind === "declined") {
+        setProblem(result.reason);
+        return;
+      }
+
+      const { availability } = await releaseSlot(visitId);
+
+      dispatch({ type: "slotReleased", slot: null, availability });
+      setProblem(result.kind === "refunded" ? REFUNDED : EXPIRED);
     });
   }
 
