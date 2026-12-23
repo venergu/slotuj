@@ -1,27 +1,50 @@
 import "dotenv/config";
 import { hashPassword } from "better-auth/crypto";
 import { DEMO_ACCOUNTS } from "@/data/demo-accounts";
+import { DEMO_LEAVES, DEMO_SERVICES } from "@/data/demo-plan";
 import { DEMO_VISITS } from "@/data/demo-visits";
-import { SERVICES } from "@/data/salon";
 import { toDate } from "@/lib/dates";
 import type { Role } from "@/lib/roles";
 import { db } from "@/server/db";
 
 const ROLES: readonly Role[] = ["owner", "employee"];
 
-async function seedVisits() {
-  const data = DEMO_VISITS.map(({ date, staffId, serviceId, start, client, depositPaid }) => ({
-    date: toDate(date),
+async function seedSalon() {
+  const services = DEMO_SERVICES.map((service, index) => ({
+    ...service,
+    staff: [...service.staff],
+    position: index + 1,
+  }));
+  const leaves = DEMO_LEAVES.map(({ staffId, from, to }) => ({
     staffId,
-    serviceId,
-    startMinute: start,
-    endMinute: start + SERVICES[serviceId].minutes,
-    clientName: client,
-    depositPaid,
+    from: toDate(from),
+    to: toDate(to),
+  }));
+  const visits = DEMO_VISITS.map((visit) => ({
+    date: toDate(visit.date),
+    staffId: visit.staffId,
+    serviceId: visit.serviceId,
+    serviceName: visit.serviceName,
+    price: visit.price,
+    deposit: visit.deposit,
+    startMinute: visit.start,
+    endMinute: visit.end,
+    clientName: visit.client,
+    depositPaid: visit.depositPaid,
   }));
 
-  await db.$transaction([db.visit.deleteMany(), db.visit.createMany({ data })]);
-  console.log(`Demo visits saved: ${data.length}`);
+  await db.$transaction([
+    db.visit.deleteMany(),
+    db.service.deleteMany(),
+    db.shiftChange.deleteMany(),
+    db.openingDay.deleteMany(),
+    db.leave.deleteMany(),
+    db.service.createMany({ data: services }),
+    db.leave.createMany({ data: leaves }),
+    db.visit.createMany({ data: visits }),
+    db.$executeRaw`SELECT setval(pg_get_serial_sequence('services', 'position'), ${services.length})`,
+  ]);
+  console.log(`Demo salon saved: ${services.length} services, ${visits.length} visits`);
 }
 
 async function seedAccount(role: Role, password: string) {
@@ -52,7 +75,7 @@ async function seedAccounts() {
   console.log(`Demo accounts saved: ${ROLES.length}`);
 }
 
-seedVisits()
+seedSalon()
   .then(seedAccounts)
   .catch((error: unknown) => {
     console.error(error);

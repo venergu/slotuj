@@ -1,17 +1,23 @@
 import { useReducer, useState, useTransition } from "react";
 import { payDeposit, releaseSlot, reserveSlot } from "./actions";
-import { findFreeStaff, toBusyTime, type BusyTime, type Slot } from "./availability";
-import { bookingReducer, initialBooking } from "./booking-state";
+import { findFreeStaff, toBusyTime, type Slot } from "./availability";
+import { bookingReducer, initialBooking, type BookingStart } from "./booking-state";
 
 const CONNECTION_PROBLEM = "Nie udało się połączyć z serwerem. Spróbuj jeszcze raz.";
 
-type BookingOptions = { busy: readonly BusyTime[]; rivalWaiting: boolean };
+type BookingOptions = { start: BookingStart; rivalWaiting: boolean };
 
-export function useBooking({ busy, rivalWaiting }: BookingOptions) {
-  const [state, dispatch] = useReducer(bookingReducer, busy, initialBooking);
+export function useBooking({ start, rivalWaiting }: BookingOptions) {
+  const [state, dispatch] = useReducer(bookingReducer, start, initialBooking);
+  const [seen, setSeen] = useState(start.availability);
   const [rivalIsWaiting, setRivalIsWaiting] = useState(rivalWaiting);
   const [problem, setProblem] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  if (seen !== start.availability) {
+    setSeen(start.availability);
+    dispatch({ type: "synced", availability: start.availability });
+  }
 
   function send(request: () => Promise<void>) {
     setProblem(null);
@@ -26,12 +32,12 @@ export function useBooking({ busy, rivalWaiting }: BookingOptions) {
   }
 
   function loseToRival(slot: Slot) {
-    const { serviceId } = state;
+    const { offer, busy, service } = state;
     const staffId = findFreeStaff(slot, state);
-    const rivalTime = staffId ? [toBusyTime({ serviceId, staffId, slot })] : [];
+    const rivalTime = staffId ? [toBusyTime({ service, staffId, slot })] : [];
 
     setRivalIsWaiting(false);
-    dispatch({ type: "slotLost", slot, busy: [...state.busy, ...rivalTime] });
+    dispatch({ type: "slotLost", slot, availability: { offer, busy: [...busy, ...rivalTime] } });
   }
 
   function reserve(slot: Slot) {
@@ -40,13 +46,13 @@ export function useBooking({ busy, rivalWaiting }: BookingOptions) {
       return;
     }
 
-    const { serviceId, staffChoice } = state;
+    const { service, staffChoice } = state;
 
     send(async () => {
-      const result = await reserveSlot({ serviceId, staffChoice, slot });
+      const result = await reserveSlot({ serviceId: service.id, staffChoice, slot });
 
       if (result.kind === "taken") {
-        dispatch({ type: "slotLost", slot, busy: result.busy });
+        dispatch({ type: "slotLost", slot, availability: result.availability });
         return;
       }
 
@@ -58,9 +64,7 @@ export function useBooking({ busy, rivalWaiting }: BookingOptions) {
 
   function release(visitId: string, slot: Slot | null) {
     send(async () => {
-      const freshBusy = await releaseSlot(visitId);
-
-      dispatch({ type: "slotReleased", slot, busy: freshBusy });
+      dispatch({ type: "slotReleased", slot, availability: await releaseSlot(visitId) });
     });
   }
 
@@ -73,7 +77,11 @@ export function useBooking({ busy, rivalWaiting }: BookingOptions) {
         return;
       }
 
-      dispatch({ type: "slotReleased", slot: null, busy: await releaseSlot(visitId) });
+      dispatch({
+        type: "slotReleased",
+        slot: null,
+        availability: await releaseSlot(visitId),
+      });
       setProblem("Rezerwacja wygasła, zanim doszła zaliczka. Wybierz okienko jeszcze raz.");
     });
   }

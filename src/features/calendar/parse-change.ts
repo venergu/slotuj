@@ -1,5 +1,6 @@
-import { SERVICE_IDS, STAFF_IDS, WEEK } from "@/data/salon";
-import { isRecord, isShortText, isUuid } from "@/lib/parse";
+import { STAFF_IDS } from "@/data/salon";
+import { parseIsoDate } from "@/lib/dates";
+import { isRecord, isShortText, isUuid, isWholeNumber } from "@/lib/parse";
 import type { Change } from "./changes";
 import type { Visit } from "./visit";
 
@@ -7,7 +8,7 @@ function parsePlace(input: Record<string, unknown>) {
   const staffId = STAFF_IDS.find((id) => id === input.staffId);
   const { start } = input;
 
-  if (!staffId || typeof start !== "number" || !Number.isInteger(start)) return null;
+  if (!staffId || !isWholeNumber(start)) return null;
 
   return { staffId, start };
 }
@@ -15,22 +16,29 @@ function parsePlace(input: Record<string, unknown>) {
 function parseVisit(input: unknown): Visit | null {
   if (!isRecord(input)) return null;
 
-  const { id, client, email, depositPaid } = input;
+  const { id, client, email, serviceId, serviceName, end, pauseAfter, price, deposit } = input;
   const place = parsePlace(input);
-  const date = WEEK.find((day) => day === input.date);
-  const serviceId = SERVICE_IDS.find((candidate) => candidate === input.serviceId);
+  const date = parseIsoDate(input.date);
 
-  if (!place || !date || !serviceId || !isUuid(id) || !isShortText(client)) return null;
+  if (!place || !date || !isUuid(id) || !isShortText(client)) return null;
+  if (!isShortText(serviceId) || !isShortText(serviceName)) return null;
+  if (!isWholeNumber(end) || !isWholeNumber(pauseAfter) || end <= place.start) return null;
+  if (!isWholeNumber(price) || !isWholeNumber(deposit)) return null;
   if (email !== null && !isShortText(email)) return null;
 
   return {
     ...place,
     id,
     date,
+    end,
+    pauseAfter,
     serviceId,
+    serviceName,
+    price,
+    deposit,
     client,
     email,
-    depositPaid: depositPaid === true,
+    depositPaid: input.depositPaid === true,
     finished: false,
   };
 }

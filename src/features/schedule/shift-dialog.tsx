@@ -2,25 +2,26 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { buttonClass } from "@/components/button";
 import { SelectField } from "@/components/field";
 import { CardHeading } from "@/components/panel-heading";
-import { OPENING, type Shift } from "@/data/salon";
-import { formatTime } from "@/lib/time";
+import type { Shift } from "@/data/salon";
+import { formatTime, type TimeRange } from "@/lib/time";
 
 const HOUR = 60;
-const FULL_HOURS = Array.from(
-  { length: (OPENING.end - OPENING.start) / HOUR + 1 },
-  (_, index) => OPENING.start + index * HOUR,
-);
 
 type ShiftDialogProps = {
   title: string;
+  opening: TimeRange;
   shift: Shift;
   onSave: (shift: Shift) => void;
   onClose: () => void;
 };
 
-export function ShiftDialog({ title, shift, onSave, onClose }: ShiftDialogProps) {
+export function ShiftDialog({ title, opening, shift, onSave, onClose }: ShiftDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [range, setRange] = useState(shift ?? OPENING);
+  const [range, setRange] = useState(shift ?? opening);
+  const fullHours = Array.from(
+    { length: (opening.end - opening.start) / HOUR + 1 },
+    (_, index) => opening.start + index * HOUR,
+  );
 
   useEffect(() => {
     dialogRef.current?.showModal();
@@ -50,7 +51,7 @@ export function ShiftDialog({ title, shift, onSave, onClose }: ShiftDialogProps)
             value={range.start}
             onChange={(event) => changeStart(Number(event.target.value))}
           >
-            {FULL_HOURS.slice(0, -1).map((hour) => (
+            {fullHours.slice(0, -1).map((hour) => (
               <option key={hour} value={hour}>
                 {formatTime(hour)}
               </option>
@@ -61,7 +62,7 @@ export function ShiftDialog({ title, shift, onSave, onClose }: ShiftDialogProps)
             value={range.end}
             onChange={(event) => setRange({ ...range, end: Number(event.target.value) })}
           >
-            {FULL_HOURS.filter((hour) => hour > range.start).map((hour) => (
+            {fullHours.filter((hour) => hour > range.start).map((hour) => (
               <option key={hour} value={hour}>
                 {formatTime(hour)}
               </option>

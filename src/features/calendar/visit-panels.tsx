@@ -2,31 +2,35 @@ import type { Dispatch, FormEvent, ReactNode } from "react";
 import { buttonClass } from "@/components/button";
 import { Field, SelectField } from "@/components/field";
 import { CardHeading } from "@/components/panel-heading";
-import { SERVICES, STAFF, STAFF_IDS } from "@/data/salon";
+import { STAFF, STAFF_IDS } from "@/data/salon";
 import type { IsoDate } from "@/lib/dates";
 import { formatRange, formatTime } from "@/lib/time";
+import type { SalonPlan } from "../salon/plan";
 import { servicesThatFit, type CalendarAction, type NewVisit } from "./calendar-state";
 import type { Change } from "./changes";
-import { STEP, visitRange } from "./planner";
+import { STEP } from "./planner";
 import type { Visit } from "./visit";
+
+function describeDeposit({ depositPaid, deposit, email }: Visit): string {
+  if (depositPaid) return `Zaliczka ${deposit} zł opłacona`;
+
+  return email ? "Zapis przez internet, bez zaliczki" : "Zapis telefoniczny, bez zaliczki";
+}
 
 type VisitDetailsProps = { visit: Visit; onChange: (change: Change) => void };
 
 export function VisitDetails({ visit, onChange }: VisitDetailsProps) {
   const { id, staffId, start } = visit;
-  const service = SERVICES[visit.serviceId];
 
   return (
     <section className="flex flex-col gap-[18px] rounded-[10px] bg-white p-5">
       <div className="flex flex-col gap-1">
         <CardHeading>{visit.client}</CardHeading>
         <span>
-          {service.name}, {service.price} zł
+          {visit.serviceName}, {visit.price} zł
         </span>
         <span className="text-muted">
-          {visit.depositPaid
-            ? `Zaliczka ${service.deposit} zł opłacona`
-            : "Zapis telefoniczny, bez zaliczki"}
+          {describeDeposit(visit)}
         </span>
       </div>
 
@@ -40,7 +44,7 @@ export function VisitDetails({ visit, onChange }: VisitDetailsProps) {
             <path d="M4 10h12" />
           </StepButton>
           <span className="text-center text-[18px] font-bold tabular-nums">
-            {formatRange(visitRange(visit))}
+            {formatRange(visit)}
           </span>
           <StepButton
             label="15 minut później"
@@ -105,15 +109,16 @@ function StepButton({ label, onClick, children }: StepButtonProps) {
 }
 
 type NewVisitFormProps = {
+  plan: SalonPlan;
   date: IsoDate;
   draft: NewVisit;
   dispatch: Dispatch<CalendarAction>;
   onChange: (change: Change) => void;
 };
 
-export function NewVisitForm({ date, draft, dispatch, onChange }: NewVisitFormProps) {
-  const { staffId, serviceId, gap, client } = draft;
-  const options = servicesThatFit(gap);
+export function NewVisitForm({ plan, date, draft, dispatch, onChange }: NewVisitFormProps) {
+  const { staffId, service, gap, client } = draft;
+  const options = servicesThatFit(plan, staffId, gap);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -122,8 +127,13 @@ export function NewVisitForm({ date, draft, dispatch, onChange }: NewVisitFormPr
       id: crypto.randomUUID(),
       date,
       staffId,
-      serviceId,
       start: gap.start,
+      end: gap.start + service.minutes,
+      pauseAfter: service.pauseAfter,
+      serviceId: service.id,
+      serviceName: service.name,
+      price: service.price,
+      deposit: service.deposit,
       client: client.trim(),
       email: null,
       depositPaid: false,
@@ -156,16 +166,16 @@ export function NewVisitForm({ date, draft, dispatch, onChange }: NewVisitFormPr
       />
       <SelectField
         label="Usługa"
-        value={serviceId}
+        value={service.id}
         onChange={(event) => {
-          const chosen = options.find((option) => option === event.target.value);
+          const chosen = options.find(({ id }) => id === event.target.value);
 
-          if (chosen) dispatch({ type: "editNew", change: { serviceId: chosen } });
+          if (chosen) dispatch({ type: "editNew", change: { service: chosen } });
         }}
       >
         {options.map((option) => (
-          <option key={option} value={option}>
-            {SERVICES[option].name}, {SERVICES[option].minutes} min
+          <option key={option.id} value={option.id}>
+            {option.name}, {option.minutes} min
           </option>
         ))}
       </SelectField>

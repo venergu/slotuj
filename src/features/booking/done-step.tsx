@@ -45,7 +45,7 @@ function DesktopDone({ reservation, email, dispatch }: DoneStepProps) {
           Okienko jest Twoje
         </h1>
         <p className="max-w-[34em] text-[19px] text-pretty">
-          Zaliczka {visit.deposit} zł wpłynęła. Potwierdzenie wysłaliśmy na {email}. Dzień przed
+          {visit.deposit > 0 && `Zaliczka ${visit.deposit} zł wpłynęła. `}Potwierdzenie wysłaliśmy na {email}. Dzień przed
           wizytą przyjdzie przypomnienie.
         </p>
         <div className="flex flex-wrap gap-3">

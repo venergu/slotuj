@@ -1,14 +1,22 @@
 "use client";
 
-import type { Dispatch } from "react";
+import type { Dispatch, ReactNode } from "react";
 import { buttonClass } from "@/components/button";
 import { Notice } from "@/components/notice";
 import { PanelHeading } from "@/components/panel-heading";
-import { SERVICES, STAFF_IDS, TODAY, WEEK } from "@/data/salon";
-import { formatLongDay, formatShortDay, type IsoDate } from "@/lib/dates";
+import { STAFF_IDS, TODAY } from "@/data/salon";
+import {
+  addDays,
+  formatLongDay,
+  formatShortDay,
+  mondayOf,
+  workWeekOf,
+  type IsoDate,
+} from "@/lib/dates";
 import { countVisits, formatAmount } from "@/lib/polish";
 import { formatDuration } from "@/lib/time";
-import type { CalendarAction, Panel } from "./calendar-state";
+import type { SalonPlan } from "../salon/plan";
+import type { CalendarAction, CalendarStart, Panel } from "./calendar-state";
 import type { Change } from "./changes";
 import { DayBoard } from "./day-board";
 import type { Visit } from "./visit";
@@ -16,11 +24,11 @@ import { freeGaps } from "./planner";
 import { useCalendar } from "./use-calendar";
 import { NewVisitForm, VisitDetails } from "./visit-panels";
 
-type CalendarScreenProps = { visits: readonly Visit[] };
-
-export function CalendarScreen({ visits: savedVisits }: CalendarScreenProps) {
-  const { state, dispatch, change, undo } = useCalendar(savedVisits);
-  const { date, panel, message } = state;
+export function CalendarScreen(start: CalendarStart) {
+  const { state, dispatch, change, undo } = useCalendar(start);
+  const { plan, date, panel, message } = state;
+  const showWeek = (days: number) =>
+    dispatch({ type: "showDay", date: addDays(mondayOf(date), days) });
   const undoChange = message?.kind === "done" ? message.undo : null;
   const visits = state.visits.filter((visit) => visit.date === date);
 
@@ -28,7 +36,10 @@ export function CalendarScreen({ visits: savedVisits }: CalendarScreenProps) {
     <>
       <PanelHeading title={formatLongDay(date)}>
         <div className="flex flex-wrap gap-1.5">
-          {WEEK.map((day) => (
+          <WeekButton label="Poprzedni tydzień" onClick={() => showWeek(-7)}>
+            <path d="M12 4l-6 6 6 6" />
+          </WeekButton>
+          {workWeekOf(date).map((day) => (
             <button
               key={day}
               type="button"
@@ -39,11 +50,15 @@ export function CalendarScreen({ visits: savedVisits }: CalendarScreenProps) {
               {formatShortDay(day)}
             </button>
           ))}
+          <WeekButton label="Następny tydzień" onClick={() => showWeek(7)}>
+            <path d="M8 4l6 6-6 6" />
+          </WeekButton>
         </div>
       </PanelHeading>
 
       <div className="flex flex-wrap items-start gap-6">
         <DayBoard
+          plan={plan}
           date={date}
           visits={visits}
           selectedId={panel.kind === "visit" ? panel.id : null}
@@ -51,8 +66,9 @@ export function CalendarScreen({ visits: savedVisits }: CalendarScreenProps) {
           onChange={change}
         />
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
-          <DaySummary date={date} visits={visits} />
+          <DaySummary plan={plan} date={date} visits={visits} />
           <SidePanel
+            plan={plan}
             date={date}
             panel={panel}
             visits={visits}
@@ -85,23 +101,49 @@ export function CalendarScreen({ visits: savedVisits }: CalendarScreenProps) {
   );
 }
 
-type DayProps = { date: IsoDate; visits: readonly Visit[] };
+type WeekButtonProps = { label: string; onClick: () => void; children: ReactNode };
 
-function describeFreeTime({ date, visits }: DayProps): string {
+function WeekButton({ label, onClick, children }: WeekButtonProps) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      className="flex min-h-12 w-11 items-center justify-center rounded-lg hover:bg-white"
+    >
+      <svg
+        aria-hidden="true"
+        width="20"
+        height="20"
+        viewBox="0 0 20 20"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        {children}
+      </svg>
+    </button>
+  );
+}
+
+type DayProps = { plan: SalonPlan; date: IsoDate; visits: readonly Visit[] };
+
+function describeFreeTime({ plan, date, visits }: DayProps): string {
   if (date < TODAY) return "Dzień zakończony";
 
-  const freeMinutes = STAFF_IDS.flatMap((staffId) => freeGaps(visits, date, staffId)).reduce(
-    (total, { start, end }) => total + end - start,
-    0,
-  );
+  const freeMinutes = STAFF_IDS.flatMap((staffId) =>
+    freeGaps(plan, visits, date, staffId),
+  ).reduce((total, { start, end }) => total + end - start, 0);
 
   if (freeMinutes === 0) return "Wszystko zajęte";
 
   return `${date === TODAY ? "Do końca dnia wolne" : "Wolne"} ${formatDuration(freeMinutes)}`;
 }
 
-function DaySummary({ date, visits }: DayProps) {
-  const revenue = visits.reduce((total, visit) => total + SERVICES[visit.serviceId].price, 0);
+function DaySummary({ plan, date, visits }: DayProps) {
+  const revenue = visits.reduce((total, visit) => total + visit.price, 0);
 
   return (
     <section className="flex flex-col gap-1.5 rounded-[10px] bg-wall p-5 text-white">
@@ -109,12 +151,13 @@ function DaySummary({ date, visits }: DayProps) {
         {formatAmount(revenue)} zł
       </span>
       <span className="text-hush-strong">{countVisits(visits.length)} tego dnia</span>
-      <span className="font-semibold text-lamp">{describeFreeTime({ date, visits })}</span>
+      <span className="font-semibold text-lamp">{describeFreeTime({ plan, date, visits })}</span>
     </section>
   );
 }
 
 type SidePanelProps = {
+  plan: SalonPlan;
   date: IsoDate;
   panel: Panel;
   visits: readonly Visit[];
@@ -122,10 +165,16 @@ type SidePanelProps = {
   onChange: (change: Change) => void;
 };
 
-function SidePanel({ date, panel, visits, dispatch, onChange }: SidePanelProps) {
+function SidePanel({ plan, date, panel, visits, dispatch, onChange }: SidePanelProps) {
   if (panel.kind === "new") {
     return (
-      <NewVisitForm date={date} draft={panel.draft} dispatch={dispatch} onChange={onChange} />
+      <NewVisitForm
+        plan={plan}
+        date={date}
+        draft={panel.draft}
+        dispatch={dispatch}
+        onChange={onChange}
+      />
     );
   }
 

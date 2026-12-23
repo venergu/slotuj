@@ -12,3 +12,7 @@ export function isUuid(value: unknown): value is string {
 export function isShortText(value: unknown): value is string {
   return typeof value === "string" && value.length <= LONGEST_TEXT;
 }
+
+export function isWholeNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 100_000;
+}

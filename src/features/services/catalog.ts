@@ -1,31 +1,8 @@
-import { SERVICE_IDS, SERVICES, STAFF_IDS, type Service, type StaffId } from "@/data/salon";
+import { STAFF_IDS, type StaffId } from "@/data/salon";
+import { isRecord, isShortText, isWholeNumber } from "@/lib/parse";
+import type { Service } from "../salon/plan";
 
-export type CatalogService = Service & {
-  id: string;
-  staff: readonly StaffId[];
-  online: boolean;
-  pauseAfter: number;
-};
-
-export const DEMO_CATALOG: readonly CatalogService[] = [
-  ...SERVICE_IDS.map((id) => ({
-    ...SERVICES[id],
-    id,
-    staff: STAFF_IDS,
-    online: true,
-    pauseAfter: 0,
-  })),
-  {
-    id: "homeVisit",
-    name: "Strzyżenie w domu klienta",
-    minutes: 90,
-    price: 220,
-    deposit: 0,
-    staff: ["marta"],
-    online: false,
-    pauseAfter: 0,
-  },
-];
+export type ServiceValues = Omit<Service, "id" | "online">;
 
 export type ServiceForm = {
   name: string;
@@ -36,9 +13,10 @@ export type ServiceForm = {
   staff: readonly StaffId[];
 };
 
-export type ParsedForm =
-  | { ok: true; values: Omit<CatalogService, "id" | "online"> }
-  | { ok: false; problem: string };
+export type ParsedForm = { ok: true; values: ServiceValues } | { ok: false; problem: string };
+
+export const PAUSES: readonly number[] = [0, 5, 10, 15];
+const LONGEST_SERVICE = 480;
 
 export const EMPTY_FORM: ServiceForm = {
   name: "",
@@ -49,7 +27,7 @@ export const EMPTY_FORM: ServiceForm = {
   staff: STAFF_IDS,
 };
 
-export function toForm(service: CatalogService): ServiceForm {
+export function toForm(service: Service): ServiceForm {
   const { name, minutes, price, deposit, pauseAfter, staff } = service;
 
   return {
@@ -76,6 +54,7 @@ export function parseForm(form: ServiceForm): ParsedForm {
 
   if (!name) return { ok: false, problem: "Wpisz nazwę usługi." };
   if (!minutes) return { ok: false, problem: "Podaj czas w minutach, na przykład 45." };
+  if (minutes > LONGEST_SERVICE) return { ok: false, problem: "Usługa może trwać do 480 minut." };
   if (price === null) return { ok: false, problem: "Podaj cenę w pełnych złotych." };
   if (deposit === null) return { ok: false, problem: "Podaj zaliczkę w pełnych złotych." };
   if (deposit > price) return { ok: false, problem: "Zaliczka nie może być wyższa niż cena." };
@@ -84,5 +63,26 @@ export function parseForm(form: ServiceForm): ParsedForm {
   return {
     ok: true,
     values: { name, minutes, price, deposit, pauseAfter: form.pauseAfter, staff: form.staff },
+  };
+}
+
+export function readForm(input: unknown): ServiceForm | null {
+  if (!isRecord(input)) return null;
+
+  const { name, minutes, price, deposit, pauseAfter, staff } = input;
+
+  if (!isShortText(name) || !isShortText(minutes) || !isShortText(price)) return null;
+  if (!isShortText(deposit) || !isWholeNumber(pauseAfter) || !PAUSES.includes(pauseAfter)) {
+    return null;
+  }
+  if (!Array.isArray(staff)) return null;
+
+  return {
+    name,
+    minutes,
+    price,
+    deposit,
+    pauseAfter,
+    staff: STAFF_IDS.filter((id) => staff.includes(id)),
   };
 }

@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { OPENING, STAFF_IDS, type StaffId } from "@/data/salon";
+import { STAFF_IDS, type StaffId } from "@/data/salon";
+import type { TimeRange } from "@/lib/time";
 import type { Visit } from "./visit";
-import { STEP, visitRange } from "./planner";
+import { STEP } from "./planner";
 
 export type Drag = { id: string; staffId: StaffId; start: number };
 
 const DRAG_THRESHOLD = 5;
-const DAY_LENGTH = OPENING.end - OPENING.start;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
-export function useVisitDrag(onDrop: (drag: Drag) => void) {
+export function useVisitDrag(frame: TimeRange, onDrop: (drag: Drag) => void) {
   const gridRef = useRef<HTMLDivElement>(null);
   const stopRef = useRef<(() => void) | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -24,8 +24,10 @@ export function useVisitDrag(onDrop: (drag: Drag) => void) {
 
     if (!grid || event.pointerType === "touch" || event.button !== 0) return;
 
-    const toMinutes = (y: number) => OPENING.start + ((y - grid.top) / grid.height) * DAY_LENGTH;
-    const { start, end } = visitRange(visit);
+    const frameLength = frame.end - frame.start;
+    const toMinutes = (y: number) =>
+      frame.start + ((y - grid.top) / grid.height) * frameLength;
+    const { start, end } = visit;
     const grabOffset = toMinutes(event.clientY) - start;
     const origin = { x: event.clientX, y: event.clientY };
     let current: Drag | null = null;
@@ -41,7 +43,7 @@ export function useVisitDrag(onDrop: (drag: Drag) => void) {
       current = {
         id: visit.id,
         staffId: STAFF_IDS[clamp(column, 0, STAFF_IDS.length - 1)],
-        start: clamp(snapped, OPENING.start, OPENING.end - (end - start)),
+        start: clamp(snapped, frame.start, frame.end - (end - start)),
       };
       setDrag(current);
     };

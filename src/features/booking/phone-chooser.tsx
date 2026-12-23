@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { SALON, SERVICES, STAFF } from "@/data/salon";
+import { SALON, STAFF } from "@/data/salon";
 import { dayOfMonth, formatLongDay, weekdayOf } from "@/lib/dates";
 import { formatTime } from "@/lib/time";
 import {
@@ -30,7 +30,7 @@ type PhoneSlotsProps = Omit<ChooserProps, "step"> & { slot: Slot | null };
 function PhoneSlots({ state, slot, pending, onReserve, dispatch }: PhoneSlotsProps) {
   const [date, setDate] = useState(slot?.date ?? BOOKING_DAYS[0]);
   const [editing, setEditing] = useState(false);
-  const service = SERVICES[state.serviceId];
+  const { service } = state;
 
   return (
     <main className="flex min-h-dvh flex-col md:hidden">
@@ -59,10 +59,12 @@ function PhoneSlots({ state, slot, pending, onReserve, dispatch }: PhoneSlotsPro
         {editing && (
           <div className="flex flex-col gap-6 pt-2">
             <ServiceChoices
-              selected={state.serviceId}
-              onSelect={(serviceId) => dispatch({ type: "chooseService", serviceId })}
+              services={state.offer.services}
+              selected={state.service}
+              onSelect={(service) => dispatch({ type: "chooseService", service })}
             />
             <StaffChoices
+              staff={state.service.staff}
               selected={state.staffChoice}
               onSelect={(staffChoice) => dispatch({ type: "chooseStaff", staffChoice })}
             />
@@ -90,7 +92,7 @@ function PhoneSlots({ state, slot, pending, onReserve, dispatch }: PhoneSlotsPro
           ))}
         </div>
         <div className="grid flex-1 auto-rows-[minmax(52px,1fr)] grid-cols-3 gap-2">
-          {slotStarts(state.serviceId).map((start) => {
+          {slotStarts(state.offer, state.service).map((start) => {
             const candidate = { date, start };
 
             return (
@@ -118,7 +120,7 @@ function PhoneSlots({ state, slot, pending, onReserve, dispatch }: PhoneSlotsPro
             onClick={() => onReserve(slot)}
             className="min-h-14 disabled:opacity-60 rounded-lg bg-white text-[17px] font-bold text-ink"
           >
-            Przejdź do zaliczki {service.deposit} zł
+            {service.deposit ? `Przejdź do zaliczki ${service.deposit} zł` : "Przejdź dalej"}
           </button>
         )}
       </div>

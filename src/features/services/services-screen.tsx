@@ -4,43 +4,54 @@ import { useState } from "react";
 import { buttonClass } from "@/components/button";
 import { PanelHeading } from "@/components/panel-heading";
 import { STAFF } from "@/data/salon";
-import { DEMO_CATALOG, type CatalogService, type ParsedForm } from "./catalog";
+import { useSaved } from "@/lib/use-saved";
+import type { Service } from "../salon/plan";
+import { removeService, saveService, toggleOnline } from "./actions";
+import type { ServiceForm } from "./catalog";
 import { ServiceEditor } from "./service-editor";
 
 const NEW_SERVICE = "new";
 
-export function ServicesScreen() {
-  const [catalog, setCatalog] = useState(DEMO_CATALOG);
-  const [editedId, setEditedId] = useState("cutAndBeard");
+type ServicesScreenProps = { services: readonly Service[] };
+
+export function ServicesScreen({ services }: ServicesScreenProps) {
+  const { data: catalog, problem, pending, save, clearProblem } = useSaved(services);
+  const [editedId, setEditedId] = useState((services[1] ?? services[0])?.id ?? NEW_SERVICE);
+  const [savedNow, setSavedNow] = useState(false);
   const edited = catalog.find(({ id }) => id === editedId) ?? null;
 
-  function save(values: Extract<ParsedForm, { ok: true }>["values"]) {
-    if (edited) {
-      setCatalog(
-        catalog.map((service) => (service.id === edited.id ? { ...service, ...values } : service)),
-      );
-      return;
-    }
-
-    const id = crypto.randomUUID();
-
-    setCatalog([...catalog, { ...values, id, online: false }]);
+  function startEditing(id: string) {
     setEditedId(id);
+    forgetResult();
+  }
+
+  function forgetResult() {
+    setSavedNow(false);
+    clearProblem();
+  }
+
+  function submit(form: ServiceForm) {
+    forgetResult();
+    save(
+      () => saveService(edited?.id ?? null, form),
+      ({ id }) => {
+        setEditedId(id ?? NEW_SERVICE);
+        setSavedNow(true);
+      },
+    );
   }
 
   function remove(id: string) {
-    const remaining = catalog.filter((service) => service.id !== id);
-
-    setCatalog(remaining);
-    setEditedId(remaining[0]?.id ?? NEW_SERVICE);
+    forgetResult();
+    save(
+      () => removeService(id),
+      ({ saved }) => setEditedId(saved[0]?.id ?? NEW_SERVICE),
+    );
   }
 
-  function toggleOnline(id: string) {
-    setCatalog(
-      catalog.map((service) =>
-        service.id === id ? { ...service, online: !service.online } : service,
-      ),
-    );
+  function changeOnline({ id, online }: Service) {
+    forgetResult();
+    save(() => toggleOnline(id, !online));
   }
 
   return (
@@ -48,7 +59,7 @@ export function ServicesScreen() {
       <PanelHeading title="Usługi">
         <button
           type="button"
-          onClick={() => setEditedId(NEW_SERVICE)}
+          onClick={() => startEditing(NEW_SERVICE)}
           className={`${buttonClass({ variant: "wall" })} px-5`}
         >
           Dodaj usługę
@@ -59,21 +70,32 @@ export function ServicesScreen() {
           <ServicesTable
             catalog={catalog}
             editedId={editedId}
-            onEdit={setEditedId}
-            onToggleOnline={toggleOnline}
+            pending={pending}
+            onEdit={startEditing}
+            onToggleOnline={changeOnline}
           />
         </div>
-        <ServiceEditor key={editedId} service={edited} onSave={save} onRemove={remove} />
+        <ServiceEditor
+          key={editedId}
+          service={edited}
+          problem={problem}
+          savedNow={savedNow}
+          pending={pending}
+          onEdit={forgetResult}
+          onSave={submit}
+          onRemove={remove}
+        />
       </div>
     </>
   );
 }
 
 type ServicesTableProps = {
-  catalog: readonly CatalogService[];
+  catalog: readonly Service[];
   editedId: string;
+  pending: boolean;
   onEdit: (id: string) => void;
-  onToggleOnline: (id: string) => void;
+  onToggleOnline: (service: Service) => void;
 };
 
 const COLUMNS = [
@@ -85,7 +107,8 @@ const COLUMNS = [
   { label: "Online", look: "w-[14%] text-left" },
 ] as const;
 
-function ServicesTable({ catalog, editedId, onEdit, onToggleOnline }: ServicesTableProps) {
+function ServicesTable(props: ServicesTableProps) {
+  const { catalog, editedId, pending, onEdit, onToggleOnline } = props;
   const cell = "border-b border-line-soft px-5 py-[18px] group-last:border-b-0";
   const number = `${cell} text-right tabular-nums`;
 
@@ -125,7 +148,8 @@ function ServicesTable({ catalog, editedId, onEdit, onToggleOnline }: ServicesTa
                 type="checkbox"
                 aria-label={`${service.name}: rezerwacja online`}
                 checked={service.online}
-                onChange={() => onToggleOnline(service.id)}
+                disabled={pending}
+                onChange={() => onToggleOnline(service)}
                 className="relative h-7 w-12 cursor-pointer appearance-none rounded-[14px] bg-line-strong align-middle after:absolute after:top-1 after:left-1 after:size-5 after:rounded-full after:bg-white checked:bg-wall checked:after:left-6 checked:after:bg-lamp"
               />
             </td>

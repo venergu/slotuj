@@ -7,4 +7,4 @@ export function proxy(request: NextRequest) {
   return NextResponse.redirect(new URL("/", request.url));
 }
 
-export const config = { matcher: ["/panel/:path*", "/moj-dzien"] };
+export const config = { matcher: ["/panel/:path*", "/moj-dzien/:path*"] };

@@ -1,8 +1,9 @@
-import { BREAKS, NOW, type StaffId } from "@/data/salon";
+import { NOW, type StaffId } from "@/data/salon";
 import type { IsoDate } from "@/lib/dates";
 import type { TimeRange } from "@/lib/time";
+import { freeGaps, isFinished } from "../calendar/planner";
 import type { Visit } from "../calendar/visit";
-import { freeGaps, isFinished, visitRange } from "../calendar/planner";
+import { breakOn, type SalonPlan } from "../salon/plan";
 
 export type AgendaItem = { range: TimeRange } & (
   | { kind: "finished" | "current" | "upcoming"; visit: Visit }
@@ -11,18 +12,21 @@ export type AgendaItem = { range: TimeRange } & (
 );
 
 type AgendaQuery = {
+  plan: SalonPlan;
   visits: readonly Visit[];
   date: IsoDate;
   staffId: StaffId;
   closedIds: ReadonlySet<string>;
 };
 
-export function buildAgenda({ visits, date, staffId, closedIds }: AgendaQuery): AgendaItem[] {
+export function buildAgenda(query: AgendaQuery): AgendaItem[] {
+  const { plan, visits, date, staffId, closedIds } = query;
+  const pause = breakOn(plan, staffId, date);
   const own = visits.filter((visit) => visit.date === date && visit.staffId === staffId);
   const lastVisitStart = Math.max(...own.map(({ start }) => start));
 
   const visitItems = own.map((visit): AgendaItem => {
-    const range = visitRange(visit);
+    const range = { start: visit.start, end: visit.end };
 
     if (isFinished(visit) || closedIds.has(visit.id)) return { kind: "finished", visit, range };
     if (range.start <= NOW) return { kind: "current", visit, range };
@@ -30,15 +34,15 @@ export function buildAgenda({ visits, date, staffId, closedIds }: AgendaQuery): 
     return { kind: "upcoming", visit, range };
   });
 
-  const gapItems = freeGaps(visits, date, staffId)
+  const gapItems = freeGaps(plan, visits, date, staffId)
     .filter(({ start }) => start < lastVisitStart)
     .map((range): AgendaItem => ({ kind: "free", range }));
 
-  const items = [
-    ...visitItems,
-    ...gapItems,
-    { kind: "break" as const, range: BREAKS[staffId] },
-  ].sort((a, b) => a.range.start - b.range.start);
+  const breakItems: AgendaItem[] = pause ? [{ kind: "break", range: pause }] : [];
+
+  const items = [...visitItems, ...gapItems, ...breakItems].sort(
+    (a, b) => a.range.start - b.range.start,
+  );
 
   const firstOpen = items.findIndex(({ kind }) => kind !== "finished");
 

@@ -1,54 +1,49 @@
+import type { Route } from "next";
 import Link from "next/link";
-import { useState } from "react";
 import { buttonClass } from "@/components/button";
 import { CardHeading } from "@/components/panel-heading";
-import { STAFF, type StaffId } from "@/data/salon";
+import { STAFF } from "@/data/salon";
+import { describeBlocking, describeLeave, type LeaveRequest, type LeaveStatus } from "./schedule";
 
-type LeaveRequest = {
-  staffId: StaffId;
-  when: string;
-  blockedBy: string | null;
+type LeaveRequestsProps = {
+  leaves: readonly LeaveRequest[];
+  pending: boolean;
+  onDecide: (id: string, status: LeaveStatus) => void;
 };
 
-type Decision = "approved" | "rejected";
-
-const REQUESTS: readonly LeaveRequest[] = [
-  {
-    staffId: "igor",
-    when: "25 do 30 stycznia",
-    blockedBy: "Trzy wizyty trzeba najpierw przełożyć",
-  },
-  { staffId: "marta", when: "Piątek 5 lutego", blockedBy: null },
-];
-
-export function LeaveRequests() {
-  const [decisions, setDecisions] = useState<Partial<Record<StaffId, Decision>>>({});
-
+export function LeaveRequests({ leaves, pending, onDecide }: LeaveRequestsProps) {
   return (
     <section className="min-w-0 flex-[1.8_1_min(520px,100%)] rounded-[10px] bg-white px-6 pt-6 pb-2">
       <CardHeading>Prośby o urlop</CardHeading>
-      <ul className="mt-4">
-        {REQUESTS.map((request) => {
-          const { staffId, when, blockedBy } = request;
-          const decide = (decision?: Decision) =>
-            setDecisions({ ...decisions, [staffId]: decision });
+      {leaves.length === 0 && (
+        <p className="mt-4 border-t border-line-soft py-[18px] text-muted">
+          Nikt teraz nie prosi o urlop.
+        </p>
+      )}
+      <ul className="mt-4 empty:hidden">
+        {leaves.map((leave) => {
+          const isBlocked = leave.blocking.length > 0;
 
           return (
             <li
-              key={staffId}
+              key={leave.id}
               className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-line-soft py-[18px]"
             >
               <div className="flex flex-[1_1_280px] flex-col">
-                <strong className="text-[17px]">{STAFF[staffId].name}</strong>
-                <span>{when}</span>
-                <span className={blockedBy ? "font-semibold text-alarm-text" : "text-muted"}>
-                  {blockedBy ?? "Nikt nie jest jeszcze zapisany"}
-                </span>
+                <strong className="text-[17px]">{STAFF[leave.staffId].name}</strong>
+                <span>{describeLeave(leave)}</span>
+                {leave.status === "pending" && (
+                  <span className={isBlocked ? "font-semibold text-alarm-text" : "text-muted"}>
+                    {isBlocked
+                      ? describeBlocking(leave.blocking.length)
+                      : "Nikt nie jest jeszcze zapisany"}
+                  </span>
+                )}
               </div>
               <RequestActions
-                decision={decisions[staffId]}
-                blocked={blockedBy !== null}
-                onDecide={decide}
+                leave={leave}
+                pending={pending}
+                onDecide={(status) => onDecide(leave.id, status)}
               />
             </li>
           );
@@ -59,19 +54,25 @@ export function LeaveRequests() {
 }
 
 type RequestActionsProps = {
-  decision: Decision | undefined;
-  blocked: boolean;
-  onDecide: (decision?: Decision) => void;
+  leave: LeaveRequest;
+  pending: boolean;
+  onDecide: (status: LeaveStatus) => void;
 };
 
-function RequestActions({ decision, blocked, onDecide }: RequestActionsProps) {
+function RequestActions({ leave, pending, onDecide }: RequestActionsProps) {
   const quiet = buttonClass({ variant: "quiet" });
+  const [firstBlocking] = leave.blocking;
 
-  if (decision) {
+  if (leave.status !== "pending") {
     return (
       <div className="flex items-center gap-4">
-        <strong role="status">{decision === "approved" ? "Zatwierdzony" : "Odrzucony"}</strong>
-        <button type="button" onClick={() => onDecide()} className={quiet}>
+        <strong role="status">{leave.status === "approved" ? "Zatwierdzony" : "Odrzucony"}</strong>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => onDecide("pending")}
+          className={quiet}
+        >
           Cofnij
         </button>
       </div>
@@ -80,20 +81,26 @@ function RequestActions({ decision, blocked, onDecide }: RequestActionsProps) {
 
   return (
     <div className="flex gap-2">
-      {blocked ? (
-        <Link href="/panel/kalendarz" className={quiet}>
+      {firstBlocking ? (
+        <Link href={`/panel/kalendarz?dzien=${firstBlocking.date}` as Route} className={quiet}>
           Przełóż wizyty
         </Link>
       ) : (
         <button
           type="button"
+          disabled={pending}
           onClick={() => onDecide("approved")}
           className={`${buttonClass({ variant: "wall" })} px-5`}
         >
           Zatwierdź
         </button>
       )}
-      <button type="button" onClick={() => onDecide("rejected")} className={quiet}>
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => onDecide("rejected")}
+        className={quiet}
+      >
         Odrzuć
       </button>
     </div>

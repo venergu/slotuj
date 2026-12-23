@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { SlotRequest } from "@/features/booking/availability";
 import { db } from "./db";
+import { resetSalon } from "./test-salon";
 import { confirmHold, holdSlot, loadBusyTimes, loadVisits, releaseHold } from "./visits";
 
 const REQUEST: SlotRequest = {
@@ -18,9 +19,7 @@ async function hold(request = REQUEST) {
   return result;
 }
 
-beforeEach(async () => {
-  await db.visit.deleteMany();
-});
+beforeEach(resetSalon);
 
 afterAll(async () => {
   await db.$disconnect();
@@ -71,8 +70,13 @@ describe("finishing a booking", () => {
         id: visitId,
         date: "2027-01-14",
         staffId: "kuba",
-        serviceId: "cut",
         start: 870,
+        end: 915,
+        pauseAfter: 0,
+        serviceId: "cut",
+        serviceName: "Strzyżenie męskie",
+        price: 90,
+        deposit: 20,
         client: "Adam Nowak",
         email: "adam@example.com",
         depositPaid: true,

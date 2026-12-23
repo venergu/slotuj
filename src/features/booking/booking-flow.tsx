@@ -3,8 +3,8 @@
 import Link from "next/link";
 import type { Dispatch } from "react";
 import { SALON } from "@/data/salon";
-import type { BusyTime, Slot } from "./availability";
-import type { BookingAction, BookingState, Step } from "./booking-state";
+import type { Availability, Slot } from "./availability";
+import type { BookingAction, BookingStart, BookingState, Step } from "./booking-state";
 import { DesktopChooser } from "./desktop-chooser";
 import { DoneStep } from "./done-step";
 import { PaymentStep } from "./payment-step";
@@ -19,10 +19,32 @@ export type ChooserProps = {
   dispatch: Dispatch<BookingAction>;
 };
 
-type BookingFlowProps = { busy: readonly BusyTime[]; rivalWaiting?: boolean };
+type BookingFlowProps = {
+  availability: Availability;
+  rivalWaiting?: boolean;
+};
 
-export function BookingFlow({ busy, rivalWaiting = false }: BookingFlowProps) {
-  const booking = useBooking({ busy, rivalWaiting });
+export function BookingFlow({ availability, rivalWaiting = false }: BookingFlowProps) {
+  const [service] = availability.offer.services;
+
+  if (!service) {
+    return (
+      <>
+        <SalonHeader />
+        <p className="px-6 py-10 text-[18px]">
+          Teraz nie przyjmujemy zapisów przez internet. Zadzwoń albo zajrzyj do nas.
+        </p>
+      </>
+    );
+  }
+
+  return <OpenBooking start={{ availability, service }} rivalWaiting={rivalWaiting} />;
+}
+
+type OpenBookingProps = { start: BookingStart; rivalWaiting: boolean };
+
+function OpenBooking({ start, rivalWaiting }: OpenBookingProps) {
+  const booking = useBooking({ start, rivalWaiting });
 
   return (
     <>

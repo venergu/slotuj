@@ -15,21 +15,78 @@ enum StaffId {
   @@map("staff_id")
 }
 
-enum ServiceId {
-  cut
-  cutAndBeard
-  beardTrim
-  shave
-  kidsCut
+enum DayKind {
+  weekdays
+  saturday
+  sunday
 
-  @@map("service_id")
+  @@map("day_kind")
+}
+
+enum LeaveStatus {
+  pending
+  approved
+  rejected
+
+  @@map("leave_status")
+}
+
+model Service {
+  id         String    @id
+  name       String
+  minutes    Int
+  price      Int
+  deposit    Int
+  pauseAfter Int       @default(0) @map("pause_after")
+  staff      StaffId[]
+  online     Boolean   @default(false)
+  position   Int       @default(autoincrement())
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz
+  visits     Visit[]
+
+  @@map("services")
+}
+
+model ShiftChange {
+  staffId     StaffId  @map("staff_id")
+  date        DateTime @db.Date
+  startMinute Int?     @map("start_minute")
+  endMinute   Int?     @map("end_minute")
+
+  @@id([staffId, date])
+  @@map("shift_changes")
+}
+
+model OpeningDay {
+  day         DayKind @id
+  startMinute Int?    @map("start_minute")
+  endMinute   Int?    @map("end_minute")
+
+  @@map("opening_hours")
+}
+
+model Leave {
+  id        String      @id @default(uuid()) @db.Uuid
+  staffId   StaffId     @map("staff_id")
+  from      DateTime    @map("first_day") @db.Date
+  to        DateTime    @map("last_day") @db.Date
+  status    LeaveStatus @default(pending)
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([staffId])
+  @@map("leaves")
 }
 
 model Visit {
   id          String    @id @default(uuid()) @db.Uuid
   date        DateTime  @db.Date
   staffId     StaffId   @map("staff_id")
-  serviceId   ServiceId @map("service_id")
+  serviceId   String    @map("service_id")
+  service     Service   @relation(fields: [serviceId], references: [id])
+  serviceName String    @map("service_name")
+  price       Int
+  deposit     Int
+  pauseAfter  Int       @default(0) @map("pause_after")
   startMinute Int       @map("start_minute")
   endMinute   Int       @map("end_minute")
   clientName  String?   @map("client_name")

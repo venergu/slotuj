@@ -1,9 +1,9 @@
-import type { ServiceId } from "@/data/salon";
+import type { Service } from "../salon/plan";
 import {
   findFreeStaff,
   slotStarts,
   toBusyTime,
-  type BusyTime,
+  type Availability,
   type Reservation,
   type Slot,
   type StaffChoice,
@@ -16,30 +16,37 @@ export type Step =
   | { kind: "paying"; visitId: string; reservation: Reservation }
   | { kind: "done"; reservation: Reservation };
 
-export type BookingState = {
-  serviceId: ServiceId;
+export type BookingState = Availability & {
+  service: Service;
   staffChoice: StaffChoice;
   contact: Contact;
-  busy: readonly BusyTime[];
   step: Step;
 };
 
 export type BookingAction =
-  | { type: "chooseService"; serviceId: ServiceId }
+  | { type: "chooseService"; service: Service }
   | { type: "chooseStaff"; staffChoice: StaffChoice }
   | { type: "chooseSlot"; slot: Slot }
   | { type: "showAllSlots" }
   | { type: "slotHeld"; visitId: string; reservation: Reservation }
-  | { type: "slotLost"; slot: Slot; busy: readonly BusyTime[] }
-  | { type: "slotReleased"; slot: Slot | null; busy: readonly BusyTime[] }
+  | { type: "slotLost"; slot: Slot; availability: Availability }
+  | { type: "slotReleased"; slot: Slot | null; availability: Availability }
+  | { type: "synced"; availability: Availability }
   | { type: "editContact"; contact: Contact }
   | { type: "paid" }
   | { type: "bookAnother" };
 
 const SUGGESTED_SLOT: Slot = { date: "2027-01-14", start: 870 };
 
-export function initialBooking(busy: readonly BusyTime[]): BookingState {
-  const choice = { serviceId: "cut", staffChoice: "kuba", busy } as const;
+function staffOrAnyone({ staff }: Service, choice: StaffChoice): StaffChoice {
+  return choice === "any" || staff.includes(choice) ? choice : "any";
+}
+
+export type BookingStart = { availability: Availability; service: Service };
+
+export function initialBooking({ availability, service }: BookingStart): BookingState {
+  const staffChoice = staffOrAnyone(service, "kuba");
+  const choice = { ...availability, service, staffChoice };
   const isFree = findFreeStaff(SUGGESTED_SLOT, choice) !== null;
 
   return {
@@ -49,15 +56,31 @@ export function initialBooking(busy: readonly BusyTime[]): BookingState {
   };
 }
 
-type Choice = Partial<Pick<BookingState, "serviceId" | "staffChoice">>;
+function withAvailability(state: BookingState, availability: Availability): BookingState {
+  const { services } = availability.offer;
+  const same = services.find(({ id }) => id === state.service.id);
+  const service = same ?? services[0] ?? state.service;
 
-function withChoice(state: BookingState, choice: Choice): BookingState {
+  return {
+    ...state,
+    ...availability,
+    service,
+    staffChoice: staffOrAnyone(service, state.staffChoice),
+  };
+}
+
+type Choice = Partial<Pick<BookingState, "service" | "staffChoice">>;
+
+function chosenSlot({ step }: BookingState): Slot | null {
+  return step.kind === "choosing" ? step.slot : null;
+}
+
+function withChoice(state: BookingState, choice: Choice, slot = chosenSlot(state)): BookingState {
   const next = { ...state, ...choice };
-  const slot = state.step.kind === "choosing" ? state.step.slot : null;
 
   const stillFits =
     slot !== null &&
-    slotStarts(next.serviceId).includes(slot.start) &&
+    slotStarts(next.offer, next.service).includes(slot.start) &&
     findFreeStaff(slot, next) !== null;
 
   return { ...next, step: { kind: "choosing", slot: stillFits ? slot : null } };
@@ -65,8 +88,11 @@ function withChoice(state: BookingState, choice: Choice): BookingState {
 
 export function bookingReducer(state: BookingState, action: BookingAction): BookingState {
   switch (action.type) {
-    case "chooseService":
-      return withChoice(state, { serviceId: action.serviceId });
+    case "chooseService": {
+      const { service } = action;
+
+      return withChoice(state, { service, staffChoice: staffOrAnyone(service, state.staffChoice) });
+    }
 
     case "chooseStaff":
       return withChoice(state, { staffChoice: action.staffChoice });
@@ -81,10 +107,19 @@ export function bookingReducer(state: BookingState, action: BookingAction): Book
     }
 
     case "slotLost":
-      return { ...state, busy: action.busy, step: { kind: "conflict", lost: action.slot } };
+      return {
+        ...withAvailability(state, action.availability),
+        step: { kind: "conflict", lost: action.slot },
+      };
 
     case "slotReleased":
-      return { ...state, busy: action.busy, step: { kind: "choosing", slot: action.slot } };
+      return withChoice(withAvailability(state, action.availability), {}, action.slot);
+
+    case "synced": {
+      const synced = withAvailability(state, action.availability);
+
+      return state.step.kind === "choosing" ? withChoice(synced, {}) : synced;
+    }
 
     case "editContact":
       return { ...state, contact: action.contact };

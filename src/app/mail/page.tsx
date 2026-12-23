@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { DEMO_SERVICES } from "@/data/demo-plan";
 import { SALON } from "@/data/salon";
 import { ConfirmationEmail } from "@/emails/confirmation-email";
 import type { Reservation } from "@/features/booking/availability";
@@ -6,7 +7,7 @@ import type { Reservation } from "@/features/booking/availability";
 export const metadata: Metadata = { title: "Mail z potwierdzeniem" };
 
 const RESERVATION: Reservation = {
-  serviceId: "cut",
+  service: DEMO_SERVICES[0],
   staffId: "kuba",
   slot: { date: "2027-01-14", start: 870 },
 };

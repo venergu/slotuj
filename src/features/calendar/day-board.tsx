@@ -1,55 +1,43 @@
 import type { Dispatch } from "react";
-import {
-  BREAKS,
-  NOW,
-  OPENING,
-  SERVICES,
-  shiftOn,
-  STAFF,
-  STAFF_IDS,
-  TODAY,
-  type StaffId,
-} from "@/data/salon";
+import { NOW, STAFF, STAFF_IDS, TODAY, type StaffId } from "@/data/salon";
 import type { IsoDate } from "@/lib/dates";
 import { formatDuration, formatRange, formatTime, type TimeRange } from "@/lib/time";
+import { breakOn, dayOffLabel, shiftOn, type SalonPlan } from "../salon/plan";
 import type { CalendarAction } from "./calendar-state";
 import type { Change } from "./changes";
 import type { Visit } from "./visit";
-import { findObstacle, freeGaps, isFinished, visitRange } from "./planner";
+import { boardFrame, findObstacle, freeGaps, isFinished, moveTo } from "./planner";
 import { useVisitDrag } from "./use-visit-drag";
 
-const BOARD_HEIGHT = 774;
-const PX_PER_MINUTE = BOARD_HEIGHT / (OPENING.end - OPENING.start);
-const HOURS = Array.from({ length: 10 }, (_, index) => OPENING.start + index * 60);
+const PX_PER_MINUTE = 774 / 540;
 
 const block = "absolute mx-1 w-[calc(33.333%-8px)] px-3";
 
-const toTop = (minutes: number) => (minutes - OPENING.start) * PX_PER_MINUTE;
-
-function place(staffId: StaffId, { start, end }: TimeRange) {
+function place(frame: TimeRange, staffId: StaffId, { start, end }: TimeRange) {
   return {
     left: `${(STAFF_IDS.indexOf(staffId) * 100) / STAFF_IDS.length}%`,
-    top: toTop(start),
+    top: (start - frame.start) * PX_PER_MINUTE,
     height: (end - start) * PX_PER_MINUTE - 2,
   };
 }
 
-function closedBlocks(staffId: StaffId, date: IsoDate) {
-  const shift = shiftOn(staffId, date);
+type BoardDay = { plan: SalonPlan; frame: TimeRange; date: IsoDate };
 
-  if (!shift) return [{ range: OPENING, label: "Wolne" }];
+function closedBlocks({ plan, frame, date }: BoardDay, staffId: StaffId) {
+  const shift = shiftOn(plan, staffId, date);
+  const pause = breakOn(plan, staffId, date);
+
+  if (!shift) return [{ range: frame, label: dayOffLabel(plan, staffId, date) }];
 
   return [
-    {
-      range: { start: OPENING.start, end: shift.start },
-      label: `Od ${formatTime(shift.start)}`,
-    },
-    { range: { start: shift.end, end: OPENING.end }, label: `Do ${formatTime(shift.end)}` },
-    { range: BREAKS[staffId], label: "Przerwa" },
+    { range: { start: frame.start, end: shift.start }, label: `Od ${formatTime(shift.start)}` },
+    { range: { start: shift.end, end: frame.end }, label: `Do ${formatTime(shift.end)}` },
+    ...(pause ? [{ range: pause, label: "Przerwa" }] : []),
   ].filter(({ range }) => range.end > range.start);
 }
 
 type DayBoardProps = {
+  plan: SalonPlan;
   date: IsoDate;
   visits: readonly Visit[];
   selectedId: string | null;
@@ -57,8 +45,17 @@ type DayBoardProps = {
   onChange: (change: Change) => void;
 };
 
-export function DayBoard({ date, visits, selectedId, dispatch, onChange }: DayBoardProps) {
-  const { drag, gridRef, beginDrag } = useVisitDrag((drop) => {
+export function DayBoard(props: DayBoardProps) {
+  const { plan, date, visits, selectedId, dispatch, onChange } = props;
+  const frame = boardFrame(plan, visits);
+  const boardHeight = (frame.end - frame.start) * PX_PER_MINUTE;
+  const hours = Array.from(
+    { length: Math.floor((frame.end - frame.start) / 60) + 1 },
+    (_, index) => frame.start + index * 60,
+  );
+  const toTop = (minutes: number) => (minutes - frame.start) * PX_PER_MINUTE;
+
+  const { drag, gridRef, beginDrag } = useVisitDrag(frame, (drop) => {
     const visit = visits.find(({ id }) => id === drop.id);
     const moved = visit?.staffId !== drop.staffId || visit.start !== drop.start;
 
@@ -72,13 +69,15 @@ export function DayBoard({ date, visits, selectedId, dispatch, onChange }: DayBo
         <div className="grid h-16 grid-cols-[64px_repeat(3,minmax(0,1fr))] items-center">
           <span />
           {STAFF_IDS.map((staffId) => {
-            const shift = shiftOn(staffId, date);
+            const shift = shiftOn(plan, staffId, date);
 
             return (
               <div key={staffId} className="flex items-baseline gap-2.5 px-2.5">
                 <strong className="text-[18px]">{STAFF[staffId].name}</strong>
                 <span className="text-[15px] text-muted">
-                  {shift ? formatRange(shift) : "wolne"}
+                  {shift
+                    ? formatRange(shift)
+                    : dayOffLabel(plan, staffId, date).toLowerCase()}
                 </span>
               </div>
             );
@@ -86,8 +85,8 @@ export function DayBoard({ date, visits, selectedId, dispatch, onChange }: DayBo
         </div>
 
         <div className="grid grid-cols-[64px_minmax(0,1fr)]">
-          <div className="relative" style={{ height: BOARD_HEIGHT }}>
-            {HOURS.map((hour) => (
+          <div className="relative" style={{ height: boardHeight }}>
+            {hours.map((hour) => (
               <span
                 key={hour}
                 style={{ top: toTop(hour) }}
@@ -106,8 +105,8 @@ export function DayBoard({ date, visits, selectedId, dispatch, onChange }: DayBo
             )}
           </div>
 
-          <div ref={gridRef} className="relative" style={{ height: BOARD_HEIGHT }}>
-            {HOURS.map((hour) => (
+          <div ref={gridRef} className="relative" style={{ height: boardHeight }}>
+            {hours.map((hour) => (
               <div
                 key={hour}
                 aria-hidden="true"
@@ -117,10 +116,10 @@ export function DayBoard({ date, visits, selectedId, dispatch, onChange }: DayBo
             ))}
 
             {STAFF_IDS.flatMap((staffId) =>
-              closedBlocks(staffId, date).map(({ range, label }) => (
+              closedBlocks({ plan, frame, date }, staffId).map(({ range, label }) => (
                 <div
                   key={`${staffId}-${label}`}
-                  style={place(staffId, range)}
+                  style={place(frame, staffId, range)}
                   className={`${block} stripes flex items-center rounded-sm text-[14px] text-[#44534f]`}
                 >
                   {label}
@@ -129,12 +128,12 @@ export function DayBoard({ date, visits, selectedId, dispatch, onChange }: DayBo
             )}
 
             {STAFF_IDS.flatMap((staffId) =>
-              freeGaps(visits, date, staffId).map((gap) => (
+              freeGaps(plan, visits, date, staffId).map((gap) => (
                 <button
                   key={`${staffId}-${gap.start}`}
                   type="button"
                   onClick={() => dispatch({ type: "startNew", staffId, gap })}
-                  style={place(staffId, gap)}
+                  style={place(frame, staffId, gap)}
                   className={`${block} rounded-[12px_12px_3px_3px] bg-lamp text-left text-[15px] font-semibold hover:bg-lamp-bright`}
                 >
                   Wolne {formatDuration(gap.end - gap.start)}
@@ -144,15 +143,16 @@ export function DayBoard({ date, visits, selectedId, dispatch, onChange }: DayBo
 
             {visits.map((visit) => {
               const isDragged = drag?.id === visit.id;
-              const shown = isDragged ? { ...visit, ...drag } : visit;
+              const shown = isDragged ? moveTo(visit, drag) : visit;
 
               return (
                 <VisitBlock
                   key={visit.id}
+                  frame={frame}
                   visit={shown}
                   selected={visit.id === selectedId}
                   dragged={isDragged}
-                  blocked={isDragged && findObstacle(visits, shown) !== null}
+                  blocked={isDragged && findObstacle(plan, visits, shown) !== null}
                   onPointerDown={(event) => {
                     dispatch({ type: "selectVisit", id: visit.id });
                     beginDrag(visit, event);
@@ -177,6 +177,7 @@ export function DayBoard({ date, visits, selectedId, dispatch, onChange }: DayBo
 }
 
 type VisitBlockProps = {
+  frame: TimeRange;
   visit: Visit;
   selected: boolean;
   dragged: boolean;
@@ -194,9 +195,9 @@ function visitColors({ visit, selected, blocked }: VisitBlockProps): string {
 }
 
 function VisitBlock(props: VisitBlockProps) {
-  const { visit, selected, dragged, blocked, onPointerDown, onClick } = props;
-  const service = SERVICES[visit.serviceId].name;
-  const description = visit.depositPaid ? service : `${service}, bez zaliczki`;
+  const { frame, visit, selected, dragged, blocked, onPointerDown, onClick } = props;
+  const { serviceName } = visit;
+  const description = visit.depositPaid ? serviceName : `${serviceName}, bez zaliczki`;
 
   return (
     <button
@@ -204,7 +205,7 @@ function VisitBlock(props: VisitBlockProps) {
       aria-pressed={selected}
       onPointerDown={onPointerDown}
       onClick={onClick}
-      style={place(visit.staffId, visitRange(visit))}
+      style={place(frame, visit.staffId, visit)}
       className={`${block} flex cursor-grab! flex-col justify-center overflow-hidden rounded-md border-[1.5px] py-[3px] text-left leading-tight select-none active:cursor-grabbing! ${dragged ? "z-5 shadow-[0_10px_24px_rgb(18_48_46/0.35)]" : "z-2"} ${visitColors(props)}`}
     >
       <span className="text-[15px] font-bold whitespace-nowrap">

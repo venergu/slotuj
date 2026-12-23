@@ -4,71 +4,75 @@ import { useState } from "react";
 import { buttonClass } from "@/components/button";
 import { Notice } from "@/components/notice";
 import { PanelHeading } from "@/components/panel-heading";
-import { SHIFTS, STAFF, WEEK, type Shift, type StaffId } from "@/data/salon";
-import { addDays, formatDateSpan, formatShortDay } from "@/lib/dates";
+import { STAFF, TODAY, type Shift, type StaffId } from "@/data/salon";
+import { addDays, formatDateSpan, formatShortDay, workWeekOf, type IsoDate } from "@/lib/dates";
+import { useSaved } from "@/lib/use-saved";
+import { openingOn, shiftOn } from "../salon/plan";
+import { answerLeave, copyWeek, saveOpening, saveShift } from "./actions";
 import { LeaveRequests } from "./leave-requests";
-import { OpeningHours } from "./opening-hours";
+import { OpeningHoursCard } from "./opening-hours";
+import type { Schedule } from "./schedule";
 import { ShiftDialog } from "./shift-dialog";
-import { WeekGrid, type WeekShifts } from "./week-grid";
+import { WeekGrid } from "./week-grid";
 
-type EditedShift = { staffId: StaffId; dayIndex: number };
+type EditedShift = { staffId: StaffId; date: IsoDate };
 
-function datesOf(week: number) {
-  return WEEK.map((date) => addDays(date, week * 7));
-}
-
-function spanOf(week: number): string {
-  const dates = datesOf(week);
+function spanOf(day: IsoDate): string {
+  const dates = workWeekOf(day);
 
   return formatDateSpan(dates[0], dates[dates.length - 1]);
 }
 
-export function ScheduleScreen() {
-  const [week, setWeek] = useState(0);
-  const [changedWeeks, setChangedWeeks] = useState<Partial<Record<number, WeekShifts>>>({});
+export function ScheduleScreen({ schedule }: { schedule: Schedule }) {
+  const { data, problem, pending, save, clearProblem } = useSaved(schedule);
+  const [day, setDay] = useState(TODAY);
   const [edited, setEdited] = useState<EditedShift | null>(null);
-  const [copiedTo, setCopiedTo] = useState<number | null>(null);
+  const [copiedTo, setCopiedTo] = useState<IsoDate | null>(null);
 
-  const dates = datesOf(week);
-  const shifts = changedWeeks[week] ?? SHIFTS;
+  const { plan, leaves } = data;
+  const editedOpening = edited && openingOn(plan, edited.date);
 
-  function showWeek(next: number) {
-    setWeek(next);
+  function showWeek(next: IsoDate) {
+    setDay(next);
     setCopiedTo(null);
+    clearProblem();
   }
 
   function copyToNextWeek() {
-    setChangedWeeks({ ...changedWeeks, [week + 1]: shifts });
-    setCopiedTo(week + 1);
+    setCopiedTo(null);
+    save(
+      () => copyWeek(day),
+      () => setCopiedTo(addDays(day, 7)),
+    );
   }
 
-  function saveShift({ staffId, dayIndex }: EditedShift, shift: Shift) {
-    const changed = shifts[staffId].map((current, index) => (index === dayIndex ? shift : current));
-
-    setChangedWeeks({ ...changedWeeks, [week]: { ...shifts, [staffId]: changed } });
+  function changeShift(place: EditedShift, shift: Shift) {
     setEdited(null);
+    setCopiedTo(null);
+    save(() => saveShift({ ...place, shift }));
   }
 
   return (
     <>
-      <PanelHeading title={`Grafik, ${spanOf(week)}`}>
+      <PanelHeading title={`Grafik, ${spanOf(day)}`}>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => showWeek(week - 1)}
+            onClick={() => showWeek(addDays(day, -7))}
             className={buttonClass({ variant: "quiet" })}
           >
             Poprzedni tydzień
           </button>
           <button
             type="button"
-            onClick={() => showWeek(week + 1)}
+            onClick={() => showWeek(addDays(day, 7))}
             className={buttonClass({ variant: "quiet" })}
           >
             Następny tydzień
           </button>
           <button
             type="button"
+            disabled={pending}
             onClick={copyToNextWeek}
             className={`${buttonClass({ variant: "wall" })} px-5`}
           >
@@ -78,7 +82,8 @@ export function ScheduleScreen() {
       </PanelHeading>
 
       <div role="status" className="empty:hidden">
-        {copiedTo !== null && (
+        {problem && <Notice tone="bad">{problem}</Notice>}
+        {copiedTo && (
           <Notice
             tone="good"
             action={
@@ -97,20 +102,29 @@ export function ScheduleScreen() {
       </div>
 
       <WeekGrid
-        dates={dates}
-        shifts={shifts}
-        onEdit={(staffId, dayIndex) => setEdited({ staffId, dayIndex })}
+        plan={plan}
+        dates={workWeekOf(day)}
+        onEdit={(staffId, date) => setEdited({ staffId, date })}
       />
       <div className="flex flex-wrap items-start gap-6">
-        <LeaveRequests />
-        <OpeningHours />
+        <LeaveRequests
+          leaves={leaves}
+          pending={pending}
+          onDecide={(id, status) => save(() => answerLeave(id, status))}
+        />
+        <OpeningHoursCard
+          opening={plan.opening}
+          pending={pending}
+          onSave={(opening, onSaved) => save(() => saveOpening(opening), onSaved)}
+        />
       </div>
 
-      {edited && (
+      {edited && editedOpening && (
         <ShiftDialog
-          title={`${STAFF[edited.staffId].name}, ${formatShortDay(dates[edited.dayIndex])}`}
-          shift={shifts[edited.staffId][edited.dayIndex]}
-          onSave={(shift) => saveShift(edited, shift)}
+          title={`${STAFF[edited.staffId].name}, ${formatShortDay(edited.date)}`}
+          opening={editedOpening}
+          shift={shiftOn(plan, edited.staffId, edited.date)}
+          onSave={(shift) => changeShift(edited, shift)}
           onClose={() => setEdited(null)}
         />
       )}

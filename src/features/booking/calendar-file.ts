@@ -1,4 +1,4 @@
-import { SALON, SERVICES, STAFF } from "@/data/salon";
+import { SALON, STAFF } from "@/data/salon";
 import type { Reservation } from "./availability";
 
 const WINTER_OFFSET = "+01:00";
@@ -7,8 +7,7 @@ function toUtcStamp(moment: Date): string {
   return moment.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 }
 
-export function buildCalendarFile({ serviceId, staffId, slot }: Reservation): string {
-  const service = SERVICES[serviceId];
+export function buildCalendarFile({ service, staffId, slot }: Reservation): string {
   const midnight = new Date(`${slot.date}T00:00:00${WINTER_OFFSET}`).getTime();
   const starts = new Date(midnight + slot.start * 60_000);
   const ends = new Date(starts.getTime() + service.minutes * 60_000);

@@ -65,7 +65,7 @@ export function PaymentStep({
           Zmień termin
         </button>
         <h1 className="display text-[34px] leading-none tracking-[-0.03em] text-balance md:text-[52px]">
-          Wpłać {visit.deposit} zł zaliczki
+          {visit.deposit ? `Wpłać ${visit.deposit} zł zaliczki` : "Potwierdź rezerwację"}
         </h1>
 
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(220px,100%),1fr))] gap-3.5 md:gap-[18px]">
@@ -87,24 +87,7 @@ export function PaymentStep({
           />
         </div>
 
-        <fieldset className="flex flex-col gap-3.5 md:gap-[18px]">
-          <legend className="sr-only text-[18px] font-bold md:not-sr-only md:mb-2.5">Karta</legend>
-          <div className="hidden rounded-lg bg-tint px-4 py-3 text-[15px] md:block">
-            Tryb testowy Stripe. Numer karty jest przykładowy i nic nie zostanie pobrane.
-          </div>
-          <Field
-            label="Numer karty"
-            type="text"
-            inputMode="numeric"
-            defaultValue="4242 4242 4242 4242"
-            readOnly
-            tall
-          />
-          <div className="grid grid-cols-2 gap-3 md:gap-[18px]">
-            <Field label="Ważna do" type="text" defaultValue="12 / 34" readOnly tall />
-            <Field label="CVC" type="text" defaultValue="123" readOnly tall />
-          </div>
-        </fieldset>
+        {visit.deposit > 0 && <CardFields />}
 
         {problem && (
           <div
@@ -121,13 +104,17 @@ export function PaymentStep({
             disabled={pending}
             className={`${buttonClass({ variant: "wall", size: "lg" })} disabled:opacity-60 md:px-8`}
           >
-            Zapłać {visit.deposit} zł
+            {visit.deposit ? `Zapłać ${visit.deposit} zł` : "Rezerwuję"}
           </button>
           <span className="hidden flex-[1_1_240px] text-[15px] text-muted md:block">
-            Zwrócimy całość, jeśli odwołasz co najmniej 24 godziny przed wizytą.
+            {visit.deposit
+              ? "Zwrócimy całość, jeśli odwołasz co najmniej 24 godziny przed wizytą."
+              : "Ta usługa nie wymaga zaliczki. Zapłacisz na miejscu."}
           </span>
           <span className="text-center text-[14px] text-muted md:hidden">
-            Tryb testowy Stripe, nic nie zostanie pobrane
+            {visit.deposit
+              ? "Tryb testowy Stripe, nic nie zostanie pobrane"
+              : "Bez zaliczki, zapłacisz na miejscu"}
           </span>
           <button
             type="button"
@@ -141,6 +128,29 @@ export function PaymentStep({
 
       <DesktopSummary visit={visit} timeLeft={timeLeft} />
     </main>
+  );
+}
+
+function CardFields() {
+  return (
+    <fieldset className="flex flex-col gap-3.5 md:gap-[18px]">
+      <legend className="sr-only text-[18px] font-bold md:not-sr-only md:mb-2.5">Karta</legend>
+      <div className="hidden rounded-lg bg-tint px-4 py-3 text-[15px] md:block">
+        Tryb testowy Stripe. Numer karty jest przykładowy i nic nie zostanie pobrane.
+      </div>
+      <Field
+        label="Numer karty"
+        type="text"
+        inputMode="numeric"
+        defaultValue="4242 4242 4242 4242"
+        readOnly
+        tall
+      />
+      <div className="grid grid-cols-2 gap-3 md:gap-[18px]">
+        <Field label="Ważna do" type="text" defaultValue="12 / 34" readOnly tall />
+        <Field label="CVC" type="text" defaultValue="123" readOnly tall />
+      </div>
+    </fieldset>
   );
 }
 

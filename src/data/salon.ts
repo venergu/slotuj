@@ -11,7 +11,7 @@ export const SALON = {
   owner: "Olga Brzoza",
 } as const;
 
-export type Service = {
+type DemoService = {
   name: string;
   minutes: number;
   price: number;
@@ -28,7 +28,7 @@ export const SERVICE_IDS: readonly ServiceId[] = [
   "kidsCut",
 ];
 
-export const SERVICES: Record<ServiceId, Service> = {
+export const SERVICES: Record<ServiceId, DemoService> = {
   cut: { name: "Strzyżenie męskie", minutes: 45, price: 90, deposit: 20 },
   cutAndBeard: { name: "Strzyżenie i broda", minutes: 75, price: 140, deposit: 30 },
   beardTrim: { name: "Trymowanie brody", minutes: 30, price: 60, deposit: 20 },
@@ -50,6 +50,18 @@ export const STAFF: Record<
 };
 
 export const OPENING: TimeRange = { start: 600, end: 1140 };
+
+export type DayKind = "weekdays" | "saturday" | "sunday";
+
+export const DAY_KINDS: readonly DayKind[] = ["weekdays", "saturday", "sunday"];
+
+export type OpeningHours = Record<DayKind, TimeRange | null>;
+
+export const USUAL_OPENING: OpeningHours = {
+  weekdays: OPENING,
+  saturday: { start: 600, end: 900 },
+  sunday: null,
+};
 
 export const TODAY: IsoDate = "2027-01-13";
 export const NOW = 740;
@@ -82,6 +94,6 @@ export const BREAKS: Record<StaffId, TimeRange> = {
   igor: { start: 840, end: 870 },
 };
 
-export function shiftOn(staffId: StaffId, date: IsoDate): Shift {
+export function usualShift(staffId: StaffId, date: IsoDate): Shift {
   return SHIFTS[staffId][weekdayIndex(date) - 1] ?? null;
 }

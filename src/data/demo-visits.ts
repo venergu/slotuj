@@ -2,7 +2,7 @@ import {
   BREAKS,
   SERVICE_IDS,
   SERVICES,
-  shiftOn,
+  usualShift,
   STAFF_IDS,
   WEEK,
   type ServiceId,
@@ -12,7 +12,9 @@ import type { Visit } from "@/features/calendar/visit";
 import { addDays, type IsoDate } from "@/lib/dates";
 import { overlaps } from "@/lib/time";
 
-type VisitDraft = Omit<Visit, "id" | "email" | "finished">;
+type VisitDraft = Pick<Visit, "date" | "staffId" | "start" | "client" | "depositPaid"> & {
+  serviceId: ServiceId;
+};
 type HandWritten = [StaffId, number, ServiceId, string, boolean];
 
 const HAND_WRITTEN: Partial<Record<IsoDate, readonly HandWritten[]>> = {
@@ -64,13 +66,30 @@ const CLIENTS = [
   "Tymek Buk",
 ];
 
+const LEAVE_VISITS: readonly [IsoDate, number, ServiceId, string][] = [
+  ["2027-01-26", 690, "cut", "Norbert Olsza"],
+  ["2027-01-27", 960, "cutAndBeard", "Tymek Buk"],
+  ["2027-01-29", 720, "shave", "Szymon Gaj"],
+];
+
+const IGOR_LEAVE_VISITS = LEAVE_VISITS.map(
+  ([date, start, serviceId, client]): VisitDraft => ({
+    date,
+    start,
+    serviceId,
+    client,
+    staffId: "igor",
+    depositPaid: true,
+  }),
+);
+
 const DEMO_DAYS = [...WEEK, addDays(WEEK[0], 7), addDays(WEEK[0], 8)];
 const EMPTY_WINDOW = 45;
 
 function fillShift(date: IsoDate, staffId: StaffId): VisitDraft[] {
   const dayIndex = DEMO_DAYS.indexOf(date);
   const staffIndex = STAFF_IDS.indexOf(staffId);
-  const shift = shiftOn(staffId, date);
+  const shift = usualShift(staffId, date);
 
   if (!shift) return [];
 
@@ -111,7 +130,7 @@ function fillShift(date: IsoDate, staffId: StaffId): VisitDraft[] {
   return visits;
 }
 
-export const DEMO_VISITS: readonly Visit[] = DEMO_DAYS.flatMap((date): VisitDraft[] => {
+function visitsOn(date: IsoDate): VisitDraft[] {
   const handWritten = HAND_WRITTEN[date];
 
   if (!handWritten) return STAFF_IDS.flatMap((staffId) => fillShift(date, staffId));
@@ -124,4 +143,23 @@ export const DEMO_VISITS: readonly Visit[] = DEMO_DAYS.flatMap((date): VisitDraf
     client,
     depositPaid,
   }));
-}).map((visit, id) => ({ ...visit, id: `demo-${id}`, email: null, finished: false }));
+}
+
+export const DEMO_VISITS: readonly Visit[] = [
+  ...DEMO_DAYS.flatMap(visitsOn),
+  ...IGOR_LEAVE_VISITS,
+].map((draft, index) => {
+  const { name, minutes, price, deposit } = SERVICES[draft.serviceId];
+
+  return {
+    ...draft,
+    id: `demo-${index}`,
+    end: draft.start + minutes,
+    serviceName: name,
+    price,
+    deposit,
+    pauseAfter: 0,
+    email: null,
+    finished: false,
+  };
+});

@@ -1,15 +1,23 @@
 import { planChange, type Change } from "@/features/calendar/changes";
-import { visitRange } from "@/features/calendar/planner";
+import { blockedRange } from "@/features/calendar/planner";
 import type { Visit } from "@/features/calendar/visit";
+import type { SalonPlan } from "@/features/salon/plan";
 import { Prisma } from "@/generated/prisma/client";
 import { toDate } from "@/lib/dates";
+import { overlaps } from "@/lib/time";
 import { db } from "./db";
+import { loadPlan } from "./salon";
 import { loadVisits } from "./visits";
 
-export type SavedChange = { problem: string | null; visits: readonly Visit[] };
+export type SavedChange = {
+  problem: string | null;
+  visits: readonly Visit[];
+  plan: SalonPlan;
+};
 
 const EXCLUSION_VIOLATION = "23P01";
 const DEADLOCK_CODE = "P2034";
+const SERVICE_GONE = "Tej usługi już nie ma w cenniku.";
 const SLOT_TAKEN = "Ktoś właśnie zajął ten termin. Wybierz inny.";
 
 function lostRace(error: unknown): boolean {
@@ -19,32 +27,33 @@ function lostRace(error: unknown): boolean {
 }
 
 async function isHeldByClient(visit: Visit): Promise<boolean> {
-  const { start, end } = visitRange(visit);
-
-  const holds = await db.visit.count({
+  const holds = await db.visit.findMany({
     where: {
       date: toDate(visit.date),
       staffId: visit.staffId,
-      startMinute: { lt: end },
-      endMinute: { gt: start },
       heldUntil: { gt: new Date() },
     },
+    select: { startMinute: true, endMinute: true, pauseAfter: true },
   });
 
-  return holds > 0;
+  return holds.some(({ startMinute, endMinute, pauseAfter }) =>
+    overlaps(blockedRange(visit), { start: startMinute, end: endMinute + pauseAfter }),
+  );
 }
 
 async function addVisit(visit: Visit): Promise<boolean> {
-  const { start, end } = visitRange(visit);
-
   const { count } = await db.visit.createMany({
     data: {
       id: visit.id,
       date: toDate(visit.date),
       staffId: visit.staffId,
       serviceId: visit.serviceId,
-      startMinute: start,
-      endMinute: end,
+      serviceName: visit.serviceName,
+      price: visit.price,
+      deposit: visit.deposit,
+      pauseAfter: visit.pauseAfter,
+      startMinute: visit.start,
+      endMinute: visit.end,
       clientName: visit.client.trim(),
       clientEmail: visit.email,
       depositPaid: visit.depositPaid,
@@ -56,12 +65,10 @@ async function addVisit(visit: Visit): Promise<boolean> {
 }
 
 async function moveVisit(visit: Visit): Promise<boolean> {
-  const { start, end } = visitRange(visit);
-
   try {
     const { count } = await db.visit.updateMany({
       where: { id: visit.id, heldUntil: null, finishedAt: null },
-      data: { staffId: visit.staffId, startMinute: start, endMinute: end },
+      data: { staffId: visit.staffId, startMinute: visit.start, endMinute: visit.end },
     });
 
     return count === 1;
@@ -72,8 +79,13 @@ async function moveVisit(visit: Visit): Promise<boolean> {
   }
 }
 
-async function save(change: Change, visits: readonly Visit[]): Promise<string | null> {
-  const planned = planChange(visits, change);
+async function serviceExists(id: string): Promise<boolean> {
+  return (await db.service.count({ where: { id } })) > 0;
+}
+
+async function save(change: Change): Promise<string | null> {
+  const [plan, visits] = await Promise.all([loadPlan(), loadVisits()]);
+  const planned = planChange(plan, visits, change);
 
   if (!planned.ok) return planned.problem;
 
@@ -87,6 +99,8 @@ async function save(change: Change, visits: readonly Visit[]): Promise<string | 
 
   if (!visit) return SLOT_TAKEN;
 
+  if (change.kind === "add" && !(await serviceExists(visit.serviceId))) return SERVICE_GONE;
+
   await db.visit.deleteMany({ where: { heldUntil: { lte: new Date() } } });
 
   if (await isHeldByClient(visit)) return "Klient właśnie rezerwuje ten termin przez internet.";
@@ -96,8 +110,12 @@ async function save(change: Change, visits: readonly Visit[]): Promise<string | 
   return saved ? null : SLOT_TAKEN;
 }
 
-export async function changeVisits(change: Change): Promise<SavedChange> {
-  const problem = await save(change, await loadVisits());
+export async function describeSaved(problem: string | null): Promise<SavedChange> {
+  const [visits, plan] = await Promise.all([loadVisits(), loadPlan()]);
 
-  return { problem, visits: await loadVisits() };
+  return { problem, visits, plan };
+}
+
+export async function changeVisits(change: Change): Promise<SavedChange> {
+  return describeSaved(await save(change));
 }

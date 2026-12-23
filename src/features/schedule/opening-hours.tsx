@@ -1,15 +1,14 @@
 import { useState } from "react";
 import { buttonClass } from "@/components/button";
 import { CardHeading } from "@/components/panel-heading";
+import { DAY_KINDS, type DayKind, type OpeningHours } from "@/data/salon";
 import { formatRange, formatTime, type TimeRange } from "@/lib/time";
 
-type OpeningRow = { label: string; hours: TimeRange | null };
-
-const DEMO_HOURS: readonly OpeningRow[] = [
-  { label: "Poniedziałek do piątku", hours: { start: 600, end: 1140 } },
-  { label: "Sobota", hours: { start: 600, end: 900 } },
-  { label: "Niedziela", hours: null },
-];
+const LABELS: Record<DayKind, string> = {
+  weekdays: "Poniedziałek do piątku",
+  saturday: "Sobota",
+  sunday: "Niedziela",
+};
 
 const DEFAULT_HOURS: TimeRange = { start: 600, end: 900 };
 const CLOSED = "closed";
@@ -17,42 +16,65 @@ const EARLIEST = 6;
 const LATEST = 22;
 const CHOICES = Array.from({ length: LATEST - EARLIEST + 1 }, (_, index) => (EARLIEST + index) * 60);
 
-export function OpeningHours() {
-  const [rows, setRows] = useState(DEMO_HOURS);
-  const [editing, setEditing] = useState(false);
+type OpeningHoursCardProps = {
+  opening: OpeningHours;
+  pending: boolean;
+  onSave: (opening: OpeningHours, onSaved: () => void) => void;
+};
 
-  function change(label: string, hours: TimeRange | null) {
-    setRows(rows.map((row) => (row.label === label ? { label, hours } : row)));
+export function OpeningHoursCard({ opening, pending, onSave }: OpeningHoursCardProps) {
+  const [draft, setDraft] = useState<OpeningHours | null>(null);
+  const shown = draft ?? opening;
+
+  function submit() {
+    if (draft) onSave(draft, () => setDraft(null));
+    else setDraft(opening);
   }
 
   return (
     <section className="flex min-w-0 flex-[1_1_min(320px,100%)] flex-col gap-4 rounded-[10px] bg-white p-6">
       <CardHeading>Godziny otwarcia</CardHeading>
       <dl className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2.5">
-        {rows.map(({ label, hours }) => (
-          <div key={label} className="contents">
-            <dt>{label}</dt>
-            <dd className="font-bold">
-              {editing ? (
-                <HoursPicker
-                  label={label}
-                  hours={hours}
-                  onChange={(changed) => change(label, changed)}
-                />
-              ) : (
-                (hours && formatRange(hours)) || "zamknięte"
-              )}
-            </dd>
-          </div>
-        ))}
+        {DAY_KINDS.map((day) => {
+          const hours = shown[day];
+
+          return (
+            <div key={day} className="contents">
+              <dt>{LABELS[day]}</dt>
+              <dd className="font-bold">
+                {draft ? (
+                  <HoursPicker
+                    label={LABELS[day]}
+                    hours={hours}
+                    onChange={(changed) => setDraft({ ...draft, [day]: changed })}
+                  />
+                ) : (
+                  (hours && formatRange(hours)) || "zamknięte"
+                )}
+              </dd>
+            </div>
+          );
+        })}
       </dl>
-      <button
-        type="button"
-        onClick={() => setEditing(!editing)}
-        className={`${buttonClass({ variant: editing ? "wall" : "quiet" })} self-start`}
-      >
-        {editing ? "Zapisz godziny" : "Zmień godziny"}
-      </button>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={pending}
+          onClick={submit}
+          className={buttonClass({ variant: draft ? "wall" : "quiet" })}
+        >
+          {draft ? "Zapisz godziny" : "Zmień godziny"}
+        </button>
+        {draft && (
+          <button
+            type="button"
+            onClick={() => setDraft(null)}
+            className={buttonClass({ variant: "quiet" })}
+          >
+            Anuluj
+          </button>
+        )}
+      </div>
     </section>
   );
 }

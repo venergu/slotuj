@@ -1,6 +1,7 @@
 import type { StaffId } from "@/data/salon";
 import { formatTime } from "@/lib/time";
-import { findObstacle } from "./planner";
+import type { SalonPlan } from "../salon/plan";
+import { findObstacle, moveTo } from "./planner";
 import type { Visit } from "./visit";
 
 export type Change =
@@ -16,10 +17,10 @@ function refuse(problem: string): PlannedChange {
   return { ok: false, problem };
 }
 
-function planAdding(visits: readonly Visit[], visit: Visit): PlannedChange {
+function planAdding(plan: SalonPlan, visits: readonly Visit[], visit: Visit): PlannedChange {
   if (!visit.client.trim()) return refuse("Wpisz, kto przyjdzie.");
 
-  const obstacle = findObstacle(visits, visit);
+  const obstacle = findObstacle(plan, visits, visit);
 
   if (obstacle) return refuse(obstacle);
 
@@ -31,8 +32,12 @@ function planAdding(visits: readonly Visit[], visit: Visit): PlannedChange {
   };
 }
 
-export function planChange(visits: readonly Visit[], change: Change): PlannedChange {
-  if (change.kind === "add") return planAdding(visits, change.visit);
+export function planChange(
+  plan: SalonPlan,
+  visits: readonly Visit[],
+  change: Change,
+): PlannedChange {
+  if (change.kind === "add") return planAdding(plan, visits, change.visit);
 
   const visit = visits.find(({ id }) => id === change.id);
 
@@ -48,8 +53,8 @@ export function planChange(visits: readonly Visit[], change: Change): PlannedCha
     };
   }
 
-  const moved = { ...visit, staffId: change.staffId, start: change.start };
-  const obstacle = findObstacle(visits, moved);
+  const moved = moveTo(visit, change);
+  const obstacle = findObstacle(plan, visits, moved);
 
   if (obstacle) return refuse(obstacle);
 

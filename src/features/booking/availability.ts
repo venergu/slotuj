@@ -1,28 +1,26 @@
-import {
-  BREAKS,
-  NOW,
-  OPENING,
-  SERVICES,
-  shiftOn,
-  STAFF_IDS,
-  TODAY,
-  type ServiceId,
-  type StaffId,
-} from "@/data/salon";
+import { BREAKS, NOW, STAFF_IDS, TODAY, type StaffId } from "@/data/salon";
 import type { IsoDate } from "@/lib/dates";
 import { freeStarts } from "@/lib/free-starts";
 import { overlaps, type TimeRange } from "@/lib/time";
+import { dayFrame, shiftOn, type SalonPlan, type Service } from "../salon/plan";
 
 export type StaffChoice = StaffId | "any";
 export type Slot = { date: IsoDate; start: number };
-export type Reservation = { serviceId: ServiceId; staffId: StaffId; slot: Slot };
-export type BusyTime = TimeRange & { staffId: StaffId; date: IsoDate };
-export type SlotRequest = { serviceId: ServiceId; staffChoice: StaffChoice; slot: Slot };
+export type StaffTime = TimeRange & { staffId: StaffId; date: IsoDate };
+export type Reservation = { service: Service; staffId: StaffId; slot: Slot };
+export type SlotRequest = { serviceId: string; staffChoice: StaffChoice; slot: Slot };
 
-type Query = {
-  serviceId: ServiceId;
+export type Offer = {
+  services: readonly Service[];
+  frame: TimeRange;
+  working: readonly StaffTime[];
+};
+
+export type Availability = { offer: Offer; busy: readonly StaffTime[] };
+
+type Query = Availability & {
+  service: Service;
   staffChoice: StaffChoice;
-  busy: readonly BusyTime[];
 };
 
 export const HOLD_MINUTES = 10;
@@ -39,38 +37,54 @@ export const BOOKING_DAYS: readonly IsoDate[] = [
 const SHORTEST_STEP = 45;
 const MINUTES_IN_DAY = 1440;
 
+export function buildOffer(plan: SalonPlan): Offer {
+  const working = BOOKING_DAYS.flatMap((date) =>
+    STAFF_IDS.flatMap((staffId): StaffTime[] => {
+      const shift = shiftOn(plan, staffId, date);
+
+      return shift ? [{ staffId, date, ...shift }] : [];
+    }),
+  );
+
+  return {
+    services: plan.services.filter(({ online }) => online),
+    frame: dayFrame(plan),
+    working,
+  };
+}
+
 export function isSameSlot(a: Slot, b: Slot): boolean {
   return a.date === b.date && a.start === b.start;
 }
 
-export function slotStarts(serviceId: ServiceId): number[] {
-  const { minutes } = SERVICES[serviceId];
-
+export function slotStarts({ frame }: Offer, { minutes }: Service): number[] {
   return freeStarts({
-    shift: OPENING,
+    shift: frame,
     busy: [],
     minutes,
     step: Math.max(SHORTEST_STEP, minutes),
   });
 }
 
-export function toBusyTime({ serviceId, staffId, slot }: Reservation): BusyTime {
+export function toBusyTime({ service, staffId, slot }: Reservation): StaffTime {
   const { date, start } = slot;
 
-  return { staffId, date, start, end: start + SERVICES[serviceId].minutes };
+  return { staffId, date, start, end: start + service.minutes + service.pauseAfter };
 }
 
-function isStaffFree(staffId: StaffId, slot: Slot, { serviceId, busy }: Query): boolean {
-  const visit = toBusyTime({ serviceId, staffId, slot });
-  const shift = shiftOn(staffId, slot.date);
+function isStaffFree(staffId: StaffId, slot: Slot, { offer, service, busy }: Query): boolean {
+  const { date, start } = slot;
+  const visit = { start, end: start + service.minutes };
+  const blocked = toBusyTime({ service, staffId, slot });
+  const isTheirs = (time: StaffTime) => time.staffId === staffId && time.date === date;
+  const working = offer.working.find(isTheirs);
 
-  if (!shift || visit.start < shift.start || visit.end > shift.end) return false;
-  if (slot.date === TODAY && slot.start <= NOW) return false;
+  if (!working || visit.start < working.start || visit.end > working.end) return false;
+  if (!service.staff.includes(staffId)) return false;
+  if (date === TODAY && start <= NOW) return false;
   if (overlaps(visit, BREAKS[staffId])) return false;
 
-  return !busy.some(
-    (taken) => taken.staffId === staffId && taken.date === slot.date && overlaps(visit, taken),
-  );
+  return !busy.some((taken) => isTheirs(taken) && overlaps(blocked, taken));
 }
 
 export function findFreeStaff(slot: Slot, query: Query): StaffId | null {
@@ -83,7 +97,7 @@ export function nearestFreeSlots(target: Slot, query: Query, limit: number): Slo
   const targetDay = BOOKING_DAYS.indexOf(target.date);
 
   return BOOKING_DAYS.flatMap((date, dayIndex) =>
-    slotStarts(query.serviceId)
+    slotStarts(query.offer, query.service)
       .map((start) => ({ date, start }))
       .filter((slot) => findFreeStaff(slot, query))
       .map((slot) => ({

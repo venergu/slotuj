@@ -4,32 +4,35 @@ import { Field, SelectField } from "@/components/field";
 import { Notice } from "@/components/notice";
 import { CardHeading } from "@/components/panel-heading";
 import { STAFF, STAFF_IDS, type StaffId } from "@/data/salon";
+import type { Service } from "../salon/plan";
 import {
   EMPTY_FORM,
+  PAUSES,
   parseForm,
   toForm,
-  type CatalogService,
-  type ParsedForm,
   type ServiceForm,
 } from "./catalog";
 
-const PAUSES = [0, 5, 10, 15];
-
 type ServiceEditorProps = {
-  service: CatalogService | null;
-  onSave: (values: Extract<ParsedForm, { ok: true }>["values"]) => void;
+  service: Service | null;
+  problem: string | null;
+  savedNow: boolean;
+  pending: boolean;
+  onEdit: () => void;
+  onSave: (form: ServiceForm) => void;
   onRemove: (id: string) => void;
 };
 
-type Result = { tone: "good" | "bad"; text: string };
-
-export function ServiceEditor({ service, onSave, onRemove }: ServiceEditorProps) {
+export function ServiceEditor(props: ServiceEditorProps) {
+  const { service, savedNow, pending, onEdit, onSave, onRemove } = props;
   const [form, setForm] = useState<ServiceForm>(service ? toForm(service) : EMPTY_FORM);
-  const [result, setResult] = useState<Result | null>(null);
+  const [formProblem, setFormProblem] = useState<string | null>(null);
+  const problem = formProblem ?? props.problem;
 
   function edit(change: Partial<ServiceForm>) {
     setForm({ ...form, ...change });
-    setResult(null);
+    setFormProblem(null);
+    onEdit();
   }
 
   function toggleStaff(id: StaffId) {
@@ -46,12 +49,11 @@ export function ServiceEditor({ service, onSave, onRemove }: ServiceEditorProps)
     const parsed = parseForm(form);
 
     if (!parsed.ok) {
-      setResult({ tone: "bad", text: parsed.problem });
+      setFormProblem(parsed.problem);
       return;
     }
 
-    onSave(parsed.values);
-    setResult({ tone: "good", text: "Zmiany zapisane." });
+    onSave(form);
   }
 
   return (
@@ -127,12 +129,17 @@ export function ServiceEditor({ service, onSave, onRemove }: ServiceEditorProps)
         </div>
       </div>
       <div className="flex gap-2">
-        <button type="submit" className={`${buttonClass({ variant: "wall" })} flex-1`}>
+        <button
+          type="submit"
+          disabled={pending}
+          className={`${buttonClass({ variant: "wall" })} flex-1`}
+        >
           {service ? "Zapisz zmiany" : "Dodaj usługę"}
         </button>
         {service && (
           <button
             type="button"
+            disabled={pending}
             onClick={() => onRemove(service.id)}
             className={buttonClass({ variant: "quiet" })}
           >
@@ -141,7 +148,8 @@ export function ServiceEditor({ service, onSave, onRemove }: ServiceEditorProps)
         )}
       </div>
       <div role="status" className="empty:hidden">
-        {result && <Notice tone={result.tone}>{result.text}</Notice>}
+        {problem && <Notice tone="bad">{problem}</Notice>}
+        {savedNow && !problem && <Notice tone="good">Zmiany zapisane.</Notice>}
       </div>
     </form>
   );

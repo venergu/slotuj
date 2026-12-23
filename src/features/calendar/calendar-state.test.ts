@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { DEMO_PLAN } from "@/data/demo-plan";
 import { DEMO_VISITS } from "@/data/demo-visits";
+import { TODAY } from "@/data/salon";
 import { calendarReducer, initialCalendar, type CalendarState } from "./calendar-state";
 import type { Change } from "./changes";
 import { parseChange } from "./parse-change";
 import { freeGaps } from "./planner";
 
 const ID = "3f0c7a52-3d1b-4c55-9a51-0d6f0f6f2b11";
-const START = initialCalendar(DEMO_VISITS);
+const START = initialCalendar({ plan: DEMO_PLAN, visits: DEMO_VISITS, date: TODAY });
 
 function visitOf(state: CalendarState, client: string) {
   const visit = state.visits.find(
@@ -36,7 +38,7 @@ function move(client: string, place: { staffId?: "marta"; start: number }) {
 
 describe("calendar", () => {
   it("finds the free hour before the 14:30 visit", () => {
-    expect(freeGaps(START.visits, START.date, "kuba")).toEqual([
+    expect(freeGaps(DEMO_PLAN, START.visits, START.date, "kuba")).toEqual([
       { start: 810, end: 870 },
       { start: 1035, end: 1140 },
     ]);
@@ -74,11 +76,28 @@ describe("calendar", () => {
   });
 
   it("refuses to save a visit without a client", () => {
-    const visit = { ...visitOf(START, "Michał Król"), id: ID, start: 810, client: " " };
+    const visit = { ...visitOf(START, "Michał Król"), id: ID, start: 810, end: 855, client: " " };
     const state = change(START, { kind: "add", visit });
 
     expect(state.visits).toBe(START.visits);
     expect(state.message).toEqual({ kind: "error", text: "Wpisz, kto przyjdzie." });
+  });
+
+  it("refuses someone who is on leave or does not perform the service", () => {
+    const { id, date } = visitOf(START, "Michał Król");
+    const daysOff = [{ staffId: "igor", from: date, to: date }] as const;
+    const services = DEMO_PLAN.services.map((service) => ({ ...service, staff: ["kuba"] as const }));
+    const state = { ...START, plan: { ...DEMO_PLAN, daysOff, services } };
+    const moveTo = (staffId: "igor" | "marta") =>
+      change(state, { kind: "move", id, staffId, start: 855 }).message;
+
+    expect(moveTo("marta")).toEqual({ kind: "error", text: "Marta Lis nie wykonuje tej usługi" });
+    expect(change({ ...state, plan: { ...DEMO_PLAN, daysOff } }, {
+      kind: "move",
+      id,
+      staffId: "igor",
+      start: 945,
+    }).message).toEqual({ kind: "error", text: "Igor Sowa ma wtedy urlop" });
   });
 
   it("refuses to change a finished visit", () => {
@@ -114,7 +133,9 @@ describe("parseChange", () => {
     { kind: "cancel", id: "1 OR 1=1" },
     { kind: "move", id: ID, staffId: "olga", start: 600 },
     { kind: "move", id: ID, staffId: "kuba", start: 600.5 },
-    { kind: "add", visit: { ...visit, date: "2030-01-01" } },
+    { kind: "add", visit: { ...visit, date: "2030-02-30" } },
+    { kind: "add", visit: { ...visit, end: visit.start } },
+    { kind: "add", visit: { ...visit, price: -1 } },
     { kind: "add", visit: { ...visit, client: "a".repeat(201) } },
   ])("rejects %j", (input) => {
     expect(parseChange(input)).toBeNull();

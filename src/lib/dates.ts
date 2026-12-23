@@ -35,6 +35,18 @@ export function toIsoDate(date: Date): IsoDate {
   return date.toISOString().slice(0, 10) as IsoDate;
 }
 
+export function parseIsoDate(input: unknown): IsoDate | null {
+  if (typeof input !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(input)) return null;
+
+  const date = new Date(`${input}T00:00:00Z`);
+
+  if (Number.isNaN(date.getTime())) return null;
+
+  const parsed = toIsoDate(date);
+
+  return parsed === input ? parsed : null;
+}
+
 export function weekdayIndex(date: IsoDate): number {
   return toDate(date).getUTCDay();
 }
@@ -56,6 +68,16 @@ export function addDays(date: IsoDate, days: number): IsoDate {
   moved.setUTCDate(moved.getUTCDate() + days);
 
   return toIsoDate(moved);
+}
+
+export function mondayOf(date: IsoDate): IsoDate {
+  return addDays(date, -((weekdayIndex(date) + 6) % 7));
+}
+
+export function workWeekOf(date: IsoDate): IsoDate[] {
+  const monday = mondayOf(date);
+
+  return [0, 1, 2, 3, 4, 5].map((day) => addDays(monday, day));
 }
 
 export function formatDayMonth(date: IsoDate): string {

@@ -2,22 +2,30 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { Visit } from "@/features/calendar/visit";
 import { changeVisits } from "./calendar";
 import { db } from "./db";
+import { resetSalon } from "./test-salon";
 import { finishVisit, holdSlot, loadVisits } from "./visits";
 
 const ADAM: Visit = {
   id: "3f0c7a52-3d1b-4c55-9a51-0d6f0f6f2b11",
   date: "2027-01-14",
   staffId: "kuba",
-  serviceId: "cut",
   start: 870,
+  end: 915,
+  pauseAfter: 0,
+  serviceId: "cut",
+  serviceName: "Strzyżenie męskie",
+  price: 90,
+  deposit: 20,
   client: "Adam Nowak",
   email: "adam@example.com",
   depositPaid: true,
   finished: false,
 };
 
+const OTHER_ID = "8a4f8f0e-6d0f-4a52-8d0c-5a0a4f2f9c22";
+
 beforeEach(async () => {
-  await db.visit.deleteMany();
+  await resetSalon();
   await changeVisits({ kind: "add", visit: ADAM });
 });
 
@@ -48,11 +56,18 @@ describe("saving calendar changes", () => {
   });
 
   it("checks the saved visits, not what the browser remembers", async () => {
-    const other = { ...ADAM, id: "8a4f8f0e-6d0f-4a52-8d0c-5a0a4f2f9c22", client: "Ewa", start: 900 };
+    const other = { ...ADAM, id: OTHER_ID, client: "Ewa", start: 900, end: 945 };
     const { problem, visits } = await changeVisits({ kind: "add", visit: other });
 
     expect(problem).toBe("Ten termin zajmuje już Adam Nowak, 14:30");
     expect(visits).toEqual([ADAM]);
+  });
+
+  it("refuses a visit for a service that does not exist", async () => {
+    const visit = { ...ADAM, id: OTHER_ID, serviceId: "gone", start: 600, end: 645 };
+    const { problem } = await changeVisits({ kind: "add", visit });
+
+    expect(problem).toBe("Tej usługi już nie ma w cenniku.");
   });
 
   it("does not take a slot that a client is paying for", async () => {

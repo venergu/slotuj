@@ -1,6 +1,7 @@
-import { SERVICE_IDS, SERVICES, TODAY, type ServiceId, type StaffId } from "@/data/salon";
+import { STAFF, TODAY, type StaffId } from "@/data/salon";
 import type { IsoDate } from "@/lib/dates";
 import type { TimeRange } from "@/lib/time";
+import type { SalonPlan, Service } from "../salon/plan";
 import { planChange, type Change } from "./changes";
 import type { Visit } from "./visit";
 
@@ -8,7 +9,7 @@ export type NewVisit = {
   staffId: StaffId;
   gap: TimeRange;
   client: string;
-  serviceId: ServiceId;
+  service: Service;
 };
 
 export type Panel =
@@ -21,6 +22,7 @@ type Message =
   | { kind: "done"; text: string; undo: Change | null };
 
 export type CalendarState = {
+  plan: SalonPlan;
   date: IsoDate;
   visits: readonly Visit[];
   panel: Panel;
@@ -31,27 +33,44 @@ export type CalendarAction =
   | { type: "showDay"; date: IsoDate }
   | { type: "selectVisit"; id: string }
   | { type: "startNew"; staffId: StaffId; gap: TimeRange }
-  | { type: "editNew"; change: Partial<Pick<NewVisit, "client" | "serviceId">> }
+  | { type: "editNew"; change: Partial<Pick<NewVisit, "client" | "service">> }
   | { type: "closeNew" }
   | { type: "change"; change: Change }
   | { type: "undo"; change: Change }
-  | { type: "synced"; visits: readonly Visit[]; problem: string | null };
+  | {
+      type: "synced";
+      visits: readonly Visit[];
+      problem: string | null;
+      plan?: SalonPlan;
+    };
 
 const HINT: Panel = { kind: "hint" };
 
-export function initialCalendar(visits: readonly Visit[]): CalendarState {
-  const selected = visits.find((visit) => visit.client === "Michał Król");
+export type CalendarStart = { plan: SalonPlan; visits: readonly Visit[]; date: IsoDate };
+
+export function initialCalendar({ plan, visits, date }: CalendarStart): CalendarState {
+  const selected = visits.find(
+    (visit) => visit.date === date && date === TODAY && visit.client === "Michał Król",
+  );
 
   return {
-    date: TODAY,
+    plan,
+    date,
     visits,
     panel: selected ? { kind: "visit", id: selected.id } : HINT,
     message: null,
   };
 }
 
-export function servicesThatFit({ start, end }: TimeRange): ServiceId[] {
-  return SERVICE_IDS.filter((serviceId) => SERVICES[serviceId].minutes <= end - start);
+export function servicesThatFit(
+  { services }: SalonPlan,
+  staffId: StaffId,
+  { start, end }: TimeRange,
+): Service[] {
+  return services.filter(
+    ({ staff, minutes, pauseAfter }) =>
+      staff.includes(staffId) && minutes + pauseAfter <= end - start,
+  );
 }
 
 function panelAfter(change: Change, panel: Panel): Panel {
@@ -73,7 +92,7 @@ function panelAfter(change: Change, panel: Panel): Panel {
 }
 
 function applyChange(state: CalendarState, change: Change): CalendarState {
-  const planned = planChange(state.visits, change);
+  const planned = planChange(state.plan, state.visits, change);
 
   if (!planned.ok) return { ...state, message: { kind: "error", text: planned.problem } };
 
@@ -95,11 +114,17 @@ export function calendarReducer(state: CalendarState, action: CalendarAction): C
 
     case "startNew": {
       const { staffId, gap } = action;
-      const [serviceId] = servicesThatFit(gap);
+      const [service] = servicesThatFit(state.plan, staffId, gap);
+
+      if (!service) {
+        const text = `Żadna usługa, którą robi ${STAFF[staffId].firstName}, się tu nie zmieści.`;
+
+        return { ...state, panel: HINT, message: { kind: "error", text } };
+      }
 
       return {
         ...state,
-        panel: { kind: "new", draft: { staffId, gap, client: "", serviceId } },
+        panel: { kind: "new", draft: { staffId, gap, client: "", service } },
         message: null,
       };
     }
@@ -127,10 +152,11 @@ export function calendarReducer(state: CalendarState, action: CalendarAction): C
     }
 
     case "synced": {
-      const { visits, problem } = action;
+      const { visits, problem, plan = state.plan } = action;
 
       return {
         ...state,
+        plan,
         visits,
         message: problem ? { kind: "error", text: problem } : state.message,
       };

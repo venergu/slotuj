@@ -1,6 +1,5 @@
 import { buttonClass } from "@/components/button";
 import { Cornice } from "@/components/cornice";
-import { SERVICES } from "@/data/salon";
 import { dayOfMonth, weekdayOf } from "@/lib/dates";
 import {
   BOOKING_DAYS,
@@ -26,10 +25,12 @@ export function DesktopChooser(props: ChooserProps) {
           Zarezerwuj wizytę
         </h1>
         <ServiceChoices
-          selected={state.serviceId}
-          onSelect={(serviceId) => dispatch({ type: "chooseService", serviceId })}
+          services={state.offer.services}
+          selected={state.service}
+          onSelect={(service) => dispatch({ type: "chooseService", service })}
         />
         <StaffChoices
+          staff={state.service.staff}
           selected={state.staffChoice}
           onSelect={(staffChoice) => dispatch({ type: "chooseStaff", staffChoice })}
         />
@@ -65,7 +66,7 @@ export function DesktopChooser(props: ChooserProps) {
 
 function SlotGrid({ state, step, dispatch }: ChooserProps) {
   const chosen = step.kind === "choosing" ? step.slot : null;
-  const starts = slotStarts(state.serviceId);
+  const starts = slotStarts(state.offer, state.service);
 
   return (
     <div className="grid grid-cols-6 gap-[clamp(5px,1vw,10px)]">
@@ -98,7 +99,7 @@ function SlotGrid({ state, step, dispatch }: ChooserProps) {
 type ChosenSlotProps = Pick<ChooserProps, "state" | "pending" | "onReserve"> & { slot: Slot };
 
 function ChosenSlot({ state, slot, pending, onReserve }: ChosenSlotProps) {
-  const service = SERVICES[state.serviceId];
+  const { service } = state;
   const staffId = findFreeStaff(slot, state);
 
   return (
@@ -109,7 +110,7 @@ function ChosenSlot({ state, slot, pending, onReserve }: ChosenSlotProps) {
         </span>
         {staffId && (
           <span className="text-hush">
-            {service.name}, {describeStaffAndTime(staffId, state.serviceId)}
+            {service.name}, {describeStaffAndTime(staffId, service)}
           </span>
         )}
       </div>
@@ -119,7 +120,7 @@ function ChosenSlot({ state, slot, pending, onReserve }: ChosenSlotProps) {
         onClick={() => onReserve(slot)}
         className={`${buttonClass({ variant: "light", size: "lg" })} disabled:opacity-60`}
       >
-        Przejdź do zaliczki {service.deposit} zł
+        {service.deposit ? `Przejdź do zaliczki ${service.deposit} zł` : "Przejdź dalej"}
       </button>
     </>
   );

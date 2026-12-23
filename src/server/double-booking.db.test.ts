@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { SlotRequest } from "@/features/booking/availability";
 import { toDate, type IsoDate } from "@/lib/dates";
 import { db } from "./db";
+import { resetSalon } from "./test-salon";
 import { holdSlot } from "./visits";
 
 const CLIENTS_AT_ONCE = 8;
@@ -15,7 +16,16 @@ type SavedVisit = {
 
 function save({ staffId = "kuba", date = "2027-01-15", startMinute, endMinute }: SavedVisit) {
   return db.visit.create({
-    data: { staffId, date: toDate(date), serviceId: "cut", startMinute, endMinute },
+    data: {
+      staffId,
+      date: toDate(date),
+      serviceId: "cut",
+      serviceName: "Strzyżenie męskie",
+      price: 90,
+      deposit: 20,
+      startMinute,
+      endMinute,
+    },
   });
 }
 
@@ -32,7 +42,7 @@ async function openAllConnections() {
 beforeAll(openAllConnections);
 
 beforeEach(async () => {
-  await db.visit.deleteMany();
+  await resetSalon();
   await save({ startMinute: 600, endMinute: 645 });
 });
 
