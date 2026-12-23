@@ -11,6 +11,7 @@ import { toDate, toIsoDate } from "@/lib/dates";
 import { cancelVisit } from "./cancelling";
 import { lostRace } from "./calendar";
 import { db } from "./db";
+import { tellClient } from "./visit-emails";
 import { BOOKED, findAvailability } from "./visits";
 
 const GONE = "Tej wizyty nie można już zmienić.";
@@ -39,7 +40,11 @@ export async function cancelOwnVisit(clientId: string, id: string): Promise<stri
 
   if (!slot || !isUpcoming(slot)) return GONE;
 
-  const result = await cancelVisit({ visit: { id, clientId }, refund: isDayAhead(slot) });
+  const result = await cancelVisit({
+    visit: { id, clientId },
+    refund: isDayAhead(slot),
+    by: "client",
+  });
 
   if (result === "notRefunded") return NOT_REFUNDED;
 
@@ -105,7 +110,11 @@ export async function moveOwnVisit(
       },
     });
 
-    return count === 1 ? null : GONE;
+    if (count === 0) return GONE;
+
+    tellClient(id, "moved");
+
+    return null;
   } catch (error) {
     if (lostRace(error)) return TAKEN;
 

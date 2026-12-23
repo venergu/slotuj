@@ -2,13 +2,22 @@ import Link from "next/link";
 import { buttonClass } from "@/components/button";
 import { PRODUCT_NAME } from "@/data/salon";
 import type { ClientVisit } from "@/server/visits";
+import { AddressCheck } from "./address-check";
 import { ClientVisits } from "./client-visits";
 import { PasswordForm } from "./password-form";
 import { SignOutButton } from "./sign-out-button";
 
-type ClientAccountProps = { name: string; email: string; visits: readonly ClientVisit[] };
+type ClientAccountProps = {
+  name: string;
+  email: string;
+  needsCheck: boolean;
+  linkFailed: boolean;
+  visits: readonly ClientVisit[];
+};
 
-export function ClientAccount({ name, email, visits }: ClientAccountProps) {
+export function ClientAccount(props: ClientAccountProps) {
+  const { name, email, needsCheck, linkFailed, visits } = props;
+
   return (
     <div className="mx-auto flex max-w-[1200px] flex-col px-5 pb-14 md:px-6">
       <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-1 py-5">
@@ -31,6 +40,8 @@ export function ClientAccount({ name, email, visits }: ClientAccountProps) {
             Zarezerwuj wizytę
           </Link>
         </div>
+
+        {needsCheck && <AddressCheck email={email} linkFailed={linkFailed} />}
 
         <ClientVisits visits={visits} />
 

@@ -2,7 +2,7 @@
 
 One place to book a barber, a hairdresser, a beautician, nails or a massage. Clients search the salons, pick a lit window in a building facade, pay a deposit and get a confirmation. The owner of a salon sees the whole day and drags visits between people and hours.
 
-Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10 minutes, and a paid visit shows up in the owner's calendar. When two people pick the same slot at the same moment, a PostgreSQL exclusion constraint lets only one of them in. Services, shifts, opening hours and leave are saved too, and they decide which slots clients see. The deposit is paid by card through Stripe in test mode. The statistics are counted from the saved visits. Emails are not sent yet.
+Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10 minutes, and a paid visit shows up in the owner's calendar. When two people pick the same slot at the same moment, a PostgreSQL exclusion constraint lets only one of them in. Services, shifts, opening hours and leave are saved too, and they decide which slots clients see. The deposit is paid by card through Stripe in test mode. The statistics are counted from the saved visits. Emails go out through Resend, or land in a local folder when there is no key.
 
 ![Catalogue of salons, where lit windows are free slots](docs/catalogue.png)
 
@@ -28,6 +28,8 @@ Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10
 | `/panel/uslugi` | Services: prices, deposits, who performs them |
 | `/panel/grafik` | Weekly shifts, leave requests, opening hours |
 | `/panel/statystyki` | Revenue by day and service and idle hours, for any past month |
+| `/haslo` | Asking for a link to set a new password |
+| `/haslo/nowe` | Setting the new password from that link |
 | `/mail` | Preview of the confirmation email |
 
 The interface is in Polish. The ten salons, the people and the numbers are made up, and the clock is set to 13 January 2027, 12:20.
@@ -67,7 +69,9 @@ Signing in sets two `httpOnly` cookies:
 
 `src/proxy.ts` uses the JWT to turn visitors away before a page renders, without asking the database. Pages and server actions then check the session and the role in the database, so a copied JWT gives no data after signing out.
 
-A client sees visits booked while signed in. Visits with the same email but no account are not added, because emails are not verified yet.
+A client sees visits booked while signed in. After confirming the email address, the account also takes over visits booked with that address without signing in. Until then they stay hidden, so nobody can see them by signing up with someone else's email.
+
+A forgotten password is changed with a link that works once, for an hour, and signs out every device. The form answers the same whether the address has an account or not. Shared staff accounts never get such a link.
 
 The seed creates two demo accounts, `olga@example.com` (owner) and `kuba@example.com` (employee), with the password from `DEMO_PASSWORD`. Both work at Zakład Brzytwa. The demo buttons at `/demo` sign in to them. Anyone can use those buttons, so leave `DEMO_PASSWORD` empty and skip the seed when the data is real.
 
@@ -78,6 +82,18 @@ Without Stripe keys the payment step is a mock-up: the card is a sample and noth
 - The amount comes from the saved visit, never from the browser.
 - A visit is booked only after the server hears from Stripe that the money arrived. The browser asks for that right after paying, and a webhook does the same when the client closes the page.
 - When the hold runs out or the client changes the slot, the payment is cancelled. If the money still arrives too late, it is refunded.
+
+## Emails
+
+The app sends a confirmation, a note about a moved or cancelled visit, a link to confirm the address and a link to set a new password.
+
+- With `RESEND_API_KEY` empty, emails are saved as HTML files in `EMAIL_FOLDER` and the path is printed in the terminal. Open the file to click its links. With both empty, nothing is sent and the screens do not promise any email.
+- To send for real, put a key from [Resend](https://resend.com/api-keys) into `.env` as `RESEND_API_KEY`. Without your own domain, Resend delivers only to the address of your Resend account.
+- To write to anyone, [verify a domain](https://resend.com/domains) and set `EMAIL_FROM`, for example `Okienko <wizyty@your-domain.pl>`.
+
+Emails leave after the response, so a slow mail server does not hold up a booking. A failed attempt is repeated twice with the same idempotency key, so the client does not get two copies. If all three fail, the error goes to the log and the email is lost: there is no queue yet.
+
+When the owner moves a visit in the calendar, the client is told only after the owner presses "Wyślij klientowi ten termin", so trying out a few hours does not send a few emails.
 
 ## Cancelling and moving
 
@@ -114,7 +130,7 @@ src/
 ├── app/         routes
 ├── components/  shared interface parts
 ├── data/        demo salons: services, teams, shifts
-├── emails/      confirmation email
+├── emails/      email templates
 ├── features/    catalogue, booking, calendar, salon, services, schedule, stats, my-day
 ├── lib/         dates, time ranges, free start times, Polish plurals
 └── server/      database access
@@ -122,7 +138,7 @@ src/
 prisma/          schema, migrations, demo data
 ```
 
-Slot rules live in plain functions without React, so the tests call them directly: `lib/free-starts.ts` lists the start times that fit a shift, `features/calendar/planner.ts` finds conflicts and free gaps, and `features/booking/booking-state.ts` moves a booking from choice to payment. `features/catalogue/catalogue.ts` searches and sorts salons. `server/visits.ts` holds, confirms and releases slots, and `server/payments.ts` decides what happens to a visit and the money. `features/calendar/changes.ts` holds the calendar rules, which run in the browser for a quick answer and again on the server before saving. `features/stats/revenue.ts` counts revenue and compares visits with the hours people really worked. `features/salon/plan.ts` works out who works when from shifts, opening hours and leave, and `features/schedule/schedule.ts` finds visits that a change would leave outside working hours.
+Slot rules live in plain functions without React, so the tests call them directly: `lib/free-starts.ts` lists the start times that fit a shift, `features/calendar/planner.ts` finds conflicts and free gaps, and `features/booking/booking-state.ts` moves a booking from choice to payment. `features/catalogue/catalogue.ts` searches and sorts salons. `server/visits.ts` holds, confirms and releases slots, and `server/payments.ts` decides what happens to a visit and the money. `server/email.ts` sends an email or saves it to a folder, and `server/visit-emails.tsx` decides what it says. `features/calendar/changes.ts` holds the calendar rules, which run in the browser for a quick answer and again on the server before saving. `features/stats/revenue.ts` counts revenue and compares visits with the hours people really worked. `features/salon/plan.ts` works out who works when from shifts, opening hours and leave, and `features/schedule/schedule.ts` finds visits that a change would leave outside working hours.
 
 A visit keeps the name, price and deposit from the moment it was booked, so later changes to the price list do not touch it. Removed services stay in the database for the same reason.
 
@@ -132,9 +148,9 @@ One known gap: checking visits and saving a shift are two steps, so a client who
 
 - Closing the gap between changing a shift and booking at the same moment
 - Opening your own salon and managing its team
-- Email verification, password reset and Google sign-in
-- Real confirmation emails
+- Google sign-in
+- Reminders the day before a visit
 
 ## Stack
 
-Next.js 16, React 19, TypeScript, Tailwind CSS 4, PostgreSQL 16, Prisma 7, Better Auth, Stripe, Vitest.
+Next.js 16, React 19, TypeScript, Tailwind CSS 4, PostgreSQL 16, Prisma 7, Better Auth, Stripe, Resend, Vitest.

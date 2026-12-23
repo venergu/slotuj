@@ -3,6 +3,8 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { SHORTEST_PASSWORD } from "@/features/account/password";
+import { sendAddressCheck, sendPasswordReset } from "./account-emails";
+import { claimVisits } from "./claim-visits";
 import { db } from "./db";
 
 const TOKEN_LIFETIME = 5 * 60;
@@ -17,6 +19,10 @@ const UNUSED_PATHS = [
   "/update-user",
 ];
 
+async function isClient(id: string): Promise<boolean> {
+  return (await db.user.count({ where: { id, role: "client" } })) > 0;
+}
+
 const onlyClientsChangePassword = createAuthMiddleware(async (context) => {
   if (context.path !== "/change-password") return;
 
@@ -27,7 +33,21 @@ const onlyClientsChangePassword = createAuthMiddleware(async (context) => {
 
 export const auth = betterAuth({
   database: prismaAdapter(db, { provider: "postgresql" }),
-  emailAndPassword: { enabled: true, minPasswordLength: SHORTEST_PASSWORD },
+  emailAndPassword: {
+    enabled: true,
+    minPasswordLength: SHORTEST_PASSWORD,
+    revokeSessionsOnPasswordReset: true,
+    async sendResetPassword({ user, token }) {
+      if (await isClient(user.id)) sendPasswordReset({ to: user.email, token });
+    },
+  },
+  emailVerification: {
+    sendOnSignUp: true,
+    async sendVerificationEmail({ user, token }) {
+      sendAddressCheck({ to: user.email, token });
+    },
+    afterEmailVerification: claimVisits,
+  },
   session: { cookieCache: { enabled: true, strategy: "jwt", maxAge: TOKEN_LIFETIME } },
   user: {
     additionalFields: {
@@ -42,6 +62,15 @@ export const auth = betterAuth({
     },
   },
   databaseHooks: {
+    session: {
+      create: {
+        async after({ userId }) {
+          const user = await db.user.findUnique({ where: { id: userId } });
+
+          if (user) await claimVisits(user);
+        },
+      },
+    },
     user: {
       create: {
         async before(user) {

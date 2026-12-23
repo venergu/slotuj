@@ -1,10 +1,12 @@
-import { useState, type Dispatch, type FormEvent, type ReactNode } from "react";
+import { useState, useTransition, type Dispatch, type FormEvent, type ReactNode } from "react";
 import { buttonClass } from "@/components/button";
 import { Field, SelectField } from "@/components/field";
 import { CardHeading } from "@/components/panel-heading";
 import type { IsoDate } from "@/lib/dates";
 import { formatRange, formatTime } from "@/lib/time";
+import { isUpcoming } from "../booking/change-rules";
 import { nameOf, type SalonPlan } from "../salon/plan";
+import { emailTerm } from "./actions";
 import { servicesThatFit, type CalendarAction, type NewVisit } from "./calendar-state";
 import type { Change } from "./changes";
 import { STEP } from "./planner";
@@ -66,12 +68,43 @@ export function VisitDetails({ plan, visit, onChange }: VisitDetailsProps) {
         ))}
       </SelectField>
 
+      {visit.email && isUpcoming(visit) && <TellClient key={`${staffId}-${start}`} id={id} />}
+
       <CancelButton
         key={id}
         refund={visit.paidByCard ? visit.deposit : 0}
         onCancel={() => onChange({ kind: "cancel", id })}
       />
     </section>
+  );
+}
+
+function TellClient({ id }: { id: string }) {
+  const [note, setNote] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  function send() {
+    startTransition(async () => {
+      const sent = await emailTerm(id).catch(() => false);
+
+      setNote(sent ? "Mail wysłany." : "Nie udało się wysłać maila.");
+    });
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        type="button"
+        disabled={pending}
+        onClick={send}
+        className={`${buttonClass({ variant: "quiet" })} disabled:opacity-60`}
+      >
+        Wyślij klientowi ten termin
+      </button>
+      <p role="status" className="text-[15px] text-muted">
+        {note ?? "O zmianie godziny lub osoby klient nie dowie się sam."}
+      </p>
+    </div>
   );
 }
 

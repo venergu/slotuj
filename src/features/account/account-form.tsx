@@ -62,6 +62,11 @@ export function AccountForm() {
         {note}
       </p>
       <p>
+        <Link href="/haslo" className="font-semibold underline underline-offset-[3px]">
+          Nie pamiętasz hasła?
+        </Link>
+      </p>
+      <p>
         Nie masz konta?{" "}
         <Link href="/rejestracja" className="font-semibold underline underline-offset-[3px]">
           Zarejestruj się

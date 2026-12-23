@@ -18,6 +18,7 @@ import {
   type BookingAction,
   type BookingState,
 } from "./booking-state";
+import { SAMPLE_CONTACT } from "./contact";
 import type { SalonPlan } from "../salon/plan";
 import { parseSlotRequest } from "./slot-request";
 
@@ -34,7 +35,7 @@ const KUBA_BUSY: StaffTime = toBusyTime(RESERVATION);
 function start(busy: readonly StaffTime[] = []): BookingState {
   const availability = { offer: OFFER, busy };
 
-  return initialBooking({ availability, service: CUT, showNearest: false, contact: null });
+  return initialBooking({ availability, service: CUT, showNearest: false, contact: SAMPLE_CONTACT });
 }
 
 function run(state: BookingState, ...actions: BookingAction[]): BookingState {
@@ -91,7 +92,7 @@ describe("booking", () => {
       availability: { offer: OFFER, busy: [] },
       service: CUT_AND_BEARD,
       showNearest: true,
-      contact: null,
+      contact: SAMPLE_CONTACT,
     });
 
     expect({ service, staffChoice }).toEqual({ service: CUT_AND_BEARD, staffChoice: "any" });

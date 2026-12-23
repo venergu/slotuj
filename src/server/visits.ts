@@ -10,7 +10,7 @@ import {
   type SlotRequest,
   type StaffTime,
 } from "@/features/booking/availability";
-import type { BookedBy } from "@/features/booking/contact";
+import { normalizeEmail, type BookedBy } from "@/features/booking/contact";
 import type { Visit } from "@/features/calendar/visit";
 import type { SalonInfo } from "@/features/salon/plan";
 import type { Prisma } from "@/generated/prisma/client";
@@ -185,7 +185,7 @@ export async function confirmHold(
     where: hold,
     data: {
       clientName: name.trim(),
-      clientEmail: email.trim(),
+      clientEmail: normalizeEmail(email),
       clientId: accountId,
       depositPaid: held.deposit > 0,
       heldUntil: null,

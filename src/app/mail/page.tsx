@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { BRZYTWA } from "@/data/brzytwa";
 import { DEMO_SERVICES } from "@/data/demo-plan";
-import { ConfirmationEmail } from "@/emails/confirmation-email";
+import { VisitEmail } from "@/emails/visit-email";
 import type { Reservation } from "@/features/booking/availability";
 
 export const metadata: Metadata = { title: "Mail z potwierdzeniem" };
@@ -21,11 +21,12 @@ export default function EmailPreviewPage() {
         <strong className="text-[18px]">Potwierdzenie: czwartek 14 stycznia, 14:30</strong>
         <span className="text-muted">{BRZYTWA.name} do adam@example.com</span>
       </div>
-      <ConfirmationEmail
+      <VisitEmail
         reservation={RESERVATION}
         clientName="Adam Nowak"
         calendarUrl="/konto"
         manageUrl="/konto"
+        hasAccount
       />
     </main>
   );

@@ -7,7 +7,13 @@ import { auth } from "./auth";
 
 type Owner = { role: "owner"; name: string; salonId: string };
 type Employee = { role: "employee"; name: string; salonId: string; staffId: StaffId };
-export type Client = { role: "client"; id: string; name: string; email: string };
+export type Client = {
+  role: "client";
+  id: string;
+  name: string;
+  email: string;
+  emailVerified: boolean;
+};
 
 export const getUser = cache(async (): Promise<Owner | Employee | Client | null> => {
   const session = await auth.api.getSession({
@@ -17,9 +23,9 @@ export const getUser = cache(async (): Promise<Owner | Employee | Client | null>
 
   if (!session) return null;
 
-  const { id, name, email, role, salonId, staffId } = session.user;
+  const { id, name, email, emailVerified, role, salonId, staffId } = session.user;
 
-  if (role === "client") return { role, id, name, email };
+  if (role === "client") return { role, id, name, email, emailVerified };
 
   if (!salonId) return null;
   if (role === "owner") return { role, name, salonId };

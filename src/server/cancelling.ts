@@ -1,13 +1,15 @@
+import type { CancelledBy } from "@/emails/cancelled-email";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "./db";
 import { refundPayment } from "./stripe";
+import { tellClient } from "./visit-emails";
 import { BOOKED } from "./visits";
 
 export type CancelResult = "cancelled" | "gone" | "notRefunded";
 
-type Cancelling = { visit: Prisma.VisitWhereInput & { id: string }; refund: boolean };
+type Cancelling = { visit: Prisma.VisitWhereInput & { id: string }; refund: boolean; by: CancelledBy };
 
-export async function cancelVisit({ visit, refund }: Cancelling): Promise<CancelResult> {
+export async function cancelVisit({ visit, refund, by }: Cancelling): Promise<CancelResult> {
   const where = { ...visit, ...BOOKED, finishedAt: null };
   const found = await db.visit.findFirst({
     where,
@@ -30,10 +32,12 @@ export async function cancelVisit({ visit, refund }: Cancelling): Promise<Cancel
 
   const now = new Date();
 
-  await db.visit.updateMany({
+  const { count } = await db.visit.updateMany({
     where,
     data: { cancelledAt: now, refundedAt: givesBack ? now : null },
   });
+
+  if (count === 1) tellClient(visit.id, { cancelledBy: by });
 
   return "cancelled";
 }

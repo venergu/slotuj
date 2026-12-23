@@ -37,7 +37,6 @@ export type BookingAction =
   | { type: "paid" }
   | { type: "bookAnother" };
 
-const SAMPLE_CONTACT: Contact = { name: "Adam Nowak", email: "adam@example.com" };
 const SUGGESTED_SLOT: Slot = { date: "2027-01-14", start: 870 };
 
 function staffOrAnyone({ staff }: Service, choice: StaffChoice): StaffChoice {
@@ -48,12 +47,11 @@ export type BookingStart = {
   availability: Availability;
   service: Service;
   showNearest: boolean;
-  contact: Contact | null;
+  contact: Contact;
 };
 
 export function initialBooking(start: BookingStart): BookingState {
-  const { availability, service, showNearest } = start;
-  const contact = start.contact ?? SAMPLE_CONTACT;
+  const { availability, service, showNearest, contact } = start;
 
   if (showNearest) {
     const choice = { ...availability, service, staffChoice: "any" };

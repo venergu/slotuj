@@ -23,16 +23,18 @@ export type ChooserProps = {
   dispatch: Dispatch<BookingAction>;
 };
 
+export type BookingSetup = { stripeKey: string | null; signedIn: boolean; emailsOn: boolean };
+
 type BookingFlowProps = {
   availability: Availability;
-  stripeKey: string | null;
-  contact: Contact | null;
+  setup: BookingSetup;
+  contact: Contact;
   wantedServiceId?: string;
   rivalWaiting?: boolean;
 };
 
 export function BookingFlow(props: BookingFlowProps) {
-  const { availability, stripeKey, contact, wantedServiceId, rivalWaiting = false } = props;
+  const { availability, setup, contact, wantedServiceId, rivalWaiting = false } = props;
   const { salon, services } = availability.offer;
   const wanted = services.find(({ id }) => id === wantedServiceId);
   const service = wanted ?? services[0];
@@ -58,7 +60,7 @@ export function BookingFlow(props: BookingFlowProps) {
   return (
     <OpenBooking
       start={{ availability, service, contact, showNearest: wanted !== undefined }}
-      stripeKey={stripeKey}
+      setup={setup}
       rivalWaiting={rivalWaiting}
     />
   );
@@ -66,11 +68,11 @@ export function BookingFlow(props: BookingFlowProps) {
 
 type OpenBookingProps = {
   start: BookingStart;
-  stripeKey: string | null;
+  setup: BookingSetup;
   rivalWaiting: boolean;
 };
 
-function OpenBooking({ start, stripeKey, rivalWaiting }: OpenBookingProps) {
+function OpenBooking({ start, setup, rivalWaiting }: OpenBookingProps) {
   const booking = useBooking({ start, rivalWaiting });
 
   return (
@@ -84,22 +86,17 @@ function OpenBooking({ start, stripeKey, rivalWaiting }: OpenBookingProps) {
           {booking.problem}
         </p>
       )}
-      <CurrentStep
-        booking={booking}
-        stripeKey={stripeKey}
-        signedIn={start.contact !== null}
-      />
+      <CurrentStep booking={booking} setup={setup} />
     </>
   );
 }
 
 type CurrentStepProps = {
   booking: ReturnType<typeof useBooking>;
-  stripeKey: string | null;
-  signedIn: boolean;
+  setup: BookingSetup;
 };
 
-function CurrentStep({ booking, stripeKey, signedIn }: CurrentStepProps) {
+function CurrentStep({ booking, setup }: CurrentStepProps) {
   const { state, dispatch, pending, problem, reserve, release, pay } = booking;
   const { step } = state;
 
@@ -109,7 +106,7 @@ function CurrentStep({ booking, stripeKey, signedIn }: CurrentStepProps) {
         <PaymentStep
           reservation={step.reservation}
           contact={state.contact}
-          stripeKey={stripeKey}
+          stripeKey={setup.stripeKey}
           pending={pending}
           refusal={problem}
           onEditContact={(contact) => dispatch({ type: "editContact", contact })}
@@ -124,7 +121,7 @@ function CurrentStep({ booking, stripeKey, signedIn }: CurrentStepProps) {
         <DoneStep
           reservation={step.reservation}
           email={state.contact.email}
-          signedIn={signedIn}
+          setup={setup}
           dispatch={dispatch}
         />
       );

@@ -8,6 +8,7 @@ import { overlaps } from "@/lib/time";
 import { cancelVisit } from "./cancelling";
 import { db } from "./db";
 import { loadPlan } from "./salon";
+import { tellClient } from "./visit-emails";
 import { BOOKED, loadVisits } from "./visits";
 
 export type SavedChange = {
@@ -60,6 +61,8 @@ async function restoreVisit(salonId: string, visit: Visit): Promise<boolean> {
       refundedAt: null,
     },
   });
+
+  if (count === 1) tellClient(visit.id, "booked");
 
   return count === 1;
 }
@@ -125,7 +128,11 @@ async function save(salonId: string, date: IsoDate, change: Change): Promise<str
   if (!planned.ok) return planned.problem;
 
   if (change.kind === "cancel") {
-    const result = await cancelVisit({ visit: { id: change.id }, refund: true });
+    const result = await cancelVisit({
+      visit: { id: change.id, staff: { salonId } },
+      refund: true,
+      by: "salon",
+    });
 
     return result === "notRefunded" ? NOT_REFUNDED : null;
   }

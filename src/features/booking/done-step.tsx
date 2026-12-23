@@ -3,6 +3,7 @@ import type { Dispatch } from "react";
 import { buttonClass } from "@/components/button";
 import { Cornice } from "@/components/cornice";
 import type { Reservation } from "./availability";
+import type { BookingSetup } from "./booking-flow";
 import type { BookingAction } from "./booking-state";
 import { downloadCalendarFile } from "./calendar-file";
 import { describeReservation } from "./reservation-text";
@@ -10,7 +11,7 @@ import { describeReservation } from "./reservation-text";
 type DoneStepProps = {
   reservation: Reservation;
   email: string;
-  signedIn: boolean;
+  setup: BookingSetup;
   dispatch: Dispatch<BookingAction>;
 };
 
@@ -23,7 +24,7 @@ export function DoneStep(props: DoneStepProps) {
   );
 }
 
-function DesktopDone({ reservation, email, signedIn, dispatch }: DoneStepProps) {
+function DesktopDone({ reservation, email, setup, dispatch }: DoneStepProps) {
   const visit = describeReservation(reservation);
 
   return (
@@ -46,8 +47,8 @@ function DesktopDone({ reservation, email, signedIn, dispatch }: DoneStepProps) 
           Okienko jest Twoje
         </h1>
         <p className="max-w-[34em] text-[19px] text-pretty">
-          {visit.deposit > 0 && `Zaliczka ${visit.deposit} zł wpłynęła. `}Potwierdzenie wysłaliśmy na {email}. Dzień przed
-          wizytą przyjdzie przypomnienie.
+          {visit.deposit > 0 && `Zaliczka ${visit.deposit} zł wpłynęła. `}
+          {setup.emailsOn && `Potwierdzenie wysyłamy na ${email}.`}
         </p>
         <div className="flex flex-wrap gap-3">
           <button
@@ -66,14 +67,14 @@ function DesktopDone({ reservation, email, signedIn, dispatch }: DoneStepProps) 
           </button>
         </div>
         <p className="max-w-[34em] text-muted">
-          {visit.salon}, {visit.address}. Na miejscu zapłacisz {visit.rest} zł. <ChangeHint signedIn={signedIn} />
+          {visit.salon}, {visit.address}. Na miejscu zapłacisz {visit.rest} zł. <ChangeHint {...setup} />
         </p>
       </div>
     </main>
   );
 }
 
-function PhoneDone({ reservation, email, signedIn }: DoneStepProps) {
+function PhoneDone({ reservation, email, setup }: DoneStepProps) {
   const visit = describeReservation(reservation);
 
   return (
@@ -87,7 +88,7 @@ function PhoneDone({ reservation, email, signedIn }: DoneStepProps) {
           Okienko jest Twoje
         </h1>
         <p className="text-[17px] text-pretty">
-          {visit.service}, {visit.staff}. Potwierdzenie wysłaliśmy na {email}.
+          {visit.service}, {visit.staff}. {setup.emailsOn && `Potwierdzenie wysyłamy na ${email}.`}
         </p>
         <p className="mt-2 text-[17px]">
           {visit.salon}, {visit.address}
@@ -103,7 +104,7 @@ function PhoneDone({ reservation, email, signedIn }: DoneStepProps) {
             Dodaj do kalendarza
           </button>
           <p className="text-center text-[15px]">
-            <ChangeHint signedIn={signedIn} />
+            <ChangeHint {...setup} />
           </p>
         </div>
       </div>
@@ -111,8 +112,20 @@ function PhoneDone({ reservation, email, signedIn }: DoneStepProps) {
   );
 }
 
-function ChangeHint({ signedIn }: { signedIn: boolean }) {
-  if (!signedIn) return "Żeby zmienić termin, skontaktuj się z salonem.";
+function ChangeHint({ signedIn, emailsOn }: BookingSetup) {
+  if (!signedIn && !emailsOn) return "Żeby zmienić termin, skontaktuj się z salonem.";
+
+  if (!signedIn) {
+    return (
+      <>
+        Żeby zmienić termin,{" "}
+        <Link href="/rejestracja" className="font-semibold underline underline-offset-[3px]">
+          załóż konto
+        </Link>{" "}
+        na ten sam e-mail.
+      </>
+    );
+  }
 
   return (
     <>

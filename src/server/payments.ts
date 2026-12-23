@@ -1,4 +1,4 @@
-import type { BookedBy } from "@/features/booking/contact";
+import { normalizeEmail, type BookedBy } from "@/features/booking/contact";
 import { db } from "./db";
 import {
   cancelPayment,
@@ -8,6 +8,7 @@ import {
   refundPayment,
   type Payment,
 } from "./stripe";
+import { tellClient } from "./visit-emails";
 import { confirmHold, releaseHold } from "./visits";
 
 export type PaymentOutcome = { kind: "paid" } | { kind: "refunded" } | { kind: "unpaid" };
@@ -25,7 +26,10 @@ async function settle({ id, visitId, status }: Payment): Promise<PaymentOutcome>
     data: { depositPaid: true, heldUntil: null },
   });
 
-  if (count === 1) return { kind: "paid" };
+  if (count === 1) {
+    tellClient(visitId, "booked");
+    return { kind: "paid" };
+  }
 
   const alreadyBooked = await db.visit.count({
     where: { id: visitId, depositPaid: true, heldUntil: null },
@@ -62,7 +66,7 @@ export async function startPayment(
     where: hold,
     data: {
       clientName: name.trim(),
-      clientEmail: email.trim(),
+      clientEmail: normalizeEmail(email),
       clientId: accountId,
       paymentId: payment.id,
     },
@@ -87,7 +91,11 @@ export async function confirmWithoutCard(visitId: string, client: BookedBy): Pro
     if (needsCard > 0) return false;
   }
 
-  return confirmHold(visitId, client);
+  const confirmed = await confirmHold(visitId, client);
+
+  if (confirmed) tellClient(visitId, "booked");
+
+  return confirmed;
 }
 
 export async function releaseUnpaid(visitId: string): Promise<{ paid: boolean }> {
