@@ -1,0 +1,43 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum StaffId {
+  kuba
+  marta
+  igor
+
+  @@map("staff_id")
+}
+
+enum ServiceId {
+  cut
+  cutAndBeard
+  beardTrim
+  shave
+  kidsCut
+
+  @@map("service_id")
+}
+
+model Visit {
+  id          String    @id @default(uuid()) @db.Uuid
+  date        DateTime  @db.Date
+  staffId     StaffId   @map("staff_id")
+  serviceId   ServiceId @map("service_id")
+  startMinute Int       @map("start_minute")
+  endMinute   Int       @map("end_minute")
+  clientName  String?   @map("client_name")
+  clientEmail String?   @map("client_email")
+  depositPaid Boolean   @default(false) @map("deposit_paid")
+  heldUntil   DateTime? @map("held_until") @db.Timestamptz
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([date, staffId])
+  @@map("visits")
+}
