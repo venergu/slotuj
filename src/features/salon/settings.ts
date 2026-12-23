@@ -1,6 +1,14 @@
+import type { StaffId } from "@/data/salon";
 import { currentTeam, type SalonInfo, type SalonPlan } from "./plan";
 
-export type SalonSettings = { info: SalonInfo; published: boolean; plan: SalonPlan };
+export type Access = { kind: "account"; email: string } | { kind: "invited" };
+
+export type SalonSettings = {
+  info: SalonInfo;
+  published: boolean;
+  plan: SalonPlan;
+  access: Readonly<Partial<Record<StaffId, Access>>>;
+};
 
 export type Readiness = { hasTeam: boolean; hasService: boolean };
 

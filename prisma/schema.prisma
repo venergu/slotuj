@@ -64,9 +64,20 @@ model Staff {
   leaves       Leave[]
   visits       Visit[]
   users        User[]
+  invitation   Invitation?
 
   @@index([salonId])
   @@map("staff")
+}
+
+model Invitation {
+  staffId   String   @id @map("staff_id")
+  staff     Staff    @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("invitations")
 }
 
 model UsualShift {

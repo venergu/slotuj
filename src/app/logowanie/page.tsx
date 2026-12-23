@@ -1,10 +1,11 @@
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
 import { Suspense } from "react";
 import { Loading } from "@/components/loading";
 import { AccountForm } from "@/features/account/account-form";
 import { AccountFrame } from "@/features/account/entry-frame";
+import { isInvitationToken } from "@/lib/invitation-token";
 
-export const metadata: Metadata = { title: "Logowanie" };
+export const metadata: Metadata = { title: "Logowanie", referrer: "no-referrer" };
 
 type PageInput = PageProps<"/logowanie">;
 
@@ -18,8 +19,14 @@ export default function SignInPage({ searchParams }: PageInput) {
   );
 }
 
-async function SignIn({ searchParams }: Pick<PageInput, "searchParams">) {
-  const { cel } = await searchParams;
+type Search = Awaited<PageInput["searchParams"]>;
 
-  return <AccountForm clientGoesTo={cel === "salon" ? "/zaloz-salon" : undefined} />;
+function chooseTarget({ cel, zaproszenie }: Search): Route | undefined {
+  if (isInvitationToken(zaproszenie)) return `/zaproszenie/${zaproszenie}`;
+
+  return cel === "salon" ? "/zaloz-salon" : undefined;
+}
+
+async function SignIn({ searchParams }: Pick<PageInput, "searchParams">) {
+  return <AccountForm clientGoesTo={chooseTarget(await searchParams)} />;
 }

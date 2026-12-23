@@ -12,3 +12,7 @@ export async function claimVisits({ id, email, emailVerified }: Person): Promise
     data: { clientId: id },
   });
 }
+
+export async function hasClientVisits(userId: string): Promise<boolean> {
+  return (await db.visit.count({ where: { clientId: userId } })) > 0;
+}

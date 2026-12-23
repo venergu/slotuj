@@ -20,6 +20,7 @@ Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10
 | `/demo` | Demo entry with three roles |
 | `/rejestracja`, `/logowanie` | Creating a client account and signing in |
 | `/zaloz-salon` | Opening your own salon |
+| `/zaproszenie/[token]` | Joining a salon as an employee |
 | `/konto` | A client's visits, cancelling them, and the password |
 | `/konto/przeloz/[visit]` | Moving a visit to another slot or person |
 | `/moj-dzien` | An employee's day, made for a phone |
@@ -68,7 +69,9 @@ An owner or an employee belongs to one salon, and that link is kept on the accou
 
 ## Accounts
 
-There are three roles. The owner gets the panel of their salon, an employee gets only their own day, shifts and leave, and a client gets their own visits. Anyone can sign up, always as a client, and becomes an owner only by opening a salon: the role cannot be sent from the browser. Clients can still book without an account.
+There are three roles. The owner gets the panel of their salon, an employee gets only their own day, shifts and leave, and a client gets their own visits. Anyone can sign up, always as a client, becomes an owner only by opening a salon, and an employee only through an invitation: the role cannot be sent from the browser. Clients can still book without an account.
+
+The owner invites people from the "Salon" tab. The app shows a link to pass on, so this works without sending emails. The link works once, for 7 days, and only its hash is stored. A new link replaces the old one. The invited person signs up or signs in and joins with one click, unless the account already has visits as a client or belongs to a salon. Taking the access away signs the person out everywhere and turns the account back into a client account. The demo salon has no invitations, because anyone can enter it.
 
 Signing in sets two `httpOnly` cookies:
 
@@ -155,7 +158,6 @@ One known gap: checking visits and saving a shift are two steps, so a client who
 ## Next
 
 - Closing the gap between changing a shift and booking at the same moment
-- Employee accounts for people in your own salon
 - Paying deposits out to salons
 - Google sign-in
 - Reminders the day before a visit

@@ -2,6 +2,7 @@ import { DAY_KINDS, USUAL_OPENING } from "@/data/salon";
 import { usualWeek } from "@/features/salon/member-form";
 import type { SalonValues } from "@/features/salon/salon-form";
 import { toSlug } from "@/lib/slug";
+import { hasClientVisits } from "./claim-visits";
 import { db } from "./db";
 import { toShiftRows } from "./team";
 
@@ -9,10 +10,6 @@ const HAS_VISITS = "Na tym koncie masz wizyty. Dla salonu załóż osobne konto,
 const HAS_SALON = "To konto prowadzi już salon.";
 
 class AlreadyTaken extends Error {}
-
-export async function hasClientVisits(userId: string): Promise<boolean> {
-  return (await db.visit.count({ where: { clientId: userId } })) > 0;
-}
 
 async function freeSlug(name: string): Promise<string> {
   const slug = toSlug(name);

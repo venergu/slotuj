@@ -3,9 +3,11 @@ import { buttonClass } from "@/components/button";
 import { CardHeading } from "@/components/panel-heading";
 import type { StaffId } from "@/data/salon";
 import { countHours } from "@/lib/polish";
+import { MemberAccess } from "./member-access";
 import { MemberEditor, WEEKDAYS } from "./member-editor";
 import { toMemberValues, usualWeek, type MemberValues } from "./member-form";
 import { currentTeam, type SalonPlan, type TeamMember } from "./plan";
+import type { SalonSettings } from "./settings";
 
 const NOBODY = "nobody";
 const NEW_MEMBER = "new";
@@ -22,13 +24,19 @@ function describeWeek({ week }: TeamMember): string {
 
 type TeamCardProps = {
   plan: SalonPlan;
+  access: SalonSettings["access"];
+  shared: boolean;
   pending: boolean;
   onStartEditing: () => void;
   onSave: (id: StaffId | null, values: MemberValues, onSaved: () => void) => void;
   onRemove: (id: StaffId, onSaved: () => void) => void;
+  onInvite: (id: StaffId, onReady: (link: string) => void) => void;
+  onWithdraw: (id: StaffId, onDone: () => void) => void;
+  onRevoke: (id: StaffId, onDone: () => void) => void;
 };
 
-export function TeamCard({ plan, pending, onStartEditing, onSave, onRemove }: TeamCardProps) {
+export function TeamCard(props: TeamCardProps) {
+  const { plan, access, shared, pending, onStartEditing, onSave, onRemove } = props;
   const [edited, setEdited] = useState(NOBODY);
   const team = currentTeam(plan);
 
@@ -90,6 +98,16 @@ export function TeamCard({ plan, pending, onStartEditing, onSave, onRemove }: Te
                 </button>
               )}
             </div>
+            {!shared && edited !== member.id && (
+              <MemberAccess
+                name={member.name}
+                access={access[member.id]}
+                pending={pending}
+                onInvite={(onReady) => props.onInvite(member.id, onReady)}
+                onWithdraw={(onDone) => props.onWithdraw(member.id, onDone)}
+                onRevoke={(onDone) => props.onRevoke(member.id, onDone)}
+              />
+            )}
             {edited === member.id && (
               <MemberEditor
                 isNew={false}

@@ -7,7 +7,7 @@ import { SignOutButton } from "@/features/account/sign-out-button";
 import { SignUpForm } from "@/features/account/sign-up-form";
 import { OpenSalonForm } from "@/features/salon/open-salon-form";
 import { HOME } from "@/lib/roles";
-import { hasClientVisits } from "@/server/open-salon";
+import { hasClientVisits } from "@/server/claim-visits";
 import { getUser } from "@/server/session";
 
 export const metadata: Metadata = { title: "Załóż salon" };

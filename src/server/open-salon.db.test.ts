@@ -217,6 +217,6 @@ describe("the team", () => {
       data: { ...EWA, role: "employee", salonId: SALON_ID, staffId: "kuba" },
     });
 
-    expect(await removeMember(SALON_ID, "kuba")).toContain("musi zostać w zespole");
+    expect(await removeMember(SALON_ID, "kuba")).toContain("odbierz jej dostęp");
   });
 });

@@ -5,13 +5,14 @@ import { describeBlocking } from "@/features/schedule/schedule";
 import type { Prisma } from "@/generated/prisma/client";
 import { addDays, toDate, toIsoDate } from "@/lib/dates";
 import { db } from "./db";
+import { lockMember } from "./invitations";
 import { loadPlan } from "./salon";
 import { findBlocking } from "./schedule";
 
 const LARGEST_TEAM = 20;
 const TEAM_FULL = "W zespole może być najwyżej 20 osób.";
 const NOT_IN_TEAM = "Tej osoby nie ma w zespole.";
-const HAS_ACCOUNT = "Ta osoba loguje się na konto pracownika, więc musi zostać w zespole.";
+const HAS_ACCOUNT = "Ta osoba ma konto pracownika. Najpierw odbierz jej dostęp.";
 const JUST_CHANGED = "Ktoś właśnie zapisał się do tej osoby. Odśwież stronę.";
 
 export function toShiftRows(week: readonly Shift[]) {
@@ -103,6 +104,8 @@ export async function removeMember(salonId: string, id: StaffId): Promise<string
   const leftOn = toDate(await firstDayWithout(id));
 
   return db.$transaction(async (transaction) => {
+    await lockMember(transaction, id);
+
     const { count } = await transaction.staff.updateMany({
       where: { id, salonId, leftOn: null, users: { none: {} }, visits: { none: upcoming } },
       data: { leftOn },
@@ -110,6 +113,7 @@ export async function removeMember(salonId: string, id: StaffId): Promise<string
 
     if (count === 0) return JUST_CHANGED;
 
+    await transaction.invitation.deleteMany({ where: { staffId: id } });
     await transaction.leave.deleteMany({ where: { staffId: id, status: "pending" } });
     await transaction.$executeRaw`
       UPDATE "services"

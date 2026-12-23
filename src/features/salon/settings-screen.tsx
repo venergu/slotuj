@@ -4,7 +4,15 @@ import { useState, type ReactNode } from "react";
 import { Notice } from "@/components/notice";
 import { CardHeading, PanelHeading } from "@/components/panel-heading";
 import { useSaved } from "@/lib/use-saved";
-import { dismissMember, saveMember, saveSalon, setPublished } from "./actions";
+import {
+  dismissMember,
+  invite,
+  saveMember,
+  saveSalon,
+  setPublished,
+  takeAccess,
+  withdrawInvite,
+} from "./actions";
 import { Publication } from "./publication";
 import { SalonDetailsForm } from "./salon-details-form";
 import type { SalonSettings } from "./settings";
@@ -40,6 +48,8 @@ export function SettingsScreen({ settings, shared, password }: SettingsScreenPro
       <div className="flex flex-wrap items-start gap-6">
         <TeamCard
           plan={data.plan}
+          access={data.access}
+          shared={shared}
           pending={pending}
           onStartEditing={forgetResult}
           onSave={(id, values, onSaved) => {
@@ -59,6 +69,33 @@ export function SettingsScreen({ settings, shared, password }: SettingsScreenPro
               () => {
                 onSaved();
                 setNote("Osoba usunięta z zespołu.");
+              },
+            );
+          }}
+          onInvite={(id, onReady) => {
+            setNote(null);
+            save(
+              () => invite(id),
+              ({ link }) => link && onReady(link),
+            );
+          }}
+          onWithdraw={(id, onDone) => {
+            setNote(null);
+            save(
+              () => withdrawInvite(id),
+              () => {
+                onDone();
+                setNote("Zaproszenie wycofane. Stary link już nie działa.");
+              },
+            );
+          }}
+          onRevoke={(id, onDone) => {
+            setNote(null);
+            save(
+              () => takeAccess(id),
+              () => {
+                onDone();
+                setNote("Dostęp odebrany.");
               },
             );
           }}

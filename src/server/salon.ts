@@ -7,6 +7,7 @@ import type { ServiceValues } from "@/features/services/catalog";
 import type { Prisma } from "@/generated/prisma/client";
 import { toIsoDate } from "@/lib/dates";
 import { db } from "./db";
+import { loadAccess } from "./invitations";
 
 const DAYS_IN_WEEK = 7;
 const PUBLISHED = { publishedAt: { not: null } } satisfies Prisma.SalonWhereInput;
@@ -178,9 +179,12 @@ export async function archiveService(salonId: string, id: string): Promise<void>
 }
 
 export async function loadSettings(salonId: string): Promise<SalonSettings> {
-  const { salon, published, plan } = await loadSalon(salonId);
+  const [{ salon, published, plan }, access] = await Promise.all([
+    loadSalon(salonId),
+    loadAccess(salonId),
+  ]);
 
-  return { info: salon, published, plan };
+  return { info: salon, published, plan, access };
 }
 
 export async function updateSalon(salonId: string, values: SalonValues): Promise<void> {
