@@ -2,7 +2,7 @@
 
 Appointment booking for barbers, salons and other service businesses. Clients pick a lit window in a building facade, pay a deposit and get a confirmation. The owner sees the whole day and drags visits between people and hours.
 
-Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10 minutes, and a paid visit shows up in the owner's calendar. Calendar changes and finished visits are saved too. Changes to services, shifts and opening hours still live in the browser and reset on reload. Payment and email sending are not there yet.
+Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10 minutes, and a paid visit shows up in the owner's calendar. When two people pick the same slot at the same moment, a PostgreSQL exclusion constraint lets only one of them in. Calendar changes and finished visits are saved too. Changes to services, shifts and opening hours still live in the browser and reset on reload. Payment and email sending are not there yet.
 
 ![Booking page with free slots shown as lit windows](docs/booking.png)
 
@@ -78,7 +78,6 @@ Slot rules live in plain functions without React, so the tests call them directl
 
 ## Next
 
-- A database constraint that stops two people from booking the same slot at the same moment. Today the check and the save are two separate steps, so a tie is still possible
 - Saving services, shifts and opening hours
 - Google sign-in, password reset and accounts for clients
 - Stripe in test mode and real confirmation emails
