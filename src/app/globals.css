@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-figtree), "Segoe UI", sans-serif;
+  --font-display: var(--font-familjen), "Trebuchet MS", sans-serif;
+}
+
+@theme {
+  --color-wall: #12302e;
+  --color-lamp: #ffc92e;
+  --color-lamp-bright: #ffd75f;
+  --color-unlit: rgb(255 255 255 / 0.08);
+
+  --color-mist: #eef2f1;
+  --color-tint: #dce6e4;
+  --color-booked: #d3e1de;
+  --color-ink: #14211f;
+  --color-muted: #51625f;
+  --color-hush: #d5e0de;
+  --color-hush-strong: #e4ecea;
+
+  --color-line: #cbd6d4;
+  --color-line-soft: #dce4e2;
+  --color-line-strong: #7d8e8b;
+
+  --color-alarm: #c8371b;
+  --color-alarm-ink: #7a2410;
+  --color-alarm-text: #9c2a12;
+  --color-alarm-soft: #fbe3dc;
+  --color-now: #b32e14;
+  --color-focus: #2f6bff;
+}
+
+@layer base {
+  body {
+    background: var(--color-mist);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.45;
+  }
+
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+}
+
+@utility display {
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+@utility stripes {
+  background: repeating-linear-gradient(
+    135deg,
+    #eef2f1 0 6px,
+    #e0e8e6 6px 12px
+  );
+}
