@@ -1,6 +1,5 @@
 import { dayOfMonth, weekdayOf } from "@/lib/dates";
 import {
-  BOOKING_DAYS,
   findFreeStaff,
   isSameSlot,
   slotStarts,
@@ -16,7 +15,7 @@ export function SlotGrid({ query, chosen, onSelect }: SlotGridProps) {
 
   return (
     <div className="grid grid-cols-6 gap-[clamp(5px,1vw,10px)]">
-      {BOOKING_DAYS.map((date) => (
+      {query.offer.days.map((date) => (
         <div key={date} className="flex flex-col gap-1.5">
           <div className="flex flex-col items-center pb-2 leading-[1.15]">
             <span className="text-[14px] text-hush">{weekdayOf(date).short}</span>

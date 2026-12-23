@@ -35,7 +35,7 @@ Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10
 | `/haslo/nowe` | Setting the new password from that link |
 | `/mail` | Preview of the confirmation email |
 
-The interface is in Polish. The ten salons, the people and the numbers are made up, and the clock is set to 13 January 2027, 12:20.
+The interface is in Polish. The ten salons, the people and the numbers are made up. "Today" is the real day in Poland.
 
 ## Run it
 
@@ -53,7 +53,7 @@ npm run dev
 
 Before the last step, paste the printed value into `.env` as `BETTER_AUTH_SECRET`.
 
-`npm run db:seed` replaces all salons, visits, services, shifts, opening hours and leave with the demo ones, so run it again whenever you want a clean start.
+`npm run db:seed` puts the demo salons back to their first state, with visits for this week, the next one and the past weeks. Run it again when the demo calendars get empty. Salons that people opened themselves stay untouched.
 
 ## Salons
 
@@ -122,8 +122,6 @@ When the owner moves a visit in the calendar, the client is told only after the 
 
 Nothing starts this by itself, so on a server run it once a day. A scheduler that can only open an address can call `/api/reminders` with the header `Authorization: Bearer <CRON_SECRET>`. Without `CRON_SECRET` in `.env` that address stays off.
 
-"The next day" follows the fixed demo date in `src/data/salon.ts`, like the rest of the app.
-
 ## Cancelling and moving
 
 A signed-in client can cancel a visit until it starts, and move it until 24 hours before. The price and the paid deposit stay with a moved visit.
@@ -177,7 +175,6 @@ One known gap: checking visits and saving a shift are two steps, so a client who
 
 - Closing the gap between changing a shift and booking at the same moment
 - Paying deposits out to salons
-- Real dates instead of the fixed demo day
 
 ## Stack
 

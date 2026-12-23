@@ -125,6 +125,10 @@ export function mondayOf(date: IsoDate): IsoDate {
   return addDays(date, -((weekdayIndex(date) + 6) % 7));
 }
 
+export function workDayFrom(date: IsoDate): IsoDate {
+  return weekdayIndex(date) === 0 ? addDays(date, 1) : date;
+}
+
 export function weekOf(date: IsoDate): { from: IsoDate; before: IsoDate } {
   const from = mondayOf(date);
 

@@ -1,4 +1,5 @@
-import { NOW, type StaffId } from "@/data/salon";
+import type { StaffId } from "@/data/salon";
+import type { Moment } from "@/lib/clock";
 import type { IsoDate } from "@/lib/dates";
 import type { TimeRange } from "@/lib/time";
 import { freeGaps, isFinished } from "../calendar/planner";
@@ -17,10 +18,11 @@ type AgendaQuery = {
   date: IsoDate;
   staffId: StaffId;
   closedIds: ReadonlySet<string>;
+  now: Moment;
 };
 
 export function buildAgenda(query: AgendaQuery): AgendaItem[] {
-  const { plan, visits, date, staffId, closedIds } = query;
+  const { plan, visits, date, staffId, closedIds, now } = query;
   const pause = breakOn(plan, staffId, date);
   const own = visits.filter((visit) => visit.date === date && visit.staffId === staffId);
   const lastVisitStart = Math.max(...own.map(({ start }) => start));
@@ -28,13 +30,13 @@ export function buildAgenda(query: AgendaQuery): AgendaItem[] {
   const visitItems = own.map((visit): AgendaItem => {
     const range = { start: visit.start, end: visit.end };
 
-    if (isFinished(visit) || closedIds.has(visit.id)) return { kind: "finished", visit, range };
-    if (range.start <= NOW) return { kind: "current", visit, range };
+    if (isFinished(visit, now) || closedIds.has(visit.id)) return { kind: "finished", visit, range };
+    if (range.start <= now.minute) return { kind: "current", visit, range };
 
     return { kind: "upcoming", visit, range };
   });
 
-  const gapItems = freeGaps(plan, visits, date, staffId)
+  const gapItems = freeGaps(plan, visits, date, staffId, now)
     .filter(({ start }) => start < lastVisitStart)
     .map((range): AgendaItem => ({ kind: "free", range }));
 

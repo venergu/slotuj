@@ -1,11 +1,12 @@
+import { clock } from "@/lib/clock";
 import { isRecord, isShortText } from "@/lib/parse";
-import { BOOKING_DAYS, type Slot, type SlotRequest } from "./availability";
+import { bookingDays, type Slot, type SlotRequest } from "./availability";
 
 export function parseSlot(input: unknown): Slot | null {
   if (!isRecord(input)) return null;
 
   const { start } = input;
-  const date = BOOKING_DAYS.find((day) => day === input.date);
+  const date = bookingDays(clock().date).find((day) => day === input.date);
 
   if (!date || typeof start !== "number" || !Number.isInteger(start)) return null;
 

@@ -1,11 +1,17 @@
 import type { DaysOff } from "@/features/salon/plan";
+import { addDays, mondayOf, type IsoDate } from "@/lib/dates";
 import { BRZYTWA_PLAN } from "./brzytwa";
 
 export const DEMO_PLAN = BRZYTWA_PLAN;
 
 export const DEMO_SERVICES = DEMO_PLAN.services;
 
-export const DEMO_LEAVES: readonly DaysOff[] = [
-  { staffId: "igor", from: "2027-01-25", to: "2027-01-30" },
-  { staffId: "marta", from: "2027-02-05", to: "2027-02-05" },
-];
+export function demoLeaves(today: IsoDate): DaysOff[] {
+  const monday = mondayOf(today);
+  const martaDayOff = addDays(monday, 25);
+
+  return [
+    { staffId: "igor", from: addDays(monday, 14), to: addDays(monday, 19) },
+    { staffId: "marta", from: martaDayOff, to: martaDayOff },
+  ];
+}

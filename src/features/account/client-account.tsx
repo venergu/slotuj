@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { buttonClass } from "@/components/button";
 import { PRODUCT_NAME } from "@/data/salon";
+import type { Moment } from "@/lib/clock";
 import type { ClientVisit } from "@/server/visits";
 import { AddressCheck } from "./address-check";
 import { ClientVisits } from "./client-visits";
@@ -14,10 +15,11 @@ type ClientAccountProps = {
   linkFailed: boolean;
   hasPassword: boolean;
   visits: readonly ClientVisit[];
+  now: Moment;
 };
 
 export function ClientAccount(props: ClientAccountProps) {
-  const { name, email, needsCheck, linkFailed, hasPassword, visits } = props;
+  const { name, email, needsCheck, linkFailed, hasPassword, visits, now } = props;
 
   return (
     <div className="mx-auto flex max-w-[1200px] flex-col px-5 pb-14 md:px-6">
@@ -44,7 +46,7 @@ export function ClientAccount(props: ClientAccountProps) {
 
         {needsCheck && <AddressCheck email={email} linkFailed={linkFailed} />}
 
-        <ClientVisits visits={visits} />
+        <ClientVisits visits={visits} now={now} />
 
         <section className="flex flex-col gap-4 border-t-[1.5px] border-line pt-8">
           <h2 className="text-[20px] font-bold">Hasło</h2>

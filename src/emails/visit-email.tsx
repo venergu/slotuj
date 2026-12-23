@@ -1,5 +1,4 @@
 import type { Reservation } from "@/features/booking/availability";
-import { isDayAhead } from "@/features/booking/change-rules";
 import { describeReservation } from "@/features/booking/reservation-text";
 import { firstNameOf } from "@/lib/names";
 import { Card, Details, EmailButton, EmailText, Heading, LitWindow, SmallPrint } from "./parts";
@@ -18,13 +17,14 @@ type VisitEmailProps = {
   calendarUrl: string;
   manageUrl: string;
   hasAccount: boolean;
+  canMove: boolean;
   news?: VisitEmailNews;
 };
 
 export function VisitEmail(props: VisitEmailProps) {
-  const { reservation, clientName, calendarUrl, manageUrl, hasAccount, news = "booked" } = props;
+  const { reservation, clientName, calendarUrl, manageUrl } = props;
+  const { hasAccount, canMove, news = "booked" } = props;
   const visit = describeReservation(reservation);
-  const canMove = isDayAhead(reservation.slot);
 
   return (
     <EmailText>

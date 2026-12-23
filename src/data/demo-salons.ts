@@ -9,14 +9,13 @@ import {
   type Service,
   type TeamMember,
 } from "@/features/salon/plan";
-import { BOOKING_DAYS } from "@/features/booking/availability";
 import type { IsoDate } from "@/lib/dates";
 import { seededRandom } from "@/lib/seeded-random";
 import { overlaps, type TimeRange } from "@/lib/time";
 import { BRZYTWA, BRZYTWA_PLAN } from "./brzytwa";
-import { DEMO_HISTORY } from "./demo-history";
-import { DEMO_LEAVES } from "./demo-plan";
-import { DEMO_VISITS } from "./demo-visits";
+import { demoHistory } from "./demo-history";
+import { demoLeaves } from "./demo-plan";
+import { demoDays, demoVisits } from "./demo-visits";
 import type { OpeningHours } from "./salon";
 
 export type DemoSalon = {
@@ -358,11 +357,11 @@ function fillShift({ plan, member, date, busyness }: FillQuery, seed: number) {
   return visits;
 }
 
-function toDemoSalon(blueprint: Blueprint, salonIndex: number): DemoSalon {
+function toDemoSalon(blueprint: Blueprint, salonIndex: number, today: IsoDate): DemoSalon {
   const { id, name, category, street, city, about, busyness } = blueprint;
   const plan = toPlan(blueprint);
 
-  const visits = BOOKING_DAYS.flatMap((date, dayIndex) =>
+  const visits = demoDays(today).flatMap((date, dayIndex) =>
     plan.team.flatMap((member, memberIndex) =>
       fillShift(
         { plan, member, date, busyness },
@@ -374,12 +373,18 @@ function toDemoSalon(blueprint: Blueprint, salonIndex: number): DemoSalon {
   return { info: { id, name, category, street, city, about }, plan, leaves: [], visits };
 }
 
-export const DEMO_SALONS: readonly DemoSalon[] = [
-  {
-    info: BRZYTWA,
-    plan: { ...BRZYTWA_PLAN, shiftChanges: DEMO_HISTORY.shiftChanges },
-    leaves: DEMO_LEAVES,
-    visits: [...DEMO_HISTORY.visits, ...DEMO_VISITS],
-  },
-  ...BLUEPRINTS.map(toDemoSalon),
-];
+export const DEMO_SALON_IDS = [BRZYTWA.id, ...BLUEPRINTS.map(({ id }) => id)];
+
+export function demoSalons(today: IsoDate): DemoSalon[] {
+  const history = demoHistory(today);
+
+  return [
+    {
+      info: BRZYTWA,
+      plan: { ...BRZYTWA_PLAN, shiftChanges: history.shiftChanges },
+      leaves: demoLeaves(today),
+      visits: [...history.visits, ...demoVisits(today)],
+    },
+    ...BLUEPRINTS.map((blueprint, index) => toDemoSalon(blueprint, index, today)),
+  ];
+}

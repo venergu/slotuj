@@ -6,7 +6,7 @@ import type { Dispatch, ReactNode } from "react";
 import { buttonClass } from "@/components/button";
 import { Notice } from "@/components/notice";
 import { PanelHeading } from "@/components/panel-heading";
-import { TODAY } from "@/data/salon";
+import type { Moment } from "@/lib/clock";
 import {
   addDays,
   formatLongDay,
@@ -17,6 +17,7 @@ import {
 } from "@/lib/dates";
 import { countVisits, formatAmount } from "@/lib/polish";
 import { formatDuration } from "@/lib/time";
+import { useClock } from "@/lib/use-clock";
 import { teamOn, type SalonPlan } from "../salon/plan";
 import type { CalendarAction, CalendarStart, Panel } from "./calendar-state";
 import type { Change } from "./changes";
@@ -28,6 +29,7 @@ import { NewVisitForm, VisitDetails } from "./visit-panels";
 
 export function CalendarScreen(start: CalendarStart) {
   const { state, dispatch, change, undo } = useCalendar(start);
+  const now = useClock(start.now);
   const { plan, date, panel, message } = state;
   const monday = mondayOf(date);
   const undoChange = message?.kind === "done" ? message.undo : null;
@@ -75,17 +77,19 @@ export function CalendarScreen(start: CalendarStart) {
           plan={plan}
           date={date}
           visits={visits}
+          now={now}
           selectedId={panel.kind === "visit" ? panel.id : null}
           dispatch={dispatch}
           onChange={change}
         />
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
-          <DaySummary plan={plan} date={date} visits={visits} />
+          <DaySummary plan={plan} date={date} visits={visits} now={now} />
           <SidePanel
             plan={plan}
             date={date}
             panel={panel}
             visits={visits}
+            now={now}
             dispatch={dispatch}
             onChange={change}
           />
@@ -142,21 +146,21 @@ function WeekLink({ label, monday, children }: WeekLinkProps) {
   );
 }
 
-type DayProps = { plan: SalonPlan; date: IsoDate; visits: readonly Visit[] };
+type DayProps = { plan: SalonPlan; date: IsoDate; visits: readonly Visit[]; now: Moment };
 
-function describeFreeTime({ plan, date, visits }: DayProps): string {
-  if (date < TODAY) return "Dzień zakończony";
+function describeFreeTime({ plan, date, visits, now }: DayProps): string {
+  if (date < now.date) return "Dzień zakończony";
 
   const freeMinutes = plan.team
-    .flatMap(({ id }) => freeGaps(plan, visits, date, id))
+    .flatMap(({ id }) => freeGaps(plan, visits, date, id, now))
     .reduce((total, { start, end }) => total + end - start, 0);
 
   if (freeMinutes === 0) return "Wszystko zajęte";
 
-  return `${date === TODAY ? "Do końca dnia wolne" : "Wolne"} ${formatDuration(freeMinutes)}`;
+  return `${date === now.date ? "Do końca dnia wolne" : "Wolne"} ${formatDuration(freeMinutes)}`;
 }
 
-function DaySummary({ plan, date, visits }: DayProps) {
+function DaySummary({ plan, date, visits, now }: DayProps) {
   const revenue = visits.reduce((total, visit) => total + visit.price, 0);
 
   return (
@@ -165,7 +169,9 @@ function DaySummary({ plan, date, visits }: DayProps) {
         {formatAmount(revenue)} zł
       </span>
       <span className="text-hush-strong">{countVisits(visits.length)} tego dnia</span>
-      <span className="font-semibold text-lamp">{describeFreeTime({ plan, date, visits })}</span>
+      <span className="font-semibold text-lamp">
+        {describeFreeTime({ plan, date, visits, now })}
+      </span>
     </section>
   );
 }
@@ -175,11 +181,14 @@ type SidePanelProps = {
   date: IsoDate;
   panel: Panel;
   visits: readonly Visit[];
+  now: Moment;
   dispatch: Dispatch<CalendarAction>;
   onChange: (change: Change) => void;
 };
 
-function SidePanel({ plan, date, panel, visits, dispatch, onChange }: SidePanelProps) {
+function SidePanel(props: SidePanelProps) {
+  const { plan, date, panel, visits, now, dispatch, onChange } = props;
+
   if (panel.kind === "new") {
     return (
       <NewVisitForm
@@ -194,7 +203,7 @@ function SidePanel({ plan, date, panel, visits, dispatch, onChange }: SidePanelP
 
   const visit = panel.kind === "visit" && visits.find(({ id }) => id === panel.id);
 
-  if (visit) return <VisitDetails plan={plan} visit={visit} onChange={onChange} />;
+  if (visit) return <VisitDetails plan={plan} visit={visit} now={now} onChange={onChange} />;
 
   return (
     <p className="rounded-[10px] bg-white p-5">

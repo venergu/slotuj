@@ -1,8 +1,9 @@
-import { NOW, TODAY, type Shift, type StaffId } from "@/data/salon";
+import type { Shift, StaffId } from "@/data/salon";
 import type { MemberValues } from "@/features/salon/member-form";
 import { currentTeam } from "@/features/salon/plan";
 import { describeBlocking } from "@/features/schedule/schedule";
 import type { Prisma } from "@/generated/prisma/client";
+import { clock } from "@/lib/clock";
 import { addDays, toDate, toIsoDate } from "@/lib/dates";
 import { db } from "./db";
 import { lockMember } from "./invitations";
@@ -68,14 +69,15 @@ export async function updateMember(
 }
 
 function upcomingVisits(): Prisma.VisitWhereInput {
-  const today = toDate(TODAY);
+  const { date, minute } = clock();
+  const today = toDate(date);
 
   return {
     cancelledAt: null,
     finishedAt: null,
     AND: [
       { OR: [{ heldUntil: null }, { heldUntil: { gt: new Date() } }] },
-      { OR: [{ date: { gt: today } }, { date: today, endMinute: { gt: NOW } }] },
+      { OR: [{ date: { gt: today } }, { date: today, endMinute: { gt: minute } }] },
     ],
   };
 }
@@ -85,9 +87,10 @@ async function firstDayWithout(staffId: StaffId) {
     where: { staffId, cancelledAt: null, heldUntil: null },
     _max: { date: true },
   });
+  const today = clock().date;
   const dayAfterLast = _max.date && addDays(toIsoDate(_max.date), 1);
 
-  return dayAfterLast && dayAfterLast > TODAY ? dayAfterLast : TODAY;
+  return dayAfterLast && dayAfterLast > today ? dayAfterLast : today;
 }
 
 export async function removeMember(salonId: string, id: StaffId): Promise<string | null> {

@@ -5,6 +5,7 @@ import { buttonClass } from "@/components/button";
 import { Loading } from "@/components/loading";
 import { SiteHeader } from "@/components/site-header";
 import { CatalogueScreen } from "@/features/catalogue/catalogue-screen";
+import { clock } from "@/lib/clock";
 import { HOME } from "@/lib/roles";
 import { loadCatalogue } from "@/server/catalogue";
 import { getUser } from "@/server/session";
@@ -56,7 +57,7 @@ export default function CataloguePage() {
 async function Salons() {
   await io();
 
-  return <CatalogueScreen cards={await loadCatalogue()} />;
+  return <CatalogueScreen cards={await loadCatalogue()} today={clock().date} />;
 }
 
 async function AccountLink() {

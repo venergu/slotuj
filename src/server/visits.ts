@@ -1,6 +1,6 @@
 import type { StaffId } from "@/data/salon";
 import {
-  BOOKING_DAYS,
+  bookingDays,
   buildOffer,
   findFreeStaff,
   HOLD_MINUTES,
@@ -14,6 +14,7 @@ import { normalizeEmail, type BookedBy } from "@/features/booking/contact";
 import type { Visit } from "@/features/calendar/visit";
 import type { SalonInfo } from "@/features/salon/plan";
 import type { Prisma } from "@/generated/prisma/client";
+import { clock } from "@/lib/clock";
 import { toDate, toIsoDate, type IsoDate } from "@/lib/dates";
 import { db } from "./db";
 import { findSalon, toSalonInfo } from "./salon";
@@ -101,7 +102,7 @@ export async function loadBusyTimes(salonId?: string, exceptId?: string): Promis
       id: { not: exceptId },
       cancelledAt: null,
       staff: { salonId },
-      date: { in: BOOKING_DAYS.map(toDate) },
+      date: { in: bookingDays(clock().date).map(toDate) },
       OR: [{ heldUntil: null }, { heldUntil: { gt: new Date() } }],
     },
     select: { staffId: true, date: true, startMinute: true, endMinute: true, pauseAfter: true },
@@ -128,7 +129,7 @@ export async function findAvailability(
 
   if (!found || (!found.published && !isMoving)) return null;
 
-  return { offer: buildOffer(found.salon, found.plan), busy };
+  return { offer: buildOffer(found.salon, found.plan, clock()), busy };
 }
 
 export async function loadAvailability(salonId: string): Promise<Availability> {

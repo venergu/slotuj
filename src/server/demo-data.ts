@@ -1,14 +1,16 @@
-import type { DemoSalon } from "@/data/demo-salons";
+import { DEMO_SALON_IDS, type DemoSalon } from "@/data/demo-salons";
 import { DAY_KINDS } from "@/data/salon";
 import { toDate } from "@/lib/dates";
 import { db } from "./db";
 
-export async function removeSalons(): Promise<void> {
+export async function removeDemoSalons(): Promise<void> {
+  const ofDemo = { salonId: { in: DEMO_SALON_IDS } };
+
   await db.$transaction([
-    db.visit.deleteMany(),
-    db.service.deleteMany(),
-    db.staff.deleteMany(),
-    db.salon.deleteMany(),
+    db.visit.deleteMany({ where: { staff: ofDemo } }),
+    db.service.deleteMany({ where: ofDemo }),
+    db.staff.deleteMany({ where: ofDemo }),
+    db.salon.deleteMany({ where: { id: { in: DEMO_SALON_IDS } } }),
   ]);
 }
 

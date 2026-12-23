@@ -5,7 +5,6 @@ import { formatTime } from "@/lib/time";
 import { nameOf } from "../salon/plan";
 import { AllSalonsLink } from "./all-salons-link";
 import {
-  BOOKING_DAYS,
   findFreeStaff,
   freeSlots,
   isSameSlot,
@@ -32,7 +31,7 @@ export function PhoneChooser(props: ChooserProps) {
 type PhoneSlotsProps = Omit<ChooserProps, "step"> & { slot: Slot | null };
 
 function PhoneSlots({ state, slot, pending, onReserve, dispatch }: PhoneSlotsProps) {
-  const [date, setDate] = useState(slot?.date ?? freeSlots(state)[0]?.date ?? BOOKING_DAYS[0]);
+  const [date, setDate] = useState(slot?.date ?? freeSlots(state)[0]?.date ?? state.offer.days[0]);
   const [editing, setEditing] = useState(false);
   const { service } = state;
 
@@ -85,7 +84,7 @@ function PhoneSlots({ state, slot, pending, onReserve, dispatch }: PhoneSlotsPro
         className="mt-1 flex flex-1 flex-col gap-4 bg-wall px-4 pt-4 pb-[18px] text-white"
       >
         <div className="grid grid-cols-6 gap-1">
-          {BOOKING_DAYS.map((day) => (
+          {state.offer.days.map((day) => (
             <button
               key={day}
               type="button"

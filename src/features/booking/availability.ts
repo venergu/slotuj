@@ -1,5 +1,6 @@
-import { NOW, TODAY, type OpeningHours, type StaffId } from "@/data/salon";
-import type { IsoDate } from "@/lib/dates";
+import type { OpeningHours, StaffId } from "@/data/salon";
+import type { Moment } from "@/lib/clock";
+import { addDays, weekdayIndex, type IsoDate } from "@/lib/dates";
 import { freeStarts } from "@/lib/free-starts";
 import { overlaps, type TimeRange } from "@/lib/time";
 import {
@@ -37,6 +38,8 @@ export type Offer = {
   services: readonly Service[];
   opening: OpeningHours;
   frame: TimeRange;
+  now: Moment;
+  days: readonly IsoDate[];
   working: readonly StaffTime[];
 };
 
@@ -49,21 +52,21 @@ export type Query = Availability & {
 
 export const HOLD_MINUTES = 10;
 
-export const BOOKING_DAYS: readonly IsoDate[] = [
-  "2027-01-13",
-  "2027-01-14",
-  "2027-01-15",
-  "2027-01-16",
-  "2027-01-18",
-  "2027-01-19",
-];
-
+const DAYS_SHOWN = 6;
+const SUNDAY = 0;
 const SHORTEST_STEP = 45;
 const MINUTES_IN_DAY = 1440;
 
-export function buildOffer(salon: SalonInfo, plan: SalonPlan): Offer {
+export function bookingDays(today: IsoDate): IsoDate[] {
+  return Array.from({ length: DAYS_SHOWN + 1 }, (_, index) => addDays(today, index))
+    .filter((date) => weekdayIndex(date) !== SUNDAY)
+    .slice(0, DAYS_SHOWN);
+}
+
+export function buildOffer(salon: SalonInfo, plan: SalonPlan, now: Moment): Offer {
   const team = currentTeam(plan);
-  const working = BOOKING_DAYS.flatMap((date) =>
+  const days = bookingDays(now.date);
+  const working = days.flatMap((date) =>
     team.flatMap(({ id: staffId }): StaffTime[] => {
       const shift = shiftOn(plan, staffId, date);
 
@@ -77,6 +80,8 @@ export function buildOffer(salon: SalonInfo, plan: SalonPlan): Offer {
     services: plan.services.filter(({ online }) => online),
     opening: plan.opening,
     frame: dayFrame(plan),
+    now,
+    days,
     working,
   };
 }
@@ -116,7 +121,7 @@ function isStaffFree(staffId: StaffId, slot: Slot, { offer, service, busy }: Que
 
   if (!working || visit.start < working.start || visit.end > working.end) return false;
   if (!service.staff.includes(staffId)) return false;
-  if (date === TODAY && start <= NOW) return false;
+  if (date === offer.now.date && start <= offer.now.minute) return false;
   if (pause && overlaps(visit, pause)) return false;
 
   return !busy.some((taken) => isTheirs(taken) && overlaps(blocked, taken));
@@ -137,7 +142,7 @@ export function toReservation(
 }
 
 export function freeSlots(query: Query): Slot[] {
-  return BOOKING_DAYS.flatMap((date) =>
+  return query.offer.days.flatMap((date) =>
     slotStarts(query.offer, query.service)
       .map((start) => ({ date, start }))
       .filter((slot) => findFreeStaff(slot, query)),
@@ -145,10 +150,11 @@ export function freeSlots(query: Query): Slot[] {
 }
 
 export function nearestFreeSlots(target: Slot, query: Query, limit: number): Slot[] {
-  const targetDay = BOOKING_DAYS.indexOf(target.date);
+  const { days } = query.offer;
+  const targetDay = days.indexOf(target.date);
 
   const distanceTo = ({ date, start }: Slot) =>
-    Math.abs(BOOKING_DAYS.indexOf(date) - targetDay) * MINUTES_IN_DAY +
+    Math.abs(days.indexOf(date) - targetDay) * MINUTES_IN_DAY +
     Math.abs(start - target.start);
 
   return freeSlots(query)

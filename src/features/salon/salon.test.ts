@@ -85,7 +85,7 @@ describe("someone who left", () => {
   });
 
   it("cannot be booked any more", () => {
-    const offer = buildOffer(BRZYTWA, plan);
+    const offer = buildOffer(BRZYTWA, plan, { date: "2027-01-13", minute: 740 });
 
     expect(currentTeam(plan).map(({ id }) => id)).toEqual(["marta", "igor"]);
     expect(offer.team.map(({ id }) => id)).toEqual(["marta", "igor"]);

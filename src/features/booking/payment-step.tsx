@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { buttonClass } from "@/components/button";
 import { Cornice } from "@/components/cornice";
 import { Field } from "@/components/field";
+import type { Moment } from "@/lib/clock";
 import type { Reservation } from "./availability";
 import { isDayAhead } from "./change-rules";
 import { findContactProblem, type Contact } from "./contact";
@@ -12,6 +13,7 @@ import { useHoldTimer } from "./use-hold-timer";
 
 type PaymentStepProps = {
   reservation: Reservation;
+  now: Moment;
   contact: Contact;
   stripeKey: string | null;
   pending: boolean;
@@ -24,6 +26,7 @@ type PaymentStepProps = {
 
 export function PaymentStep({
   reservation,
+  now,
   contact,
   stripeKey,
   pending,
@@ -123,7 +126,7 @@ export function PaymentStep({
             {visit.deposit ? `Zapłać ${visit.deposit} zł` : "Rezerwuję"}
           </button>
           <span className="hidden flex-[1_1_240px] text-[15px] text-muted md:block">
-            {describeDeposit(reservation)}
+            {describeDeposit(reservation, now)}
           </span>
           <span className="text-center text-[14px] text-muted md:hidden">
             {visit.deposit
@@ -146,9 +149,9 @@ export function PaymentStep({
   );
 }
 
-function describeDeposit({ service, slot }: Reservation): string {
+function describeDeposit({ service, slot }: Reservation, now: Moment): string {
   if (service.deposit === 0) return "Ta usługa nie wymaga zaliczki. Zapłacisz na miejscu.";
-  if (isDayAhead(slot)) {
+  if (isDayAhead(slot, now)) {
     return "Zwrócimy całość, jeśli odwołasz co najmniej 24 godziny przed wizytą.";
   }
 

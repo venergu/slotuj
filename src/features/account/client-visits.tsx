@@ -4,18 +4,23 @@ import Link from "next/link";
 import { useState } from "react";
 import { buttonClass } from "@/components/button";
 import { Notice } from "@/components/notice";
+import type { Moment } from "@/lib/clock";
 import { formatLongDay } from "@/lib/dates";
 import { formatTime } from "@/lib/time";
+import { useClock } from "@/lib/use-clock";
 import { useSaved } from "@/lib/use-saved";
 import type { ClientVisit } from "@/server/visits";
 import { isDayAhead, isUpcoming } from "../booking/change-rules";
 import { cancelMyVisit } from "./visit-actions";
 
-export function ClientVisits({ visits }: { visits: readonly ClientVisit[] }) {
+type ClientVisitsProps = { visits: readonly ClientVisit[]; now: Moment };
+
+export function ClientVisits({ visits, now: loadedAt }: ClientVisitsProps) {
+  const now = useClock(loadedAt);
   const { data, problem, pending, save } = useSaved(visits);
   const [note, setNote] = useState<string | null>(null);
   const isPlanned = (visit: ClientVisit) =>
-    !visit.cancelled && !visit.finished && isUpcoming(visit);
+    !visit.cancelled && !visit.finished && isUpcoming(visit, now);
   const planned = data.filter(isPlanned);
   const past = data.filter((visit) => !isPlanned(visit)).reverse();
 
@@ -51,6 +56,7 @@ export function ClientVisits({ visits }: { visits: readonly ClientVisit[] }) {
               <PlannedVisit
                 key={visit.id}
                 visit={visit}
+                canMove={isDayAhead(visit, now)}
                 pending={pending}
                 onCancel={() => cancel(visit)}
               />
@@ -73,12 +79,16 @@ export function ClientVisits({ visits }: { visits: readonly ClientVisit[] }) {
   );
 }
 
-type PlannedVisitProps = { visit: ClientVisit; pending: boolean; onCancel: () => void };
+type PlannedVisitProps = {
+  visit: ClientVisit;
+  canMove: boolean;
+  pending: boolean;
+  onCancel: () => void;
+};
 
-function PlannedVisit({ visit, pending, onCancel }: PlannedVisitProps) {
+function PlannedVisit({ visit, canMove, pending, onCancel }: PlannedVisitProps) {
   const [asking, setAsking] = useState(false);
   const paid = visit.depositPaid ? visit.deposit : 0;
-  const canMove = isDayAhead(visit);
 
   return (
     <li className="flex flex-col gap-1 rounded-[32px_32px_4px_4px] bg-lamp px-6 pt-8 pb-6">

@@ -1,9 +1,11 @@
-import { TODAY, type StaffId } from "@/data/salon";
+import type { StaffId } from "@/data/salon";
+import type { Moment } from "@/lib/clock";
 import { mondayOf, type IsoDate } from "@/lib/dates";
 import { firstNameOf } from "@/lib/names";
 import type { TimeRange } from "@/lib/time";
 import { nameOf, type SalonPlan, type Service } from "../salon/plan";
 import { planChange, type Change } from "./changes";
+import { isFinished } from "./planner";
 import type { Visit } from "./visit";
 
 export type NewVisit = {
@@ -48,11 +50,15 @@ export type CalendarAction =
 
 const HINT: Panel = { kind: "hint" };
 
-export type CalendarStart = { plan: SalonPlan; visits: readonly Visit[]; date: IsoDate };
+export type CalendarStart = { plan: SalonPlan; visits: readonly Visit[]; date: IsoDate; now: Moment };
 
-export function initialCalendar({ plan, visits, date }: CalendarStart): CalendarState {
+export function initialCalendar({ plan, visits, date, now }: CalendarStart): CalendarState {
   const selected = visits.find(
-    (visit) => visit.date === date && date === TODAY && visit.client === "Michał Król",
+    (visit) =>
+      visit.date === date &&
+      date === now.date &&
+      visit.client === "Michał Król" &&
+      !isFinished(visit, now),
   );
 
   return {

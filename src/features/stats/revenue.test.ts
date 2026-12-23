@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { BRZYTWA_PLAN } from "@/data/brzytwa";
-import { DEMO_HISTORY } from "@/data/demo-history";
+import { demoHistory } from "@/data/demo-history";
 import { monthDates } from "@/lib/dates";
 import { idlePercent, revenueByDay, revenueByService, revenueOf, workTimes } from "./revenue";
 
+const DEMO_HISTORY = demoHistory("2027-01-13");
 const DECEMBER = monthDates("2026-12");
 const PLAN = { ...BRZYTWA_PLAN, shiftChanges: DEMO_HISTORY.shiftChanges };
 const visits = DEMO_HISTORY.visits.filter(({ date }) => date <= "2026-12-31");

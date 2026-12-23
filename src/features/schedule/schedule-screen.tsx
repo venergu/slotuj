@@ -4,7 +4,7 @@ import { useState } from "react";
 import { buttonClass } from "@/components/button";
 import { Notice } from "@/components/notice";
 import { PanelHeading } from "@/components/panel-heading";
-import { TODAY, type Shift, type StaffId } from "@/data/salon";
+import type { Shift, StaffId } from "@/data/salon";
 import { addDays, formatDateSpan, formatShortDay, workWeekOf, type IsoDate } from "@/lib/dates";
 import { useSaved } from "@/lib/use-saved";
 import { nameOf, openingOn, shiftOn } from "../salon/plan";
@@ -23,9 +23,11 @@ function spanOf(day: IsoDate): string {
   return formatDateSpan(dates[0], dates[dates.length - 1]);
 }
 
-export function ScheduleScreen({ schedule }: { schedule: Schedule }) {
+type ScheduleScreenProps = { schedule: Schedule; today: IsoDate };
+
+export function ScheduleScreen({ schedule, today }: ScheduleScreenProps) {
   const { data, problem, pending, save, clearProblem } = useSaved(schedule);
-  const [day, setDay] = useState(TODAY);
+  const [day, setDay] = useState(today);
   const [edited, setEdited] = useState<EditedShift | null>(null);
   const [copiedTo, setCopiedTo] = useState<IsoDate | null>(null);
 

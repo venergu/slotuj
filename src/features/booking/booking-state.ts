@@ -1,3 +1,4 @@
+import { addDays } from "@/lib/dates";
 import type { Service } from "../salon/plan";
 import {
   findFreeStaff,
@@ -37,7 +38,7 @@ export type BookingAction =
   | { type: "paid" }
   | { type: "bookAnother" };
 
-const SUGGESTED_SLOT: Slot = { date: "2027-01-14", start: 870 };
+const SUGGESTED_START = 870;
 
 function staffOrAnyone({ staff }: Service, choice: StaffChoice): StaffChoice {
   return choice === "any" || staff.includes(choice) ? choice : "any";
@@ -62,13 +63,14 @@ export function initialBooking(start: BookingStart): BookingState {
 
   const staffChoice = staffOrAnyone(service, "kuba");
   const choice = { ...availability, service, staffChoice };
-  const isOffered = slotStarts(choice.offer, service).includes(SUGGESTED_SLOT.start);
-  const isFree = isOffered && findFreeStaff(SUGGESTED_SLOT, choice) !== null;
+  const suggested = { date: addDays(choice.offer.now.date, 1), start: SUGGESTED_START };
+  const isOffered = slotStarts(choice.offer, service).includes(suggested.start);
+  const isFree = isOffered && findFreeStaff(suggested, choice) !== null;
 
   return {
     ...choice,
     contact,
-    step: { kind: "choosing", slot: isFree ? SUGGESTED_SLOT : null },
+    step: { kind: "choosing", slot: isFree ? suggested : null },
   };
 }
 

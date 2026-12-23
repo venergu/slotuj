@@ -1,5 +1,6 @@
 import { buttonClass } from "@/components/button";
 import { Cornice } from "@/components/cornice";
+import { formatMonth, monthIn, type IsoDate } from "@/lib/dates";
 import { nameOf } from "../salon/plan";
 import {
   findFreeStaff,
@@ -11,6 +12,10 @@ import type { ChooserProps } from "./booking-flow";
 import { ServiceChoices, StaffChoices } from "./choices";
 import { describeShortSlot, describeSlot, describeStaffAndTime } from "./reservation-text";
 import { SlotGrid } from "./slot-grid";
+
+function describeMonths(days: readonly IsoDate[]): string {
+  return [...new Set(days.map(monthIn))].map(formatMonth).join(" i ");
+}
 
 export function DesktopChooser(props: ChooserProps) {
   const { state, step, dispatch } = props;
@@ -39,7 +44,7 @@ export function DesktopChooser(props: ChooserProps) {
         <div className="mt-1 bg-wall px-[clamp(12px,3vw,32px)] pt-6 pb-7 text-white">
           <div className="mb-5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
             <h2 className="display text-[28px] tracking-[-0.02em]">Wybierz okienko</h2>
-            <span className="text-[15px] text-hush">Zapalone jest wolne, styczeń 2027</span>
+            <span className="text-[15px] text-hush">Zapalone jest wolne, {describeMonths(state.offer.days)}</span>
           </div>
           <SlotGrid
             query={state}

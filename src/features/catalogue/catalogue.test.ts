@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { DEMO_SALONS } from "@/data/demo-salons";
-import { buildOffer, type StaffTime } from "../booking/availability";
+import { demoSalons } from "@/data/demo-salons";
+import { bookingDays, buildOffer, type StaffTime } from "../booking/availability";
 import { EVERYWHERE, searchCards, toCard, type CatalogueFilter } from "./catalogue";
+
+const NOW = { date: "2027-01-13", minute: 740 } as const;
+const DEMO_SALONS = demoSalons(NOW.date);
 
 function toBusy(visits: (typeof DEMO_SALONS)[number]["visits"]): StaffTime[] {
   return visits.map(({ staffId, date, start, end }) => ({ staffId, date, start, end }));
 }
 
 const CARDS = DEMO_SALONS.map(({ info, plan, visits }) =>
-  toCard({ offer: buildOffer(info, plan), busy: toBusy(visits) }),
+  toCard({ offer: buildOffer(info, plan, NOW), busy: toBusy(visits) }),
 );
 const [BRZYTWA] = CARDS;
 const NO_FILTER = { text: "", category: "all", city: EVERYWHERE } as const;
@@ -27,7 +30,7 @@ describe("salon cards", () => {
   it("put salons with the nearest free slot first and full ones last", () => {
     const { info, plan } = DEMO_SALONS[0];
     const closed = { ...plan, opening: { weekdays: null, saturday: null, sunday: null } };
-    const full = toCard({ offer: buildOffer(info, closed), busy: [] });
+    const full = toCard({ offer: buildOffer(info, closed, NOW), busy: [] });
     const found = search({}, [full, ...CARDS]);
     const dates = found.flatMap(({ first }) => first?.nearest?.date ?? []);
 
@@ -67,6 +70,21 @@ describe("searching", () => {
 });
 
 describe("demo salons", () => {
+  it.each(["2026-12-23", "2027-02-27", "2027-02-28", "2027-03-01"] as const)(
+    "have visits on every day that clients see on %s",
+    (today) => {
+      const seen = bookingDays(today);
+
+      expect(seen).toHaveLength(6);
+
+      for (const { visits } of demoSalons(today)) {
+        const days = new Set(visits.map(({ date }) => date));
+
+        expect(seen.filter((date) => days.has(date)).length).toBeGreaterThanOrEqual(5);
+      }
+    },
+  );
+
   it("have unique ids and visits that fit the shifts without overlapping", () => {
     const staff = DEMO_SALONS.flatMap(({ plan }) => plan.team.map(({ id }) => id));
     const services = DEMO_SALONS.flatMap(({ plan }) => plan.services.map(({ id }) => id));

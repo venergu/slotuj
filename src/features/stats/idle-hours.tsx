@@ -1,11 +1,13 @@
 import { Fragment } from "react";
 import { CardHeading } from "@/components/panel-heading";
-import { WEEK, type OpeningHours } from "@/data/salon";
-import { addDays, weekdayIndex, weekdayOf } from "@/lib/dates";
+import type { OpeningHours } from "@/data/salon";
+import { addDays, weekdayIndex, weekdayOf, workWeekOf } from "@/lib/dates";
 import { dayFrame } from "../salon/plan";
 import { idlePercent, type PastVisit, type WorkTime } from "./revenue";
 
-const SUNDAY = addDays(WEEK[WEEK.length - 1], 1);
+const MONDAY = "2024-01-01";
+const WEEK = workWeekOf(MONDAY);
+const SUNDAY = addDays(MONDAY, 6);
 
 type IdleHoursProps = {
   visits: readonly PastVisit[];

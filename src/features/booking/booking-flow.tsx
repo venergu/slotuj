@@ -105,6 +105,7 @@ function CurrentStep({ booking, setup }: CurrentStepProps) {
       return (
         <PaymentStep
           reservation={step.reservation}
+          now={state.offer.now}
           contact={state.contact}
           stripeKey={setup.stripeKey}
           pending={pending}

@@ -1,6 +1,5 @@
+import { toInstant } from "@/lib/clock";
 import type { Reservation } from "./availability";
-
-const WINTER_OFFSET = "+01:00";
 
 function toUtcStamp(moment: Date): string {
   return moment.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
@@ -11,8 +10,7 @@ function toText(value: string): string {
 }
 
 export function buildCalendarFile({ salon, service, staffId, staffName, slot }: Reservation): string {
-  const midnight = new Date(`${slot.date}T00:00:00${WINTER_OFFSET}`).getTime();
-  const starts = new Date(midnight + slot.start * 60_000);
+  const starts = toInstant({ date: slot.date, minute: slot.start });
   const ends = new Date(starts.getTime() + service.minutes * 60_000);
 
   return [

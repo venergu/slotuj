@@ -1,4 +1,4 @@
-import { TODAY, type StaffId } from "@/data/salon";
+import type { StaffId } from "@/data/salon";
 import { addDays, dayOfMonth, weekdayOf, workWeekOf, type IsoDate } from "@/lib/dates";
 import { firstNameOf } from "@/lib/names";
 import { countHours } from "@/lib/polish";
@@ -7,18 +7,18 @@ import { breakOn, dayOffLabel, shiftOn, type SalonPlan } from "../salon/plan";
 import { PhoneFrame } from "./phone-frame";
 import { PlainCard } from "./plain-card";
 
-const WEEKS = [
-  { title: "Ten tydzień", dates: workWeekOf(TODAY) },
-  { title: "Następny tydzień", dates: workWeekOf(addDays(TODAY, 7)) },
-];
+type MyShiftsScreenProps = { name: string; staffId: StaffId; plan: SalonPlan; today: IsoDate };
 
-type MyShiftsScreenProps = { name: string; staffId: StaffId; plan: SalonPlan };
+export function MyShiftsScreen({ name, staffId, plan, today }: MyShiftsScreenProps) {
+  const weeks = [
+    { title: "Ten tydzień", dates: workWeekOf(today) },
+    { title: "Następny tydzień", dates: workWeekOf(addDays(today, 7)) },
+  ];
 
-export function MyShiftsScreen({ name, staffId, plan }: MyShiftsScreenProps) {
   return (
-    <PhoneFrame name={name} title="Grafik">
+    <PhoneFrame name={name} title="Grafik" today={today}>
       <div className="flex flex-col gap-6 px-5 pb-6">
-        {WEEKS.map(({ title, dates }) => (
+        {weeks.map(({ title, dates }) => (
           <section key={title} className="flex flex-col gap-2">
             <div className="flex items-baseline justify-between gap-4">
               <h2 className="text-[18px] font-bold">{title}</h2>
@@ -26,7 +26,7 @@ export function MyShiftsScreen({ name, staffId, plan }: MyShiftsScreenProps) {
             </div>
             <ul className="flex flex-col gap-2">
               {dates.map((date) => (
-                <ShiftRow key={date} plan={plan} staffId={staffId} date={date} />
+                <ShiftRow key={date} plan={plan} staffId={staffId} date={date} today={today} />
               ))}
             </ul>
           </section>
@@ -50,10 +50,10 @@ function hoursIn(plan: SalonPlan, staffId: StaffId, dates: readonly IsoDate[]): 
 
 type ShiftRowProps = Omit<MyShiftsScreenProps, "name"> & { date: IsoDate };
 
-function ShiftRow({ plan, staffId, date }: ShiftRowProps) {
+function ShiftRow({ plan, staffId, date, today }: ShiftRowProps) {
   const shift = shiftOn(plan, staffId, date);
   const pause = breakOn(plan, staffId, date);
-  const isToday = date === TODAY;
+  const isToday = date === today;
 
   return (
     <li className="grid grid-cols-[56px_1fr] items-center gap-3">

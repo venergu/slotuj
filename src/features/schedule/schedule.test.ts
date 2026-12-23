@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEMO_LEAVES, DEMO_PLAN } from "@/data/demo-plan";
-import { DEMO_VISITS } from "@/data/demo-visits";
-import { TODAY } from "@/data/salon";
+import { demoLeaves, DEMO_PLAN } from "@/data/demo-plan";
+import { demoVisits } from "@/data/demo-visits";
 import { parseOpening, parseShiftChange } from "./parse-schedule";
 import {
   describeBlocking,
@@ -12,7 +11,9 @@ import {
   type Leave,
 } from "./schedule";
 
-const [IGOR_LEAVE, MARTA_LEAVE] = DEMO_LEAVES;
+const TODAY = "2027-01-13";
+const DEMO_VISITS = demoVisits(TODAY);
+const [IGOR_LEAVE, MARTA_LEAVE] = demoLeaves(TODAY);
 
 describe("visits left outside the schedule", () => {
   it("finds the three visits that block Igor's leave and none for Marta", () => {

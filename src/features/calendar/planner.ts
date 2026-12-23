@@ -1,4 +1,5 @@
-import { NOW, TODAY, type StaffId } from "@/data/salon";
+import type { StaffId } from "@/data/salon";
+import type { Moment } from "@/lib/clock";
 import type { IsoDate } from "@/lib/dates";
 import { formatRange, formatTime, overlaps, type TimeRange } from "@/lib/time";
 import { breakOn, dayFrame, isOnLeave, shiftOn, type SalonPlan } from "../salon/plan";
@@ -24,10 +25,10 @@ export function moveTo(visit: Visit, { staffId, start }: Pick<Visit, "staffId" |
   return { ...visit, staffId, start, end: start + visit.end - visit.start };
 }
 
-export function isFinished(visit: Visit): boolean {
-  if (visit.finished || visit.date < TODAY) return true;
+export function isFinished(visit: Visit, now: Moment): boolean {
+  if (visit.finished || visit.date < now.date) return true;
 
-  return visit.date === TODAY && visit.end <= NOW;
+  return visit.date === now.date && visit.end <= now.minute;
 }
 
 export function findObstacle(
@@ -73,11 +74,12 @@ export function freeGaps(
   visits: readonly Visit[],
   date: IsoDate,
   staffId: StaffId,
+  now: Moment,
 ): TimeRange[] {
   const shift = shiftOn(plan, staffId, date);
   const pause = breakOn(plan, staffId, date);
 
-  if (!shift || date < TODAY) return [];
+  if (!shift || date < now.date) return [];
 
   const busy = visits
     .filter((visit) => visit.date === date && visit.staffId === staffId)
@@ -85,8 +87,8 @@ export function freeGaps(
     .concat(pause ?? [], { start: shift.end, end: shift.end })
     .sort((a, b) => a.start - b.start);
 
-  const nextStep = Math.ceil(NOW / STEP) * STEP;
-  let freeFrom = date === TODAY ? Math.max(shift.start, nextStep) : shift.start;
+  const nextStep = Math.ceil(now.minute / STEP) * STEP;
+  let freeFrom = date === now.date ? Math.max(shift.start, nextStep) : shift.start;
   const gaps: TimeRange[] = [];
 
   for (const { start, end } of busy) {

@@ -1,5 +1,6 @@
 import type { Dispatch } from "react";
-import { NOW, TODAY, type StaffId } from "@/data/salon";
+import type { StaffId } from "@/data/salon";
+import type { Moment } from "@/lib/clock";
 import type { IsoDate } from "@/lib/dates";
 import { formatDuration, formatRange, formatTime, type TimeRange } from "@/lib/time";
 import { breakOn, dayOffLabel, shiftOn, teamOn, type SalonPlan } from "../salon/plan";
@@ -48,13 +49,14 @@ type DayBoardProps = {
   plan: SalonPlan;
   date: IsoDate;
   visits: readonly Visit[];
+  now: Moment;
   selectedId: string | null;
   dispatch: Dispatch<CalendarAction>;
   onChange: (change: Change) => void;
 };
 
 export function DayBoard(props: DayBoardProps) {
-  const { plan, date, visits, selectedId, dispatch, onChange } = props;
+  const { plan, date, visits, now, selectedId, dispatch, onChange } = props;
   const frame = boardFrame(plan, visits);
   const team = teamOn(plan, date);
   const staffIds = team.map(({ id }) => id);
@@ -72,7 +74,7 @@ export function DayBoard(props: DayBoardProps) {
 
     if (moved) onChange({ kind: "move", ...drop });
   } });
-  const isToday = date === TODAY;
+  const isToday = date === now.date && now.minute >= frame.start && now.minute <= frame.end;
 
   return (
     <div className="min-w-0 flex-[999_1_620px] overflow-x-auto rounded-[10px] bg-white">
@@ -113,10 +115,10 @@ export function DayBoard(props: DayBoardProps) {
             ))}
             {isToday && (
               <span
-                style={{ top: toTop(NOW) }}
+                style={{ top: toTop(now.minute) }}
                 className="absolute right-2 -translate-y-1/2 rounded-sm bg-now px-1.5 py-0.5 text-[14px] font-bold text-white tabular-nums"
               >
-                {formatTime(NOW)}
+                {formatTime(now.minute)}
               </span>
             )}
           </div>
@@ -144,7 +146,7 @@ export function DayBoard(props: DayBoardProps) {
             )}
 
             {staffIds.flatMap((staffId) =>
-              freeGaps(plan, visits, date, staffId).map((gap) => (
+              freeGaps(plan, visits, date, staffId, now).map((gap) => (
                 <button
                   key={`${staffId}-${gap.start}`}
                   type="button"
@@ -166,6 +168,7 @@ export function DayBoard(props: DayBoardProps) {
                   key={visit.id}
                   board={board}
                   visit={shown}
+                  finished={isFinished(shown, now)}
                   selected={visit.id === selectedId}
                   dragged={isDragged}
                   blocked={isDragged && findObstacle(plan, visits, shown) !== null}
@@ -181,7 +184,7 @@ export function DayBoard(props: DayBoardProps) {
             {isToday && (
               <div
                 aria-hidden="true"
-                style={{ top: toTop(NOW) }}
+                style={{ top: toTop(now.minute) }}
                 className="pointer-events-none absolute right-0 -left-2 z-1 h-0.5 bg-now"
               />
             )}
@@ -195,6 +198,7 @@ export function DayBoard(props: DayBoardProps) {
 type VisitBlockProps = {
   board: Board;
   visit: Visit;
+  finished: boolean;
   selected: boolean;
   dragged: boolean;
   blocked: boolean;
@@ -202,10 +206,10 @@ type VisitBlockProps = {
   onClick: () => void;
 };
 
-function visitColors({ visit, selected, blocked }: VisitBlockProps): string {
+function visitColors({ finished, selected, blocked }: VisitBlockProps): string {
   if (blocked) return "border-alarm bg-alarm-soft text-alarm-ink";
   if (selected) return "border-wall bg-wall text-white";
-  if (isFinished(visit)) return "border-line bg-white text-muted";
+  if (finished) return "border-line bg-white text-muted";
 
   return "border-booked bg-booked text-ink";
 }

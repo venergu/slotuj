@@ -2,7 +2,9 @@ import { CancelledEmail, type CancelledBy } from "@/emails/cancelled-email";
 import { EmailDocument } from "@/emails/parts";
 import { VisitEmail, type VisitEmailNews } from "@/emails/visit-email";
 import type { Reservation } from "@/features/booking/availability";
+import { isDayAhead } from "@/features/booking/change-rules";
 import { describeSlot } from "@/features/booking/reservation-text";
+import { clock } from "@/lib/clock";
 import { toIsoDate } from "@/lib/dates";
 import { siteUrl } from "@/lib/site";
 import { db } from "./db";
@@ -93,6 +95,7 @@ export async function writeVisitEmail(
           calendarUrl={siteUrl(`/api/visits/${visitId}/calendar`)}
           manageUrl={siteUrl(row.clientId ? "/konto" : "/rejestracja")}
           hasAccount={row.clientId !== null}
+          canMove={isDayAhead(reservation.slot, clock())}
           news={news}
         />
       </EmailDocument>

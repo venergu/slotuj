@@ -1,13 +1,23 @@
 import { BRZYTWA, BRZYTWA_PLAN } from "@/data/brzytwa";
-import { DEMO_SALONS } from "@/data/demo-salons";
-import { insertSalon, removeSalons } from "./demo-data";
+import { demoSalons } from "@/data/demo-salons";
+import { db } from "./db";
+import { insertSalon } from "./demo-data";
 
 export const SALON_ID = BRZYTWA.id;
 
-const [, NEIGHBOUR] = DEMO_SALONS;
+const [, NEIGHBOUR] = demoSalons("2027-01-13");
 
 export const NEIGHBOUR_ID = NEIGHBOUR.info.id;
 export const NEIGHBOUR_PLAN = NEIGHBOUR.plan;
+
+async function removeSalons(): Promise<void> {
+  await db.$transaction([
+    db.visit.deleteMany(),
+    db.service.deleteMany(),
+    db.staff.deleteMany(),
+    db.salon.deleteMany(),
+  ]);
+}
 
 export async function resetSalon(): Promise<void> {
   await removeSalons();

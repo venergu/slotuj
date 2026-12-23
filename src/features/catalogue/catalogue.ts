@@ -1,7 +1,7 @@
 import type { IsoDate } from "@/lib/dates";
 import { simplify } from "@/lib/polish";
 import type { TimeRange } from "@/lib/time";
-import { BOOKING_DAYS, freeSlots, type Availability, type Slot } from "../booking/availability";
+import { freeSlots, type Availability, type Offer, type Slot } from "../booking/availability";
 import type { Category } from "../salon/category";
 import type { SalonInfo, Service } from "../salon/plan";
 
@@ -45,17 +45,17 @@ function rowOf(start: number, frame: TimeRange): number {
   return Math.min(WINDOW_ROWS - 1, Math.floor(part * WINDOW_ROWS));
 }
 
-function toWindows(slots: readonly Slot[], frame: TimeRange): boolean[][] {
+function toWindows(slots: readonly Slot[], { frame, days }: Pick<Offer, "frame" | "days">): boolean[][] {
   const isLit = (date: IsoDate, row: number) =>
     slots.some((slot) => slot.date === date && rowOf(slot.start, frame) === row);
 
   return Array.from({ length: WINDOW_ROWS }, (_, row) =>
-    BOOKING_DAYS.map((date) => isLit(date, row)),
+    days.map((date) => isLit(date, row)),
   );
 }
 
 export function toCard(availability: Availability): SalonCard {
-  const { salon, services, frame } = availability.offer;
+  const { salon, services } = availability.offer;
   const offered = services.map((service) => ({
     service,
     slots: freeSlots({ ...availability, service, staffChoice: "any" }),
@@ -71,7 +71,7 @@ export function toCard(availability: Availability): SalonCard {
     })),
     windows: toWindows(
       offered.flatMap(({ slots }) => slots),
-      frame,
+      availability.offer,
     ),
   };
 }

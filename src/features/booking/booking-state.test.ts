@@ -22,9 +22,10 @@ import { SAMPLE_CONTACT } from "./contact";
 import type { SalonPlan } from "../salon/plan";
 import { parseSlotRequest } from "./slot-request";
 
+const NOW = { date: "2027-01-13", minute: 740 } as const;
 const THURSDAY_1430: Slot = { date: "2027-01-14", start: 870 };
 const [CUT, CUT_AND_BEARD] = DEMO_SERVICES;
-const OFFER = buildOffer(BRZYTWA, DEMO_PLAN);
+const OFFER = buildOffer(BRZYTWA, DEMO_PLAN, NOW);
 const RESERVATION: Reservation = toReservation(OFFER, {
   service: CUT,
   staffId: "kuba",
@@ -144,7 +145,7 @@ describe("offer", () => {
       shiftChanges: [{ staffId: "marta", date, shift: { start: 540, end: 1140 } }],
       daysOff: [{ staffId: "igor", from: date, to: date }],
     };
-    const { working, frame } = buildOffer(BRZYTWA, plan);
+    const { working, frame } = buildOffer(BRZYTWA, plan, NOW);
 
     expect(frame).toEqual({ start: 540, end: 1080 });
     expect(working.filter((time) => time.date === date)).toEqual([

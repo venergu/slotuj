@@ -1,6 +1,6 @@
 import type { Visit } from "@/features/calendar/visit";
 import { plannedShift, type ShiftChange } from "@/features/salon/plan";
-import { monthDates, weekdayIndex, type IsoDate } from "@/lib/dates";
+import { mondayOf, monthDates, monthIn, previousMonth, weekdayIndex, type IsoDate } from "@/lib/dates";
 import { seededRandom } from "@/lib/seeded-random";
 import { overlaps } from "@/lib/time";
 import { BRZYTWA_PLAN, SERVICES, TEAM_IDS, type ServiceId } from "./brzytwa";
@@ -10,9 +10,18 @@ import type { Shift, StaffId } from "./salon";
 const SUNDAY = 0;
 const SATURDAY = 6;
 const OPENS = 600;
-const LAST_DAY = "2027-01-09";
-const HOLIDAYS = new Set<IsoDate>(["2026-12-25", "2026-12-26", "2027-01-01", "2027-01-06"]);
-const SHORT_DAYS = new Set<IsoDate>(["2026-12-24", "2026-12-31"]);
+const SHORT_DAYS = new Set(["12-24", "12-31"]);
+const HOLIDAYS = new Set([
+  "01-01",
+  "01-06",
+  "05-01",
+  "05-03",
+  "08-15",
+  "11-01",
+  "11-11",
+  "12-25",
+  "12-26",
+]);
 const BUSYNESS = [0, 0.62, 0.5, 0.68, 0.76, 0.95, 0.97];
 
 const SERVICE_SHARE: readonly [limit: number, serviceId: ServiceId][] = [
@@ -23,13 +32,16 @@ const SERVICE_SHARE: readonly [limit: number, serviceId: ServiceId][] = [
   [1, "kidsCut"],
 ];
 
+const dayOfYear = (date: IsoDate) => date.slice(5);
+
 function pickService(roll: number): ServiceId {
   return SERVICE_SHARE.find(([limit]) => roll < limit)?.[1] ?? "kidsCut";
 }
 
 function demandAt(date: IsoDate, start: number): number {
   const weekday = weekdayIndex(date);
-  const beforeHolidays = date >= "2026-12-14" && date <= "2026-12-24" ? 0.14 : 0;
+  const day = dayOfYear(date);
+  const beforeHolidays = day >= "12-14" && day <= "12-24" ? 0.14 : 0;
 
   if (start >= 900) return BUSYNESS[weekday] + 0.2 + beforeHolidays;
   if (start < 780) return BUSYNESS[weekday] - 0.14 + beforeHolidays;
@@ -88,20 +100,22 @@ function visitsOn({ date, index, staffId, closes }: WorkDay): Omit<Visit, "id">[
 }
 
 function shiftIn(date: IsoDate, staffId: StaffId): Shift {
-  if (HOLIDAYS.has(date) || !plannedShift(BRZYTWA_PLAN, staffId, date)) return null;
+  if (HOLIDAYS.has(dayOfYear(date)) || !plannedShift(BRZYTWA_PLAN, staffId, date)) return null;
 
-  const isShort = weekdayIndex(date) === SATURDAY || SHORT_DAYS.has(date);
+  const isShort = weekdayIndex(date) === SATURDAY || SHORT_DAYS.has(dayOfYear(date));
 
   return { start: OPENS, end: isShort ? 900 : 1140 };
 }
 
-function buildHistory() {
-  const dates = [...monthDates("2026-12"), ...monthDates("2027-01")];
+export function demoHistory(today: IsoDate) {
+  const thisMonth = monthIn(today);
+  const dates = [...monthDates(previousMonth(thisMonth)), ...monthDates(thisMonth)];
+  const thisWeek = mondayOf(today);
   const visits: Omit<Visit, "id">[] = [];
   const shiftChanges: ShiftChange[] = [];
 
   for (const [index, date] of dates.entries()) {
-    if (date > LAST_DAY) break;
+    if (date >= thisWeek) break;
     if (weekdayIndex(date) === SUNDAY) continue;
 
     for (const staffId of TEAM_IDS) {
@@ -118,5 +132,3 @@ function buildHistory() {
 
   return { visits, shiftChanges };
 }
-
-export const DEMO_HISTORY = buildHistory();

@@ -7,6 +7,7 @@ import {
 } from "@/features/booking/availability";
 import { isDayAhead, isUpcoming } from "@/features/booking/change-rules";
 import type { Service } from "@/features/salon/plan";
+import { clock } from "@/lib/clock";
 import { toDate, toIsoDate } from "@/lib/dates";
 import { cancelVisit } from "./cancelling";
 import { lostRace } from "./calendar";
@@ -38,11 +39,11 @@ export async function cancelOwnVisit(clientId: string, id: string): Promise<stri
   const visit = await findOwn(clientId, id);
   const slot = visit && { date: toIsoDate(visit.date), start: visit.startMinute };
 
-  if (!slot || !isUpcoming(slot)) return GONE;
+  if (!slot || !isUpcoming(slot, clock())) return GONE;
 
   const result = await cancelVisit({
     visit: { id, clientId },
-    refund: isDayAhead(slot),
+    refund: isDayAhead(slot, clock()),
     by: "client",
   });
 
@@ -57,7 +58,8 @@ export async function findMovable(clientId: string, id: string): Promise<Movable
   if (!visit) return null;
 
   const slot = { date: toIsoDate(visit.date), start: visit.startMinute };
-  const availability = isDayAhead(slot) && (await findAvailability(visit.staff.salonId, id));
+  const availability =
+    isDayAhead(slot, clock()) && (await findAvailability(visit.staff.salonId, id));
 
   if (!availability) return null;
 

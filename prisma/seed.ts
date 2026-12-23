@@ -1,19 +1,22 @@
 import "dotenv/config";
 import { hashPassword } from "better-auth/crypto";
 import { DEMO_ACCOUNTS } from "@/data/demo-accounts";
-import { DEMO_SALONS } from "@/data/demo-salons";
+import { demoSalons } from "@/data/demo-salons";
+import { clock } from "@/lib/clock";
 import type { StaffRole } from "@/lib/roles";
 import { db } from "@/server/db";
-import { insertSalon, removeSalons } from "@/server/demo-data";
+import { insertSalon, removeDemoSalons } from "@/server/demo-data";
 
 const ROLES: readonly StaffRole[] = ["owner", "employee"];
 
 async function seedSalons() {
-  await removeSalons();
+  const salons = demoSalons(clock().date);
 
-  for (const salon of DEMO_SALONS) await insertSalon(salon);
+  await removeDemoSalons();
 
-  console.log(`Demo salons saved: ${DEMO_SALONS.length}`);
+  for (const salon of salons) await insertSalon(salon);
+
+  console.log(`Demo salons saved: ${salons.length}`);
 }
 
 async function seedAccount(role: StaffRole, password: string) {

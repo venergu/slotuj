@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { buttonClass } from "@/components/button";
 import { CardHeading, PanelHeading } from "@/components/panel-heading";
-import { TODAY, type StaffId } from "@/data/salon";
-import { formatMonth, type IsoDate, type Month } from "@/lib/dates";
+import type { StaffId } from "@/data/salon";
+import { formatMonth, monthDates, type IsoDate, type Month } from "@/lib/dates";
 import { firstNameOf } from "@/lib/names";
 import { capitalize, countVisits, formatAmount } from "@/lib/polish";
 import { teamOn, type SalonPlan } from "../salon/plan";
@@ -27,7 +27,7 @@ export function StatsScreen({ month, dates, previous, next, plan, visits }: Stat
   const [filter, setFilter] = useState<StaffId | "all">("all");
   const isShown = ({ staffId }: { staffId: StaffId }) => filter === "all" || staffId === filter;
   const shown = visits.filter(isShown);
-  const options = [{ id: "all", name: "Wszyscy" }, ...teamOn(plan, dates[0] ?? TODAY)];
+  const options = [{ id: "all", name: "Wszyscy" }, ...teamOn(plan, monthDates(month)[0])];
 
   return (
     <div className="flex flex-col gap-6">

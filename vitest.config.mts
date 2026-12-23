@@ -17,6 +17,7 @@ export default defineConfig({
           env: NO_EMAILS,
           include: ["src/**/*.test.ts"],
           exclude: ["src/**/*.db.test.ts"],
+          setupFiles: "./src/lib/test-clock.ts",
         },
       },
       {
@@ -27,7 +28,7 @@ export default defineConfig({
           globalSetup: "./src/server/test-database.ts",
           fileParallelism: false,
           env: { ...NO_EMAILS, DATABASE_URL: process.env.TEST_DATABASE_URL ?? "" },
-          setupFiles: "./src/server/test-after.ts",
+          setupFiles: ["./src/lib/test-clock.ts", "./src/server/test-after.ts"],
         },
       },
     ],

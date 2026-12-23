@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { buttonClass } from "@/components/button";
+import type { IsoDate } from "@/lib/dates";
 import { countSalons } from "@/lib/polish";
 import { CATEGORIES, CATEGORY_NAME } from "../salon/category";
 import {
@@ -16,7 +17,9 @@ import { SalonTile } from "./salon-tile";
 const NO_FILTER: CatalogueFilter = { text: "", category: "all", city: EVERYWHERE };
 const CATEGORY_CHOICES = ["all", ...CATEGORIES] as const;
 
-export function CatalogueScreen({ cards }: { cards: readonly SalonCard[] }) {
+type CatalogueScreenProps = { cards: readonly SalonCard[]; today: IsoDate };
+
+export function CatalogueScreen({ cards, today }: CatalogueScreenProps) {
   const [filter, setFilter] = useState(NO_FILTER);
   const found = searchCards(cards, filter);
 
@@ -86,7 +89,7 @@ export function CatalogueScreen({ cards }: { cards: readonly SalonCard[] }) {
         )}
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(320px,100%),1fr))] gap-6 empty:hidden">
           {found.map((salon) => (
-            <SalonTile key={salon.card.salon.id} found={salon} />
+            <SalonTile key={salon.card.salon.id} found={salon} today={today} />
           ))}
         </ul>
       </section>

@@ -2,6 +2,7 @@ import { useState, useTransition, type Dispatch, type FormEvent, type ReactNode 
 import { buttonClass } from "@/components/button";
 import { Field, SelectField } from "@/components/field";
 import { CardHeading } from "@/components/panel-heading";
+import type { Moment } from "@/lib/clock";
 import type { IsoDate } from "@/lib/dates";
 import { formatRange, formatTime } from "@/lib/time";
 import { isUpcoming } from "../booking/change-rules";
@@ -18,9 +19,14 @@ function describeDeposit({ depositPaid, deposit, email }: Visit): string {
   return email ? "Zapis przez internet, bez zaliczki" : "Zapis telefoniczny, bez zaliczki";
 }
 
-type VisitDetailsProps = { plan: SalonPlan; visit: Visit; onChange: (change: Change) => void };
+type VisitDetailsProps = {
+  plan: SalonPlan;
+  visit: Visit;
+  now: Moment;
+  onChange: (change: Change) => void;
+};
 
-export function VisitDetails({ plan, visit, onChange }: VisitDetailsProps) {
+export function VisitDetails({ plan, visit, now, onChange }: VisitDetailsProps) {
   const { id, staffId, start } = visit;
 
   return (
@@ -68,7 +74,7 @@ export function VisitDetails({ plan, visit, onChange }: VisitDetailsProps) {
         ))}
       </SelectField>
 
-      {visit.email && isUpcoming(visit) && <TellClient key={`${staffId}-${start}`} id={id} />}
+      {visit.email && isUpcoming(visit, now) && <TellClient key={`${staffId}-${start}`} id={id} />}
 
       <CancelButton
         key={id}

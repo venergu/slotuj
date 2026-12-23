@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { TODAY } from "@/data/salon";
-import { addDays, formatLongDay } from "@/lib/dates";
+import { addDays, formatLongDay, type IsoDate } from "@/lib/dates";
 import { formatTime } from "@/lib/time";
 import type { Slot } from "../booking/availability";
 import { CATEGORY_NAME } from "../salon/category";
@@ -8,16 +7,16 @@ import type { FoundSalon } from "./catalogue";
 
 const SHOWN_SERVICES = 3;
 
-function describeNearest({ date, start }: Slot): string {
+function describeNearest({ date, start }: Slot, today: IsoDate): string {
   const time = formatTime(start);
 
-  if (date === TODAY) return `Dziś, ${time}`;
-  if (date === addDays(TODAY, 1)) return `Jutro, ${time}`;
+  if (date === today) return `Dziś, ${time}`;
+  if (date === addDays(today, 1)) return `Jutro, ${time}`;
 
   return `${formatLongDay(date)}, ${time}`;
 }
 
-export function SalonTile({ found }: { found: FoundSalon }) {
+export function SalonTile({ found, today }: { found: FoundSalon; today: IsoDate }) {
   const { card, services, first } = found;
   const { salon, windows } = card;
   const nearest = first?.nearest;
@@ -63,7 +62,7 @@ export function SalonTile({ found }: { found: FoundSalon }) {
 
         <div className="mt-auto flex flex-col border-t border-line-soft pt-4">
           <span className="text-[14px] text-muted">Najbliższy termin</span>
-          <strong>{nearest ? describeNearest(nearest) : "Brak wolnych w najbliższych dniach"}</strong>
+          <strong>{nearest ? describeNearest(nearest, today) : "Brak wolnych w najbliższych dniach"}</strong>
           {nearest && <span>{first.name}</span>}
         </div>
       </div>

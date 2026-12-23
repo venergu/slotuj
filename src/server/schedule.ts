@@ -1,4 +1,4 @@
-import { DAY_KINDS, TODAY, type OpeningHours, type StaffId } from "@/data/salon";
+import { DAY_KINDS, type OpeningHours, type StaffId } from "@/data/salon";
 import { currentTeam, plannedShift, type SalonPlan, type ShiftChange } from "@/features/salon/plan";
 import {
   describeBlocking,
@@ -10,6 +10,7 @@ import {
   type LeaveStatus,
   type Schedule,
 } from "@/features/schedule/schedule";
+import { clock } from "@/lib/clock";
 import { addDays, toDate, toIsoDate, workWeekOf, type IsoDate } from "@/lib/dates";
 import { db } from "./db";
 import { loadPlan } from "./salon";
@@ -21,7 +22,7 @@ async function loadBooked(salonId: string): Promise<BookedTime[]> {
   const rows = await db.visit.findMany({
     where: {
       staff: { salonId },
-      date: { gte: toDate(TODAY) },
+      date: { gte: toDate(clock().date) },
       finishedAt: null,
       cancelledAt: null,
       OR: [{ heldUntil: null }, { heldUntil: { gt: new Date() } }],
@@ -42,7 +43,7 @@ type LeaveFilter = { staffId: StaffId } | { staff: { salonId: string } };
 
 async function findLeaves(filter: LeaveFilter): Promise<Leave[]> {
   const rows = await db.leave.findMany({
-    where: { to: { gte: toDate(TODAY) }, ...filter },
+    where: { to: { gte: toDate(clock().date) }, ...filter },
     orderBy: [{ from: "asc" }, { createdAt: "asc" }],
   });
 
@@ -184,7 +185,7 @@ export async function decideLeave(
 type LeaveDates = { from: IsoDate; to: IsoDate };
 
 export async function requestLeave(staffId: StaffId, dates: LeaveDates): Promise<string | null> {
-  const problem = findLeaveProblem(dates, await loadLeaves(staffId), TODAY);
+  const problem = findLeaveProblem(dates, await loadLeaves(staffId), clock().date);
 
   if (problem) return problem;
 

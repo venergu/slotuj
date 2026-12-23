@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_PLAN } from "@/data/demo-plan";
-import { DEMO_VISITS } from "@/data/demo-visits";
-import { TODAY } from "@/data/salon";
+import { demoVisits } from "@/data/demo-visits";
 import { calendarReducer, initialCalendar, type CalendarState } from "./calendar-state";
 import type { Change } from "./changes";
 import { parseChange } from "./parse-change";
 import { freeGaps } from "./planner";
 
 const ID = "3f0c7a52-3d1b-4c55-9a51-0d6f0f6f2b11";
-const START = initialCalendar({ plan: DEMO_PLAN, visits: DEMO_VISITS, date: TODAY });
+const NOW = { date: "2027-01-13", minute: 740 } as const;
+const START = initialCalendar({ plan: DEMO_PLAN, visits: demoVisits(NOW.date), date: NOW.date, now: NOW });
 
 function visitOf(state: CalendarState, client: string) {
   const visit = state.visits.find(
@@ -38,7 +38,7 @@ function move(client: string, place: { staffId?: "marta"; start: number }) {
 
 describe("calendar", () => {
   it("finds the free hour before the 14:30 visit", () => {
-    expect(freeGaps(DEMO_PLAN, START.visits, START.date, "kuba")).toEqual([
+    expect(freeGaps(DEMO_PLAN, START.visits, START.date, "kuba", NOW)).toEqual([
       { start: 810, end: 870 },
       { start: 1035, end: 1140 },
     ]);

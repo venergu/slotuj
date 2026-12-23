@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ClientAccount } from "@/features/account/client-account";
+import { clock } from "@/lib/clock";
 import { canSendEmails } from "@/server/email";
 import { hasPassword, requireClient } from "@/server/session";
 import { loadClientVisits } from "@/server/visits";
@@ -17,6 +18,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/konto">)
       linkFailed={error !== undefined}
       hasPassword={await hasPassword(client.id)}
       visits={await loadClientVisits(client.id)}
+      now={clock()}
     />
   );
 }

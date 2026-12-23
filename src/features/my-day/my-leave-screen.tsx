@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { buttonClass } from "@/components/button";
 import { Field } from "@/components/field";
-import { TODAY } from "@/data/salon";
+import type { IsoDate } from "@/lib/dates";
 import { useSaved } from "@/lib/use-saved";
 import { describeLeave, type Leave, type LeaveStatus } from "../schedule/schedule";
 import { askForLeave, cancelLeave } from "./actions";
@@ -15,9 +15,9 @@ const STATUS: Record<LeaveStatus, string> = {
   rejected: "Odrzucony",
 };
 
-type MyLeaveScreenProps = { name: string; leaves: readonly Leave[] };
+type MyLeaveScreenProps = { name: string; leaves: readonly Leave[]; today: IsoDate };
 
-export function MyLeaveScreen({ name, leaves }: MyLeaveScreenProps) {
+export function MyLeaveScreen({ name, leaves, today }: MyLeaveScreenProps) {
   const { data, problem, pending, save } = useSaved(leaves);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -45,7 +45,7 @@ export function MyLeaveScreen({ name, leaves }: MyLeaveScreenProps) {
   }
 
   return (
-    <PhoneFrame name={name} title="Urlop" note={problem ?? note}>
+    <PhoneFrame name={name} title="Urlop" today={today} note={problem ?? note}>
       <div className="flex flex-col gap-6 px-5 pb-6">
         <form
           noValidate
@@ -56,14 +56,14 @@ export function MyLeaveScreen({ name, leaves }: MyLeaveScreenProps) {
             <Field
               label="Pierwszy dzień"
               type="date"
-              min={TODAY}
+              min={today}
               value={from}
               onChange={(event) => setFrom(event.target.value)}
             />
             <Field
               label="Ostatni dzień"
               type="date"
-              min={from || TODAY}
+              min={from || today}
               value={to}
               onChange={(event) => setTo(event.target.value)}
             />

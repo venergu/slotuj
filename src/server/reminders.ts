@@ -1,4 +1,4 @@
-import { TODAY } from "@/data/salon";
+import { clock } from "@/lib/clock";
 import { addDays, toDate } from "@/lib/dates";
 import { db } from "./db";
 import { canSendEmails, sendEmail } from "./email";
@@ -28,7 +28,7 @@ export async function sendReminders(): Promise<number> {
   const visits = await db.visit.findMany({
     where: {
       ...BOOKED,
-      date: toDate(addDays(TODAY, 1)),
+      date: toDate(addDays(clock().date, 1)),
       clientEmail: { not: null },
       finishedAt: null,
       remindedAt: null,

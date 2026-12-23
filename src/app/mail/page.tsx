@@ -27,6 +27,7 @@ export default function EmailPreviewPage() {
         calendarUrl="/konto"
         manageUrl="/konto"
         hasAccount
+        canMove
       />
     </main>
   );

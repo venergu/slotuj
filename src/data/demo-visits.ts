@@ -1,17 +1,20 @@
 import type { Visit } from "@/features/calendar/visit";
 import { breakOn, shiftOn } from "@/features/salon/plan";
-import { addDays, type IsoDate } from "@/lib/dates";
+import { addDays, mondayOf, weekdayIndex, workWeekOf, type IsoDate } from "@/lib/dates";
 import { overlaps } from "@/lib/time";
 import { BRZYTWA_PLAN, SERVICE_IDS, SERVICES, TEAM_IDS, type ServiceId } from "./brzytwa";
-import { WEEK, type StaffId } from "./salon";
+import type { StaffId } from "./salon";
 
 type VisitDraft = Pick<Visit, "date" | "staffId" | "start" | "client" | "depositPaid"> & {
   serviceId: ServiceId;
 };
 type HandWritten = [StaffId, number, ServiceId, string, boolean];
 
-const HAND_WRITTEN: Partial<Record<IsoDate, readonly HandWritten[]>> = {
-  "2027-01-13": [
+const WEDNESDAY = 3;
+const THURSDAY = 4;
+
+const HAND_WRITTEN: Partial<Record<number, readonly HandWritten[]>> = {
+  [WEDNESDAY]: [
     ["kuba", 600, "cut", "Paweł Mazur", true],
     ["kuba", 645, "cutAndBeard", "Tomek Zając", true],
     ["kuba", 735, "shave", "Rafał Dudek", true],
@@ -31,7 +34,7 @@ const HAND_WRITTEN: Partial<Record<IsoDate, readonly HandWritten[]>> = {
     ["igor", 900, "cut", "Kamil Szpak", true],
     ["igor", 1005, "shave", "Grzegorz Lin", true],
   ],
-  "2027-01-14": [
+  [THURSDAY]: [
     ["kuba", 600, "cut", "Leon Czyż", true],
     ["kuba", 690, "cutAndBeard", "Artur Cis", true],
     ["kuba", 825, "cut", "Filip Drozd", true],
@@ -59,28 +62,31 @@ export const CLIENTS = [
   "Tymek Buk",
 ];
 
-const LEAVE_VISITS: readonly [IsoDate, number, ServiceId, string][] = [
-  ["2027-01-26", 690, "cut", "Norbert Olsza"],
-  ["2027-01-27", 960, "cutAndBeard", "Tymek Buk"],
-  ["2027-01-29", 720, "shave", "Szymon Gaj"],
+const LEAVE_VISITS: readonly [day: number, start: number, ServiceId, client: string][] = [
+  [15, 690, "cut", "Norbert Olsza"],
+  [16, 960, "cutAndBeard", "Tymek Buk"],
+  [18, 720, "shave", "Szymon Gaj"],
 ];
 
-const IGOR_LEAVE_VISITS = LEAVE_VISITS.map(
-  ([date, start, serviceId, client]): VisitDraft => ({
-    date,
+function leaveVisits(monday: IsoDate): VisitDraft[] {
+  return LEAVE_VISITS.map(([day, start, serviceId, client]) => ({
+    date: addDays(monday, day),
     start,
     serviceId,
     client,
     staffId: "igor",
     depositPaid: true,
-  }),
-);
+  }));
+}
 
-const DEMO_DAYS = [...WEEK, addDays(WEEK[0], 7), addDays(WEEK[0], 8)];
+export function demoDays(today: IsoDate): IsoDate[] {
+  return [...workWeekOf(today), ...workWeekOf(addDays(today, 7))];
+}
+
+const DAYS_IN_WEEK = 6;
 const EMPTY_WINDOW = 45;
 
-function fillShift(date: IsoDate, staffId: StaffId): VisitDraft[] {
-  const dayIndex = DEMO_DAYS.indexOf(date);
+function fillShift(date: IsoDate, dayIndex: number, staffId: StaffId): VisitDraft[] {
   const staffIndex = TEAM_IDS.indexOf(staffId);
   const shift = shiftOn(BRZYTWA_PLAN, staffId, date);
 
@@ -123,10 +129,10 @@ function fillShift(date: IsoDate, staffId: StaffId): VisitDraft[] {
   return visits;
 }
 
-function visitsOn(date: IsoDate): VisitDraft[] {
-  const handWritten = HAND_WRITTEN[date];
+function visitsOn(date: IsoDate, dayIndex: number): VisitDraft[] {
+  const handWritten = dayIndex < DAYS_IN_WEEK ? HAND_WRITTEN[weekdayIndex(date)] : undefined;
 
-  if (!handWritten) return TEAM_IDS.flatMap((staffId) => fillShift(date, staffId));
+  if (!handWritten) return TEAM_IDS.flatMap((staffId) => fillShift(date, dayIndex, staffId));
 
   return handWritten.map(([staffId, start, serviceId, client, depositPaid]) => ({
     date,
@@ -138,10 +144,7 @@ function visitsOn(date: IsoDate): VisitDraft[] {
   }));
 }
 
-export const DEMO_VISITS: readonly Visit[] = [
-  ...DEMO_DAYS.flatMap(visitsOn),
-  ...IGOR_LEAVE_VISITS,
-].map((draft, index) => {
+function toVisit(draft: VisitDraft, index: number): Visit {
   const { name, minutes, price, deposit } = SERVICES[draft.serviceId];
 
   return {
@@ -156,4 +159,8 @@ export const DEMO_VISITS: readonly Visit[] = [
     paidByCard: false,
     finished: false,
   };
-});
+}
+
+export function demoVisits(today: IsoDate): Visit[] {
+  return [...demoDays(today).flatMap(visitsOn), ...leaveVisits(mondayOf(today))].map(toVisit);
+}

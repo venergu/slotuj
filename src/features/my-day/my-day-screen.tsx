@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { TODAY, type StaffId } from "@/data/salon";
+import type { StaffId } from "@/data/salon";
+import type { Moment } from "@/lib/clock";
 import { formatDuration, formatTime } from "@/lib/time";
+import { useClock } from "@/lib/use-clock";
 import type { Visit } from "../calendar/visit";
 import type { SalonPlan } from "../salon/plan";
 import { markFinished } from "./actions";
@@ -10,13 +12,22 @@ import { buildAgenda, type AgendaItem } from "./agenda";
 import { PhoneFrame } from "./phone-frame";
 import { PlainCard } from "./plain-card";
 
-type MyDayScreenProps = { name: string; staffId: StaffId; plan: SalonPlan; visits: readonly Visit[] };
+type MyDayScreenProps = {
+  name: string;
+  staffId: StaffId;
+  plan: SalonPlan;
+  visits: readonly Visit[];
+  now: Moment;
+};
 
-export function MyDayScreen({ name, staffId, plan, visits }: MyDayScreenProps) {
+export function MyDayScreen(props: MyDayScreenProps) {
+  const { name, staffId, plan, visits } = props;
+  const { date } = props.now;
+  const now = useClock(props.now);
   const [closedIds, setClosedIds] = useState<ReadonlySet<string>>(new Set());
   const [note, setNote] = useState<string | null>(null);
 
-  const agenda = buildAgenda({ plan, visits, date: TODAY, staffId, closedIds });
+  const agenda = buildAgenda({ plan, visits, date, staffId, closedIds, now });
 
   async function finish(visit: Visit) {
     setClosedIds((ids) => new Set([...ids, visit.id]));
@@ -31,7 +42,7 @@ export function MyDayScreen({ name, staffId, plan, visits }: MyDayScreenProps) {
   }
 
   return (
-    <PhoneFrame name={name} title="Mój dzień" note={note}>
+    <PhoneFrame name={name} title="Mój dzień" today={date} note={note}>
       {agenda.length === 0 && <p className="px-5 text-muted">Dziś masz wolne.</p>}
       <ul className="flex flex-1 flex-col gap-2 px-5 pb-4">
         {agenda.map((item) => (
