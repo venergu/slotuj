@@ -2,7 +2,7 @@
 
 Appointment booking for barbers, salons and other service businesses. Clients pick a lit window in a building facade, pay a deposit and get a confirmation. The owner sees the whole day and drags visits between people and hours.
 
-Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10 minutes, and a paid visit shows up in the owner's calendar. Login, payment and email sending are not there yet. Changes made in the owner's panel still live in the browser and reset on reload.
+Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10 minutes, and a paid visit shows up in the owner's calendar. Login, payment and email sending are not there yet. Calendar changes and finished visits are saved too. Changes to services, shifts and opening hours still live in the browser and reset on reload. Without login, anyone who opens the panel can change visits, so do not put it online yet.
 
 ![Booking page with free slots shown as lit windows](docs/booking.png)
 
@@ -65,12 +65,12 @@ src/
 prisma/          schema, migrations, demo data
 ```
 
-Slot rules live in plain functions without React, so the tests call them directly: `lib/free-starts.ts` lists the start times that fit a shift, `features/calendar/planner.ts` finds conflicts and free gaps, and `features/booking/booking-state.ts` moves a booking from choice to payment. `server/visits.ts` holds, confirms and releases slots.
+Slot rules live in plain functions without React, so the tests call them directly: `lib/free-starts.ts` lists the start times that fit a shift, `features/calendar/planner.ts` finds conflicts and free gaps, and `features/booking/booking-state.ts` moves a booking from choice to payment. `server/visits.ts` holds, confirms and releases slots. `features/calendar/changes.ts` holds the calendar rules, which run in the browser for a quick answer and again on the server before saving.
 
 ## Next
 
 - A database constraint that stops two people from booking the same slot at the same moment. Today the check and the save are two separate steps, so a tie is still possible
-- Saving calendar, services and schedule changes made by the owner
+- Saving services, shifts and opening hours
 - Accounts for the owner, employees and clients
 - Stripe in test mode and real confirmation emails
 

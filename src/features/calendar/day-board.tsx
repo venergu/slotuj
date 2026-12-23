@@ -13,6 +13,7 @@ import {
 import type { IsoDate } from "@/lib/dates";
 import { formatDuration, formatRange, formatTime, type TimeRange } from "@/lib/time";
 import type { CalendarAction } from "./calendar-state";
+import type { Change } from "./changes";
 import type { Visit } from "./visit";
 import { findObstacle, freeGaps, isFinished, visitRange } from "./planner";
 import { useVisitDrag } from "./use-visit-drag";
@@ -53,12 +54,16 @@ type DayBoardProps = {
   visits: readonly Visit[];
   selectedId: string | null;
   dispatch: Dispatch<CalendarAction>;
+  onChange: (change: Change) => void;
 };
 
-export function DayBoard({ date, visits, selectedId, dispatch }: DayBoardProps) {
-  const { drag, gridRef, beginDrag } = useVisitDrag((drop) =>
-    dispatch({ type: "moveVisit", ...drop }),
-  );
+export function DayBoard({ date, visits, selectedId, dispatch, onChange }: DayBoardProps) {
+  const { drag, gridRef, beginDrag } = useVisitDrag((drop) => {
+    const visit = visits.find(({ id }) => id === drop.id);
+    const moved = visit?.staffId !== drop.staffId || visit.start !== drop.start;
+
+    if (moved) onChange({ kind: "move", ...drop });
+  });
   const isToday = date === TODAY;
 
   return (

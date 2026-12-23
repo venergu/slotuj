@@ -8,5 +8,7 @@ export type Visit = {
   serviceId: ServiceId;
   start: number;
   client: string;
+  email: string | null;
   depositPaid: boolean;
+  finished: boolean;
 };

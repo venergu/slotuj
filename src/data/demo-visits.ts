@@ -12,7 +12,7 @@ import type { Visit } from "@/features/calendar/visit";
 import { addDays, type IsoDate } from "@/lib/dates";
 import { overlaps } from "@/lib/time";
 
-type VisitDraft = Omit<Visit, "id">;
+type VisitDraft = Omit<Visit, "id" | "email" | "finished">;
 type HandWritten = [StaffId, number, ServiceId, string, boolean];
 
 const HAND_WRITTEN: Partial<Record<IsoDate, readonly HandWritten[]>> = {
@@ -124,4 +124,4 @@ export const DEMO_VISITS: readonly Visit[] = DEMO_DAYS.flatMap((date): VisitDraf
     client,
     depositPaid,
   }));
-}).map((visit, id) => ({ ...visit, id: `demo-${id}` }));
+}).map((visit, id) => ({ ...visit, id: `demo-${id}`, email: null, finished: false }));

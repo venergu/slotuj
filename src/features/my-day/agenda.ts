@@ -2,7 +2,7 @@ import { BREAKS, NOW, type StaffId } from "@/data/salon";
 import type { IsoDate } from "@/lib/dates";
 import type { TimeRange } from "@/lib/time";
 import type { Visit } from "../calendar/visit";
-import { freeGaps, visitRange } from "../calendar/planner";
+import { freeGaps, isFinished, visitRange } from "../calendar/planner";
 
 export type AgendaItem = { range: TimeRange } & (
   | { kind: "finished" | "current" | "upcoming"; visit: Visit }
@@ -24,7 +24,7 @@ export function buildAgenda({ visits, date, staffId, closedIds }: AgendaQuery): 
   const visitItems = own.map((visit): AgendaItem => {
     const range = visitRange(visit);
 
-    if (range.end <= NOW || closedIds.has(visit.id)) return { kind: "finished", visit, range };
+    if (isFinished(visit) || closedIds.has(visit.id)) return { kind: "finished", visit, range };
     if (range.start <= NOW) return { kind: "current", visit, range };
 
     return { kind: "upcoming", visit, range };

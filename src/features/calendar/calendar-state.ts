@@ -1,7 +1,7 @@
 import { SERVICE_IDS, SERVICES, TODAY, type ServiceId, type StaffId } from "@/data/salon";
 import type { IsoDate } from "@/lib/dates";
-import { formatTime, type TimeRange } from "@/lib/time";
-import { findObstacle } from "./planner";
+import type { TimeRange } from "@/lib/time";
+import { planChange, type Change } from "./changes";
 import type { Visit } from "./visit";
 
 export type NewVisit = {
@@ -18,7 +18,7 @@ export type Panel =
 
 type Message =
   | { kind: "error"; text: string }
-  | { kind: "done"; text: string; undoTo: readonly Visit[] | null };
+  | { kind: "done"; text: string; undo: Change | null };
 
 export type CalendarState = {
   date: IsoDate;
@@ -30,13 +30,12 @@ export type CalendarState = {
 export type CalendarAction =
   | { type: "showDay"; date: IsoDate }
   | { type: "selectVisit"; id: string }
-  | { type: "moveVisit"; id: string; staffId: StaffId; start: number }
-  | { type: "cancelVisit"; id: string }
   | { type: "startNew"; staffId: StaffId; gap: TimeRange }
   | { type: "editNew"; change: Partial<Pick<NewVisit, "client" | "serviceId">> }
-  | { type: "saveNew"; id: string }
   | { type: "closeNew" }
-  | { type: "undo" };
+  | { type: "change"; change: Change }
+  | { type: "undo"; change: Change }
+  | { type: "synced"; visits: readonly Visit[]; problem: string | null };
 
 const HINT: Panel = { kind: "hint" };
 
@@ -55,57 +54,34 @@ export function servicesThatFit({ start, end }: TimeRange): ServiceId[] {
   return SERVICE_IDS.filter((serviceId) => SERVICES[serviceId].minutes <= end - start);
 }
 
-function moveVisit(
-  state: CalendarState,
-  { id, staffId, start }: Extract<CalendarAction, { type: "moveVisit" }>,
-): CalendarState {
-  const visit = state.visits.find((candidate) => candidate.id === id);
+function panelAfter(change: Change, panel: Panel): Panel {
+  switch (change.kind) {
+    case "add":
+      return { kind: "visit", id: change.visit.id };
 
-  if (!visit || (visit.staffId === staffId && visit.start === start)) return state;
+    case "cancel":
+      return HINT;
 
-  const moved = { ...visit, staffId, start };
-  const obstacle = findObstacle(state.visits, moved);
+    case "move":
+      return panel;
 
-  if (obstacle) return { ...state, message: { kind: "error", text: obstacle } };
-
-  return {
-    ...state,
-    visits: state.visits.map((candidate) => (candidate.id === id ? moved : candidate)),
-    message: {
-      kind: "done",
-      text: `${visit.client} ma teraz ${formatTime(start)}. Mail wysłany.`,
-      undoTo: state.visits,
-    },
-  };
+    default: {
+      const unhandled: never = change;
+      return unhandled;
+    }
+  }
 }
 
-function saveNew(state: CalendarState, id: string): CalendarState {
-  if (state.panel.kind !== "new") return state;
+function applyChange(state: CalendarState, change: Change): CalendarState {
+  const planned = planChange(state.visits, change);
 
-  const { staffId, gap, client, serviceId } = state.panel.draft;
-
-  if (!client.trim()) {
-    return { ...state, message: { kind: "error", text: "Wpisz, kto przyjdzie." } };
-  }
-
-  const visit: Visit = {
-    id,
-    date: state.date,
-    staffId,
-    serviceId,
-    start: gap.start,
-    client: client.trim(),
-    depositPaid: false,
-  };
-  const obstacle = findObstacle(state.visits, visit);
-
-  if (obstacle) return { ...state, message: { kind: "error", text: obstacle } };
+  if (!planned.ok) return { ...state, message: { kind: "error", text: planned.problem } };
 
   return {
     ...state,
-    visits: [...state.visits, visit],
-    panel: { kind: "visit", id: visit.id },
-    message: { kind: "done", text: "Wizyta zapisana.", undoTo: state.visits },
+    visits: planned.visits,
+    panel: panelAfter(change, state.panel),
+    message: { kind: "done", text: planned.text, undo: planned.undo },
   };
 }
 
@@ -116,21 +92,6 @@ export function calendarReducer(state: CalendarState, action: CalendarAction): C
 
     case "selectVisit":
       return { ...state, panel: { kind: "visit", id: action.id } };
-
-    case "moveVisit":
-      return moveVisit(state, action);
-
-    case "cancelVisit":
-      return {
-        ...state,
-        visits: state.visits.filter(({ id }) => id !== action.id),
-        panel: HINT,
-        message: {
-          kind: "done",
-          text: "Wizyta odwołana. Okienko znów świeci.",
-          undoTo: state.visits,
-        },
-      };
 
     case "startNew": {
       const { staffId, gap } = action;
@@ -151,20 +112,29 @@ export function calendarReducer(state: CalendarState, action: CalendarAction): C
         panel: { kind: "new", draft: { ...state.panel.draft, ...action.change } },
       };
 
-    case "saveNew":
-      return saveNew(state, action.id);
-
     case "closeNew":
       return { ...state, panel: HINT, message: null };
 
-    case "undo":
-      if (state.message?.kind !== "done" || !state.message.undoTo) return state;
+    case "change":
+      return applyChange(state, action.change);
+
+    case "undo": {
+      const undone = applyChange(state, action.change);
+
+      if (undone.message?.kind !== "done") return undone;
+
+      return { ...undone, message: { kind: "done", text: "Cofnięto zmianę.", undo: null } };
+    }
+
+    case "synced": {
+      const { visits, problem } = action;
 
       return {
         ...state,
-        visits: state.message.undoTo,
-        message: { kind: "done", text: "Cofnięto zmianę.", undoTo: null },
+        visits,
+        message: problem ? { kind: "error", text: problem } : state.message,
       };
+    }
 
     default: {
       const unhandled: never = action;

@@ -1,29 +1,38 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { SERVICES, STAFF, TODAY } from "@/data/salon";
+import { SERVICES, STAFF, TODAY, type StaffId } from "@/data/salon";
 import { formatDayMonth, weekdayOf } from "@/lib/dates";
 import { formatDuration, formatTime } from "@/lib/time";
 import type { Visit } from "../calendar/visit";
+import { markFinished } from "./actions";
 import { buildAgenda, type AgendaItem } from "./agenda";
 
-const EMPLOYEE = "kuba";
 const LATER_SECTIONS = ["Grafik", "Urlop"];
 
-export function MyDayScreen({ visits }: { visits: readonly Visit[] }) {
+type MyDayScreenProps = { staffId: StaffId; visits: readonly Visit[] };
+
+export function MyDayScreen({ staffId, visits }: MyDayScreenProps) {
   const [closedIds, setClosedIds] = useState<ReadonlySet<string>>(new Set());
   const [note, setNote] = useState<string | null>(null);
 
   const agenda = buildAgenda({
     visits,
     date: TODAY,
-    staffId: EMPLOYEE,
+    staffId,
     closedIds,
   });
 
-  function finish(visit: Visit) {
-    setClosedIds(new Set([...closedIds, visit.id]));
+  async function finish(visit: Visit) {
+    setClosedIds((ids) => new Set([...ids, visit.id]));
     setNote(`Wizyta zakończona: ${visit.client}.`);
+
+    const saved = await markFinished(visit.id).catch(() => false);
+
+    if (saved) return;
+
+    setClosedIds((ids) => new Set([...ids].filter((id) => id !== visit.id)));
+    setNote("Nie udało się zapisać zakończenia wizyty. Spróbuj jeszcze raz.");
   }
 
   return (
@@ -31,7 +40,7 @@ export function MyDayScreen({ visits }: { visits: readonly Visit[] }) {
       <main className="flex flex-1 flex-col">
         <div className="flex flex-col gap-1.5 px-5 pt-5 pb-3.5">
           <span className="text-muted">
-            {STAFF[EMPLOYEE].name}, {weekdayOf(TODAY).name} {formatDayMonth(TODAY)}
+            {STAFF[staffId].name}, {weekdayOf(TODAY).name} {formatDayMonth(TODAY)}
           </span>
           <h1 className="display text-[38px] leading-none tracking-[-0.03em]">Mój dzień</h1>
         </div>

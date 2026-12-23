@@ -19,12 +19,14 @@ export function visitRange({ start, serviceId }: Pick<Visit, "start" | "serviceI
 }
 
 export function isFinished(visit: Visit): boolean {
-  return visit.date < TODAY || (visit.date === TODAY && visitRange(visit).end <= NOW);
+  if (visit.finished || visit.date < TODAY) return true;
+
+  return visit.date === TODAY && visitRange(visit).end <= NOW;
 }
 
 export function findObstacle(
   visits: readonly Visit[],
-  candidate: Omit<Visit, "client" | "depositPaid">,
+  candidate: Pick<Visit, "id" | "date" | "staffId" | "serviceId" | "start">,
 ): string | null {
   const { id, date, staffId } = candidate;
   const { name } = STAFF[staffId];

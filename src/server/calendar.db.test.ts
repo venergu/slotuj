@@ -1,0 +1,89 @@
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import type { Visit } from "@/features/calendar/visit";
+import { changeVisits } from "./calendar";
+import { db } from "./db";
+import { finishVisit, holdSlot, loadVisits } from "./visits";
+
+const ADAM: Visit = {
+  id: "3f0c7a52-3d1b-4c55-9a51-0d6f0f6f2b11",
+  date: "2027-01-14",
+  staffId: "kuba",
+  serviceId: "cut",
+  start: 870,
+  client: "Adam Nowak",
+  email: "adam@example.com",
+  depositPaid: true,
+  finished: false,
+};
+
+beforeEach(async () => {
+  await db.visit.deleteMany();
+  await changeVisits({ kind: "add", visit: ADAM });
+});
+
+afterAll(async () => {
+  await db.$disconnect();
+});
+
+describe("saving calendar changes", () => {
+  it("saves a moved visit together with its new end", async () => {
+    const { problem } = await changeVisits({
+      kind: "move",
+      id: ADAM.id,
+      staffId: "igor",
+      start: 900,
+    });
+    const row = await db.visit.findUniqueOrThrow({ where: { id: ADAM.id } });
+
+    expect(problem).toBeNull();
+    expect(row).toMatchObject({ staffId: "igor", startMinute: 900, endMinute: 945 });
+  });
+
+  it("cancels a visit and restores it with the client's email", async () => {
+    await changeVisits({ kind: "cancel", id: ADAM.id });
+    expect(await loadVisits()).toEqual([]);
+
+    await changeVisits({ kind: "add", visit: ADAM });
+    expect(await loadVisits()).toEqual([ADAM]);
+  });
+
+  it("checks the saved visits, not what the browser remembers", async () => {
+    const other = { ...ADAM, id: "8a4f8f0e-6d0f-4a52-8d0c-5a0a4f2f9c22", client: "Ewa", start: 900 };
+    const { problem, visits } = await changeVisits({ kind: "add", visit: other });
+
+    expect(problem).toBe("Ten termin zajmuje już Adam Nowak, 14:30");
+    expect(visits).toEqual([ADAM]);
+  });
+
+  it("does not take a slot that a client is paying for", async () => {
+    await holdSlot({
+      serviceId: "cut",
+      staffChoice: "kuba",
+      slot: { date: "2027-01-14", start: 960 },
+    });
+
+    const { problem } = await changeVisits({
+      kind: "move",
+      id: ADAM.id,
+      staffId: "kuba",
+      start: 945,
+    });
+
+    expect(problem).toBe("Klient właśnie rezerwuje ten termin przez internet.");
+  });
+
+  it("finishes a visit once and then protects it from changes", async () => {
+    expect(await finishVisit(ADAM.id)).toBe(true);
+    expect(await finishVisit(ADAM.id)).toBe(false);
+
+    const { problem, visits } = await changeVisits({ kind: "cancel", id: ADAM.id });
+
+    expect(problem).toBe("Zakończonej wizyty nie można już zmienić.");
+    expect(visits).toEqual([{ ...ADAM, finished: true }]);
+  });
+
+  it("loads only the visits of one person on one day", async () => {
+    expect(await loadVisits({ date: "2027-01-14", staffId: "kuba" })).toEqual([ADAM]);
+    expect(await loadVisits({ date: "2027-01-14", staffId: "igor" })).toEqual([]);
+  });
+});

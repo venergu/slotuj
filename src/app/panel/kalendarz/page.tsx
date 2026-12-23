@@ -8,8 +8,5 @@ export const metadata: Metadata = { title: "Kalendarz" };
 export default async function CalendarPage() {
   await io();
 
-  const visits = await loadVisits();
-  const version = visits.map(({ id }) => id).join();
-
-  return <CalendarScreen key={version} visits={visits} />;
+  return <CalendarScreen visits={await loadVisits()} />;
 }

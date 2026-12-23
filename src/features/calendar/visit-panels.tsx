@@ -1,16 +1,18 @@
-import type { Dispatch, ReactNode } from "react";
+import type { Dispatch, FormEvent, ReactNode } from "react";
 import { buttonClass } from "@/components/button";
 import { Field, SelectField } from "@/components/field";
 import { CardHeading } from "@/components/panel-heading";
 import { SERVICES, STAFF, STAFF_IDS } from "@/data/salon";
+import type { IsoDate } from "@/lib/dates";
 import { formatRange, formatTime } from "@/lib/time";
 import { servicesThatFit, type CalendarAction, type NewVisit } from "./calendar-state";
-import type { Visit } from "./visit";
+import type { Change } from "./changes";
 import { STEP, visitRange } from "./planner";
+import type { Visit } from "./visit";
 
-type VisitDetailsProps = { visit: Visit; dispatch: Dispatch<CalendarAction> };
+type VisitDetailsProps = { visit: Visit; onChange: (change: Change) => void };
 
-export function VisitDetails({ visit, dispatch }: VisitDetailsProps) {
+export function VisitDetails({ visit, onChange }: VisitDetailsProps) {
   const { id, staffId, start } = visit;
   const service = SERVICES[visit.serviceId];
 
@@ -33,7 +35,7 @@ export function VisitDetails({ visit, dispatch }: VisitDetailsProps) {
         <div className="grid grid-cols-[48px_1fr_48px] items-center gap-2">
           <StepButton
             label="15 minut wcześniej"
-            onClick={() => dispatch({ type: "moveVisit", id, staffId, start: start - STEP })}
+            onClick={() => onChange({ kind: "move", id, staffId, start: start - STEP })}
           >
             <path d="M4 10h12" />
           </StepButton>
@@ -42,7 +44,7 @@ export function VisitDetails({ visit, dispatch }: VisitDetailsProps) {
           </span>
           <StepButton
             label="15 minut później"
-            onClick={() => dispatch({ type: "moveVisit", id, staffId, start: start + STEP })}
+            onClick={() => onChange({ kind: "move", id, staffId, start: start + STEP })}
           >
             <path d="M4 10h12M10 4v12" />
           </StepButton>
@@ -55,7 +57,7 @@ export function VisitDetails({ visit, dispatch }: VisitDetailsProps) {
         onChange={(event) => {
           const chosen = STAFF_IDS.find((candidate) => candidate === event.target.value);
 
-          if (chosen) dispatch({ type: "moveVisit", id, staffId: chosen, start });
+          if (chosen) onChange({ kind: "move", id, staffId: chosen, start });
         }}
       >
         {STAFF_IDS.map((candidate) => (
@@ -67,7 +69,7 @@ export function VisitDetails({ visit, dispatch }: VisitDetailsProps) {
 
       <button
         type="button"
-        onClick={() => dispatch({ type: "cancelVisit", id })}
+        onClick={() => onChange({ kind: "cancel", id })}
         className={buttonClass({ variant: "danger" })}
       >
         Odwołaj wizytę
@@ -102,42 +104,63 @@ function StepButton({ label, onClick, children }: StepButtonProps) {
   );
 }
 
-type NewVisitFormProps = { draft: NewVisit; dispatch: Dispatch<CalendarAction> };
+type NewVisitFormProps = {
+  date: IsoDate;
+  draft: NewVisit;
+  dispatch: Dispatch<CalendarAction>;
+  onChange: (change: Change) => void;
+};
 
-export function NewVisitForm({ draft, dispatch }: NewVisitFormProps) {
-  const options = servicesThatFit(draft.gap);
+export function NewVisitForm({ date, draft, dispatch, onChange }: NewVisitFormProps) {
+  const { staffId, serviceId, gap, client } = draft;
+  const options = servicesThatFit(gap);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+
+    const visit: Visit = {
+      id: crypto.randomUUID(),
+      date,
+      staffId,
+      serviceId,
+      start: gap.start,
+      client: client.trim(),
+      email: null,
+      depositPaid: false,
+      finished: false,
+    };
+
+    onChange({ kind: "add", visit });
+  }
 
   return (
     <form
       noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        dispatch({ type: "saveNew", id: crypto.randomUUID() });
-      }}
+      onSubmit={submit}
       className="flex flex-col gap-4 rounded-[10px] bg-white p-5"
     >
       <div className="flex flex-col gap-1">
         <CardHeading>Nowa wizyta</CardHeading>
         <span>
-          {STAFF[draft.staffId].name}, {formatTime(draft.gap.start)}
+          {STAFF[staffId].name}, {formatTime(gap.start)}
         </span>
       </div>
       <Field
         label="Klient"
         type="text"
         placeholder="Imię i nazwisko"
-        value={draft.client}
+        value={client}
         onChange={(event) =>
           dispatch({ type: "editNew", change: { client: event.target.value } })
         }
       />
       <SelectField
         label="Usługa"
-        value={draft.serviceId}
+        value={serviceId}
         onChange={(event) => {
-          const serviceId = options.find((option) => option === event.target.value);
+          const chosen = options.find((option) => option === event.target.value);
 
-          if (serviceId) dispatch({ type: "editNew", change: { serviceId } });
+          if (chosen) dispatch({ type: "editNew", change: { serviceId: chosen } });
         }}
       >
         {options.map((option) => (

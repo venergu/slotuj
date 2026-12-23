@@ -1,3 +1,4 @@
+import type { StaffId } from "@/data/salon";
 import {
   findFreeStaff,
   HOLD_MINUTES,
@@ -8,27 +9,34 @@ import {
 } from "@/features/booking/availability";
 import type { Contact } from "@/features/booking/contact";
 import type { Visit } from "@/features/calendar/visit";
-import { toDate, toIsoDate } from "@/lib/dates";
+import { toDate, toIsoDate, type IsoDate } from "@/lib/dates";
 import { db } from "./db";
 
 export type HoldResult =
   | { kind: "held"; visitId: string; reservation: Reservation }
   | { kind: "taken"; busy: readonly BusyTime[] };
 
-export async function loadVisits(): Promise<Visit[]> {
+type VisitFilter = { date: IsoDate; staffId: StaffId };
+
+export async function loadVisits(filter?: VisitFilter): Promise<Visit[]> {
   const rows = await db.visit.findMany({
-    where: { heldUntil: null },
+    where: {
+      heldUntil: null,
+      ...(filter && { date: toDate(filter.date), staffId: filter.staffId }),
+    },
     orderBy: [{ date: "asc" }, { startMinute: "asc" }],
   });
 
-  return rows.map(({ id, date, staffId, serviceId, startMinute, clientName, depositPaid }) => ({
-    id,
-    date: toIsoDate(date),
-    staffId,
-    serviceId,
-    start: startMinute,
-    client: clientName ?? "Klient bez nazwiska",
-    depositPaid,
+  return rows.map((row) => ({
+    id: row.id,
+    date: toIsoDate(row.date),
+    staffId: row.staffId,
+    serviceId: row.serviceId,
+    start: row.startMinute,
+    client: row.clientName ?? "Klient bez nazwiska",
+    email: row.clientEmail,
+    depositPaid: row.depositPaid,
+    finished: row.finishedAt !== null,
   }));
 }
 
@@ -93,4 +101,13 @@ export async function confirmHold(visitId: string, { name, email }: Contact): Pr
 
 export async function releaseHold(visitId: string): Promise<void> {
   await db.visit.deleteMany({ where: { id: visitId, heldUntil: { not: null } } });
+}
+
+export async function finishVisit(visitId: string): Promise<boolean> {
+  const { count } = await db.visit.updateMany({
+    where: { id: visitId, heldUntil: null, finishedAt: null },
+    data: { finishedAt: new Date() },
+  });
+
+  return count === 1;
 }

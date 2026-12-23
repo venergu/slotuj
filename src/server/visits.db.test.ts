@@ -74,7 +74,9 @@ describe("finishing a booking", () => {
         serviceId: "cut",
         start: 870,
         client: "Adam Nowak",
+        email: "adam@example.com",
         depositPaid: true,
+        finished: false,
       },
     ]);
   });

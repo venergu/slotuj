@@ -1,11 +1,8 @@
 import { SERVICE_IDS, STAFF_IDS } from "@/data/salon";
+import { isRecord } from "@/lib/parse";
 import { BOOKING_DAYS, slotStarts, type SlotRequest, type StaffChoice } from "./availability";
 
 const STAFF_CHOICES: readonly StaffChoice[] = ["any", ...STAFF_IDS];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
 
 export function parseSlotRequest(input: unknown): SlotRequest | null {
   if (!isRecord(input) || !isRecord(input.slot)) return null;
