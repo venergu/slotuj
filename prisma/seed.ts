@@ -19,7 +19,7 @@ async function seedSalons() {
 async function seedAccount(role: StaffRole, password: string) {
   const { email, name, salonId, staffId } = DEMO_ACCOUNTS[role];
   const id = `demo-${role}`;
-  const user = { name, email, role, salonId, staffId, emailVerified: true };
+  const user = { name, email, role, salonId, staffId, emailVerified: true, shared: true };
   const credentials = { password: await hashPassword(password) };
 
   await db.user.upsert({ where: { id }, create: { id, ...user }, update: user });

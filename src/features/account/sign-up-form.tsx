@@ -1,5 +1,6 @@
 "use client";
 
+import type { Route } from "next";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Field } from "@/components/field";
@@ -15,7 +16,9 @@ const REFUSALS = {
   other: "Nie udało się założyć konta. Sprawdź wpisane dane.",
 };
 
-export function SignUpForm() {
+type SignUpFormProps = { goTo?: Route; signIn?: Route };
+
+export function SignUpForm({ goTo = HOME.client, signIn = "/logowanie" }: SignUpFormProps) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -34,7 +37,7 @@ export function SignUpForm() {
 
     const created = await send(() => authClient.signUp.email({ ...contact, password }), REFUSALS);
 
-    if (created) window.location.assign(HOME.client);
+    if (created) window.location.assign(goTo);
   }
 
   return (
@@ -71,7 +74,7 @@ export function SignUpForm() {
       </p>
       <p>
         Masz już konto?{" "}
-        <Link href="/logowanie" className="font-semibold underline underline-offset-[3px]">
+        <Link href={signIn} className="font-semibold underline underline-offset-[3px]">
           Zaloguj się
         </Link>
       </p>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { currentTeam } from "@/features/salon/plan";
 import { ServicesScreen } from "@/features/services/services-screen";
 import { loadPlan } from "@/server/salon";
 import { requireOwner } from "@/server/session";
@@ -7,7 +8,7 @@ export const metadata: Metadata = { title: "Usługi" };
 
 export default async function ServicesPage() {
   const { salonId } = await requireOwner();
-  const { team, services } = await loadPlan(salonId);
+  const plan = await loadPlan(salonId);
 
-  return <ServicesScreen team={team} services={services} />;
+  return <ServicesScreen team={currentTeam(plan)} services={plan.services} />;
 }

@@ -5,9 +5,11 @@ import { formatRange, type TimeRange } from "@/lib/time";
 import {
   dayFrame,
   dayOffLabel,
+  hasLeft,
   isOnLeave,
   openingOn,
   shiftOn,
+  teamOn,
   type SalonPlan,
   type TeamMember,
 } from "../salon/plan";
@@ -38,7 +40,7 @@ export function WeekGrid({ plan, dates, onEdit }: WeekGridProps) {
           </strong>
         ))}
 
-        {plan.team.map((member) => (
+        {teamOn(plan, dates[0]).map((member) => (
           <StaffRow key={member.id} plan={plan} member={member} dates={dates} onEdit={onEdit} />
         ))}
 
@@ -70,7 +72,8 @@ function StaffRow({ plan, member, dates, onEdit }: StaffRowProps) {
       </div>
       {dates.map((date) => {
         const shift = shiftOn(plan, staffId, date);
-        const isFixed = !openingOn(plan, date) || isOnLeave(plan, staffId, date);
+        const isFixed =
+          hasLeft(member, date) || !openingOn(plan, date) || isOnLeave(plan, staffId, date);
         const day = `${name}, ${formatShortDay(date)}`;
 
         if (isFixed) {

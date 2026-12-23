@@ -108,6 +108,9 @@ export function ServiceEditor(props: ServiceEditorProps) {
       </SelectField>
       <fieldset>
         <legend className="font-semibold">Kto wykonuje</legend>
+        {team.length === 0 && (
+          <p className="text-muted">Najpierw dodaj kogoś do zespołu w zakładce Salon.</p>
+        )}
         {team.map(({ id, name }) => (
           <label key={id} className="flex min-h-11 items-center gap-3 font-medium">
             <input

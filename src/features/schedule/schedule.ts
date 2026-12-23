@@ -1,8 +1,8 @@
 import type { StaffId } from "@/data/salon";
 import { capitalize, countVisits } from "@/lib/polish";
 import { formatDateSpan, formatDayMonth, weekdayOf, type IsoDate } from "@/lib/dates";
-import type { TimeRange } from "@/lib/time";
-import { shiftOn, type DaysOff, type SalonPlan } from "../salon/plan";
+import { overlaps, type TimeRange } from "@/lib/time";
+import { breakOn, shiftOn, type DaysOff, type SalonPlan } from "../salon/plan";
 
 export type LeaveStatus = "pending" | "approved" | "rejected";
 export type Leave = DaysOff & { id: string; status: LeaveStatus };
@@ -15,6 +15,10 @@ const MS_PER_DAY = 86_400_000;
 
 function fits(plan: SalonPlan, { staffId, date, start, end }: BookedTime): boolean {
   const shift = shiftOn(plan, staffId, date);
+
+  const pause = breakOn(plan, staffId, date);
+
+  if (pause && overlaps({ start, end }, pause)) return false;
 
   return shift !== null && shift.start <= start && end <= shift.end;
 }

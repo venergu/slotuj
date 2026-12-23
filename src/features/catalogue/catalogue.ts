@@ -1,4 +1,5 @@
 import type { IsoDate } from "@/lib/dates";
+import { simplify } from "@/lib/polish";
 import type { TimeRange } from "@/lib/time";
 import { BOOKING_DAYS, freeSlots, type Availability, type Slot } from "../booking/availability";
 import type { Category } from "../salon/category";
@@ -73,15 +74,6 @@ export function toCard(availability: Availability): SalonCard {
       frame,
     ),
   };
-}
-
-function simplify(text: string): string {
-  return text
-    .toLowerCase()
-    .replaceAll("ł", "l")
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .trim();
 }
 
 function mentions(text: string, query: string): boolean {

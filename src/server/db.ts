@@ -1,7 +1,9 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
 
-const globalForDb = globalThis as typeof globalThis & { db?: PrismaClient };
+type SavedClient = Pick<PrismaClient, "$disconnect">;
+
+const globalForDb = globalThis as typeof globalThis & { db?: SavedClient };
 
 function connect(): PrismaClient {
   const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
@@ -9,6 +11,16 @@ function connect(): PrismaClient {
   return new PrismaClient({ adapter });
 }
 
-export const db = globalForDb.db ?? connect();
+function reuse(): PrismaClient {
+  const saved = globalForDb.db;
+
+  if (saved instanceof PrismaClient) return saved;
+
+  void saved?.$disconnect();
+
+  return connect();
+}
+
+export const db = reuse();
 
 if (process.env.NODE_ENV !== "production") globalForDb.db = db;

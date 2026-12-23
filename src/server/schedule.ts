@@ -1,5 +1,5 @@
 import { DAY_KINDS, TODAY, type OpeningHours, type StaffId } from "@/data/salon";
-import { plannedShift, type SalonPlan, type ShiftChange } from "@/features/salon/plan";
+import { currentTeam, plannedShift, type SalonPlan, type ShiftChange } from "@/features/salon/plan";
 import {
   describeBlocking,
   findLeaveProblem,
@@ -78,7 +78,7 @@ export async function loadSchedule(salonId: string): Promise<Schedule> {
 
 type PlanChange = { salonId: string; before: SalonPlan; after: SalonPlan };
 
-async function findBlocking({ salonId, before, after }: PlanChange): Promise<string | null> {
+export async function findBlocking({ salonId, before, after }: PlanChange): Promise<string | null> {
   const outside = leftOutside(before, after, await loadBooked(salonId));
 
   return outside.length > 0 ? `${describeBlocking(outside.length)}.` : null;
@@ -89,7 +89,7 @@ export async function changeShifts(
   changes: readonly ShiftChange[],
 ): Promise<string | null> {
   const plan = await loadPlan(salonId);
-  const isKnown = ({ staffId }: ShiftChange) => plan.team.some(({ id }) => id === staffId);
+  const isKnown = ({ staffId }: ShiftChange) => currentTeam(plan).some(({ id }) => id === staffId);
 
   if (!changes.every(isKnown)) return NOT_IN_TEAM;
 
@@ -123,7 +123,7 @@ export async function copyToNextWeek(salonId: string, date: IsoDate): Promise<st
   return changeShifts(
     salonId,
     workWeekOf(date).flatMap((day) =>
-      plan.team.map(({ id: staffId }) => ({
+      currentTeam(plan).map(({ id: staffId }) => ({
         staffId,
         date: addDays(day, 7),
         shift: plannedShift(plan, staffId, day),

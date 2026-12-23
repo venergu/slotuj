@@ -64,6 +64,6 @@ export function planChange(
     ok: true,
     visits: visits.map((candidate) => (candidate.id === visit.id ? moved : candidate)),
     undo: { kind: "move", id: visit.id, staffId: visit.staffId, start: visit.start },
-    text: `${visit.client} ma teraz ${formatTime(moved.start)}. Mail wysłany.`,
+    text: `${visit.client} ma teraz ${formatTime(moved.start)}.`,
   };
 }

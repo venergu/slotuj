@@ -1,5 +1,6 @@
 "use client";
 
+import type { Route } from "next";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Field } from "@/components/field";
@@ -8,7 +9,7 @@ import { HOME } from "@/lib/roles";
 import { authClient } from "./auth-client";
 import { useAccountRequest } from "./use-account-request";
 
-export function AccountForm() {
+export function AccountForm({ clientGoesTo = HOME.client }: { clientGoesTo?: Route }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const { note, setNote, pending, send } = useAccountRequest();
@@ -26,7 +27,11 @@ export function AccountForm() {
       { other: "Zły e-mail lub hasło." },
     );
 
-    if (signedIn) window.location.assign(HOME[signedIn.user.role]);
+    if (!signedIn) return;
+
+    const { role } = signedIn.user;
+
+    window.location.assign(role === "client" ? clientGoesTo : HOME[role]);
   }
 
   return (

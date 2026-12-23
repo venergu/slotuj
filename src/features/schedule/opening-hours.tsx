@@ -1,20 +1,15 @@
 import { useState } from "react";
 import { buttonClass } from "@/components/button";
+import { HoursPicker } from "@/components/hours-picker";
 import { CardHeading } from "@/components/panel-heading";
 import { DAY_KINDS, type DayKind, type OpeningHours } from "@/data/salon";
-import { formatRange, formatTime, type TimeRange } from "@/lib/time";
+import { formatRange } from "@/lib/time";
 
 const LABELS: Record<DayKind, string> = {
   weekdays: "Poniedziałek do piątku",
   saturday: "Sobota",
   sunday: "Niedziela",
 };
-
-const DEFAULT_HOURS: TimeRange = { start: 600, end: 900 };
-const CLOSED = "closed";
-const EARLIEST = 6;
-const LATEST = 22;
-const CHOICES = Array.from({ length: LATEST - EARLIEST + 1 }, (_, index) => (EARLIEST + index) * 60);
 
 type OpeningHoursCardProps = {
   opening: OpeningHours;
@@ -46,6 +41,7 @@ export function OpeningHoursCard({ opening, pending, onSave }: OpeningHoursCardP
                   <HoursPicker
                     label={LABELS[day]}
                     hours={hours}
+                    emptyLabel="zamknięte"
                     onChange={(changed) => setDraft({ ...draft, [day]: changed })}
                   />
                 ) : (
@@ -76,59 +72,5 @@ export function OpeningHoursCard({ opening, pending, onSave }: OpeningHoursCardP
         )}
       </div>
     </section>
-  );
-}
-
-type HoursPickerProps = {
-  label: string;
-  hours: TimeRange | null;
-  onChange: (hours: TimeRange | null) => void;
-};
-
-function HoursPicker({ label, hours, onChange }: HoursPickerProps) {
-  const select = "h-11 rounded-lg border-[1.5px] border-line-strong bg-white px-2";
-
-  function changeStart(value: string) {
-    if (value === CLOSED) {
-      onChange(null);
-      return;
-    }
-
-    const start = Number(value);
-    const { end } = hours ?? DEFAULT_HOURS;
-
-    onChange({ start, end: Math.max(end, start + 60) });
-  }
-
-  return (
-    <span className="flex gap-1.5">
-      <select
-        aria-label={`${label}, od`}
-        value={hours?.start ?? CLOSED}
-        onChange={(event) => changeStart(event.target.value)}
-        className={select}
-      >
-        <option value={CLOSED}>zamknięte</option>
-        {CHOICES.slice(0, -1).map((choice) => (
-          <option key={choice} value={choice}>
-            {formatTime(choice)}
-          </option>
-        ))}
-      </select>
-      {hours && (
-        <select
-          aria-label={`${label}, do`}
-          value={hours.end}
-          onChange={(event) => onChange({ ...hours, end: Number(event.target.value) })}
-          className={select}
-        >
-          {CHOICES.filter((choice) => choice > hours.start).map((choice) => (
-            <option key={choice} value={choice}>
-              {formatTime(choice)}
-            </option>
-          ))}
-        </select>
-      )}
-    </span>
   );
 }

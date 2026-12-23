@@ -19,16 +19,16 @@ const UNUSED_PATHS = [
   "/update-user",
 ];
 
-async function isClient(id: string): Promise<boolean> {
-  return (await db.user.count({ where: { id, role: "client" } })) > 0;
+async function isPersonal(id: string): Promise<boolean> {
+  return (await db.user.count({ where: { id, shared: false } })) > 0;
 }
 
-const onlyClientsChangePassword = createAuthMiddleware(async (context) => {
+const keepSharedPasswords = createAuthMiddleware(async (context) => {
   if (context.path !== "/change-password") return;
 
   const session = await getSessionFromCtx(context, { disableCookieCache: true });
 
-  if (session?.user.role !== "client") throw new APIError("FORBIDDEN");
+  if (!session || session.user.shared) throw new APIError("FORBIDDEN");
 });
 
 export const auth = betterAuth({
@@ -38,7 +38,7 @@ export const auth = betterAuth({
     minPasswordLength: SHORTEST_PASSWORD,
     revokeSessionsOnPasswordReset: true,
     async sendResetPassword({ user, token }) {
-      if (await isClient(user.id)) sendPasswordReset({ to: user.email, token });
+      if (await isPersonal(user.id)) sendPasswordReset({ to: user.email, token });
     },
   },
   emailVerification: {
@@ -59,6 +59,7 @@ export const auth = betterAuth({
       },
       salonId: { type: "string", required: false, input: false },
       staffId: { type: "string", required: false, input: false },
+      shared: { type: "boolean", required: true, input: false, defaultValue: false },
     },
   },
   databaseHooks: {
@@ -84,6 +85,6 @@ export const auth = betterAuth({
     },
   },
   disabledPaths: UNUSED_PATHS,
-  hooks: { before: onlyClientsChangePassword },
+  hooks: { before: keepSharedPasswords },
   plugins: [nextCookies()],
 });

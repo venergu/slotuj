@@ -124,13 +124,17 @@ export async function findAvailability(
     loadBusyTimes(salonId, exceptId),
   ]);
 
-  return found && { offer: buildOffer(found.salon, found.plan), busy };
+  const isMoving = exceptId !== undefined;
+
+  if (!found || (!found.published && !isMoving)) return null;
+
+  return { offer: buildOffer(found.salon, found.plan), busy };
 }
 
 export async function loadAvailability(salonId: string): Promise<Availability> {
   const availability = await findAvailability(salonId);
 
-  if (!availability) throw new Error("This salon does not exist.");
+  if (!availability) throw new Error("This salon does not take bookings.");
 
   return availability;
 }

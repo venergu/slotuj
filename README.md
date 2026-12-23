@@ -19,6 +19,7 @@ Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10
 | `/salon/[salon]/zajety-termin` | The same booking, but someone else takes the slot first |
 | `/demo` | Demo entry with three roles |
 | `/rejestracja`, `/logowanie` | Creating a client account and signing in |
+| `/zaloz-salon` | Opening your own salon |
 | `/konto` | A client's visits, cancelling them, and the password |
 | `/konto/przeloz/[visit]` | Moving a visit to another slot or person |
 | `/moj-dzien` | An employee's day, made for a phone |
@@ -28,6 +29,7 @@ Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10
 | `/panel/uslugi` | Services: prices, deposits, who performs them |
 | `/panel/grafik` | Weekly shifts, leave requests, opening hours |
 | `/panel/statystyki` | Revenue by day and service and idle hours, for any past month |
+| `/panel/salon` | Salon details, team, publishing in the catalogue |
 | `/haslo` | Asking for a link to set a new password |
 | `/haslo/nowe` | Setting the new password from that link |
 | `/mail` | Preview of the confirmation email |
@@ -56,11 +58,17 @@ Before the last step, paste the printed value into `.env` as `BETTER_AUTH_SECRET
 
 Every salon has its own team, price list, opening hours and visits. The catalogue sorts salons by the nearest free slot, and when you search for a service, it counts only slots for that service. A click opens the salon with that service and slot already chosen.
 
+Anyone can open a salon at `/zaloz-salon`. That turns their account into an owner account, so it has to be one without visits booked as a client. A new salon starts hidden: nobody can see or book it until the owner publishes it, and that needs at least one person with working hours and one service switched on online. The owner can hide the salon again at any time, and booked visits stay.
+
+People who leave the team stay in the calendar and the statistics of the days they worked, but clients can no longer pick them. Someone with visits ahead cannot leave until those visits are moved, and the same goes for changing their hours or break. Changing usual hours also changes the idle hours counted for past months.
+
+Deposits of every salon land in the one Stripe account from `.env`. Paying them out to salons would need Stripe Connect, which is not there yet.
+
 An owner or an employee belongs to one salon, and that link is kept on the account in the database, never sent from the browser. Every query and every change in the panel is limited to that salon. `src/server/salons.db.test.ts` checks that one salon cannot read or change anything in another.
 
 ## Accounts
 
-There are three roles. The owner gets the panel of their salon, an employee gets only their own day, shifts and leave, and a client gets their own visits. Anyone can sign up, always as a client: the role cannot be sent from the browser. Clients can still book without an account.
+There are three roles. The owner gets the panel of their salon, an employee gets only their own day, shifts and leave, and a client gets their own visits. Anyone can sign up, always as a client, and becomes an owner only by opening a salon: the role cannot be sent from the browser. Clients can still book without an account.
 
 Signing in sets two `httpOnly` cookies:
 
@@ -73,7 +81,7 @@ A client sees visits booked while signed in. After confirming the email address,
 
 A forgotten password is changed with a link that works once, for an hour, and signs out every device. The form answers the same whether the address has an account or not. Shared staff accounts never get such a link.
 
-The seed creates two demo accounts, `olga@example.com` (owner) and `kuba@example.com` (employee), with the password from `DEMO_PASSWORD`. Both work at Zakład Brzytwa. The demo buttons at `/demo` sign in to them. Anyone can use those buttons, so leave `DEMO_PASSWORD` empty and skip the seed when the data is real.
+The seed creates two demo accounts, `olga@example.com` (owner) and `kuba@example.com` (employee), with the password from `DEMO_PASSWORD`. Both work at Zakład Brzytwa. The demo buttons at `/demo` sign in to them. Anyone can use those buttons, so their passwords and the public details of their salon cannot be changed. Leave `DEMO_PASSWORD` empty and skip the seed when the data is real.
 
 ## Payments
 
@@ -147,7 +155,8 @@ One known gap: checking visits and saving a shift are two steps, so a client who
 ## Next
 
 - Closing the gap between changing a shift and booking at the same moment
-- Opening your own salon and managing its team
+- Employee accounts for people in your own salon
+- Paying deposits out to salons
 - Google sign-in
 - Reminders the day before a visit
 

@@ -10,7 +10,7 @@ import {
   updateService,
 } from "@/server/salon";
 import { requireOwner } from "@/server/session";
-import type { Service } from "../salon/plan";
+import { currentTeam, type Service } from "../salon/plan";
 import { parseForm, readForm } from "./catalog";
 
 type SavedServices = SaveResult<readonly Service[]>;
@@ -27,7 +27,7 @@ export async function saveService(
   input: unknown,
 ): Promise<SavedServices & { id: string | null }> {
   const { salonId } = await requireOwner();
-  const { team } = await loadPlan(salonId);
+  const team = currentTeam(await loadPlan(salonId));
   const form = readForm(
     input,
     team.map(({ id }) => id),

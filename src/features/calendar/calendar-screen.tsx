@@ -17,7 +17,7 @@ import {
 } from "@/lib/dates";
 import { countVisits, formatAmount } from "@/lib/polish";
 import { formatDuration } from "@/lib/time";
-import type { SalonPlan } from "../salon/plan";
+import { teamOn, type SalonPlan } from "../salon/plan";
 import type { CalendarAction, CalendarStart, Panel } from "./calendar-state";
 import type { Change } from "./changes";
 import { DayBoard } from "./day-board";
@@ -56,6 +56,19 @@ export function CalendarScreen(start: CalendarStart) {
           </WeekLink>
         </div>
       </PanelHeading>
+
+      {teamOn(plan, date).length === 0 && (
+        <Notice
+          tone="bad"
+          action={
+            <Link href="/panel/salon" className={buttonClass({ variant: "quiet" })}>
+              Dodaj kogoś
+            </Link>
+          }
+        >
+          Nikogo nie ma jeszcze w zespole, więc kalendarz jest pusty.
+        </Notice>
+      )}
 
       <div className="flex flex-wrap items-start gap-6">
         <DayBoard

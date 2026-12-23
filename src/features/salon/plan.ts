@@ -23,6 +23,7 @@ export type TeamMember = {
   name: string;
   pause: TimeRange | null;
   week: readonly Shift[];
+  leftOn?: IsoDate;
 };
 
 export type Service = {
@@ -51,6 +52,18 @@ type Named = Pick<TeamMember, "id" | "name">;
 
 export function nameOf(team: readonly Named[], staffId: StaffId): string {
   return team.find(({ id }) => id === staffId)?.name ?? "Ktoś z zespołu";
+}
+
+export function hasLeft({ leftOn }: Pick<TeamMember, "leftOn">, date: IsoDate): boolean {
+  return leftOn !== undefined && leftOn <= date;
+}
+
+export function teamOn({ team }: Pick<SalonPlan, "team">, date: IsoDate): TeamMember[] {
+  return team.filter((member) => !hasLeft(member, date));
+}
+
+export function currentTeam({ team }: Pick<SalonPlan, "team">): TeamMember[] {
+  return team.filter(({ leftOn }) => leftOn === undefined);
 }
 
 const SUNDAY = 0;
@@ -86,13 +99,15 @@ export function isOnLeave(plan: SalonPlan, staffId: StaffId, date: IsoDate): boo
 }
 
 export function plannedShift(plan: SalonPlan, staffId: StaffId, date: IsoDate): Shift {
+  const member = plan.team.find(({ id }) => id === staffId);
+
+  if (member && hasLeft(member, date)) return null;
+
   const change = plan.shiftChanges.find(
     (candidate) => candidate.staffId === staffId && candidate.date === date,
   );
 
   if (change) return change.shift;
-
-  const member = plan.team.find(({ id }) => id === staffId);
 
   return member?.week[weekdayIndex(date)] ?? null;
 }
@@ -122,6 +137,9 @@ export function ownPlan(plan: SalonPlan, staffId: StaffId): SalonPlan {
 }
 
 export function dayOffLabel(plan: SalonPlan, staffId: StaffId, date: IsoDate): string {
+  const member = plan.team.find(({ id }) => id === staffId);
+
+  if (member && hasLeft(member, date)) return "Poza zespołem";
   if (!openingOn(plan, date)) return "Zamknięte";
 
   return isOnLeave(plan, staffId, date) ? "Urlop" : "Wolne";

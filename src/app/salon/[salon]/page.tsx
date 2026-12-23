@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { SalonBooking } from "@/features/booking/salon-booking";
-import { findSalonInfo } from "@/server/salon";
+import { findPublishedInfo } from "@/server/salon";
 
 export async function generateMetadata({ params }: PageProps<"/salon/[salon]">): Promise<Metadata> {
-  const salon = await findSalonInfo((await params).salon);
+  const salon = await findPublishedInfo((await params).salon);
 
   return salon ? { title: salon.name, description: salon.about } : { title: "Nie ma takiej strony" };
 }

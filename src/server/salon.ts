@@ -1,12 +1,15 @@
 import { cache } from "react";
 import { DAY_KINDS, USUAL_OPENING, type OpeningHours, type Shift } from "@/data/salon";
 import type { SalonInfo, SalonPlan, Service, TeamMember } from "@/features/salon/plan";
+import type { SalonValues } from "@/features/salon/salon-form";
+import { findPublishProblem, type SalonSettings } from "@/features/salon/settings";
 import type { ServiceValues } from "@/features/services/catalog";
 import type { Prisma } from "@/generated/prisma/client";
 import { toIsoDate } from "@/lib/dates";
 import { db } from "./db";
 
 const DAYS_IN_WEEK = 7;
+const PUBLISHED = { publishedAt: { not: null } } satisfies Prisma.SalonWhereInput;
 
 const PLAN_PARTS = {
   team: {
@@ -20,7 +23,11 @@ const PLAN_PARTS = {
 type SavedSalon = Prisma.SalonGetPayload<{ include: typeof PLAN_PARTS }>;
 type SavedRange = { startMinute: number | null; endMinute: number | null };
 
-export type SalonWithPlan = { salon: SalonInfo; plan: SalonPlan };
+export type SalonWithPlan = {
+  salon: SalonInfo;
+  plan: SalonPlan;
+  published: boolean;
+};
 
 function toRange({ startMinute, endMinute }: SavedRange): Shift {
   if (startMinute === null || endMinute === null) return null;
@@ -52,6 +59,7 @@ function toMember({ id, name, usualShifts, ...row }: SavedSalon["team"][number])
     name,
     pause: toRange({ startMinute: row.pauseStart, endMinute: row.pauseEnd }),
     week,
+    leftOn: row.leftOn ? toIsoDate(row.leftOn) : undefined,
   };
 }
 
@@ -70,6 +78,7 @@ function toOpening(rows: SavedSalon["opening"]): OpeningHours {
 function toSalonWithPlan(row: SavedSalon): SalonWithPlan {
   return {
     salon: toSalonInfo(row),
+    published: row.publishedAt !== null,
     plan: {
       team: row.team.map(toMember),
       services: row.services.map(toService),
@@ -98,24 +107,38 @@ export async function findSalon(id: string): Promise<SalonWithPlan | null> {
   return row && toSalonWithPlan(row);
 }
 
-export async function loadSalons(): Promise<SalonWithPlan[]> {
-  const rows = await db.salon.findMany({ include: PLAN_PARTS, orderBy: { name: "asc" } });
+export async function loadPublishedSalons(): Promise<SalonWithPlan[]> {
+  const rows = await db.salon.findMany({
+    where: PUBLISHED,
+    include: PLAN_PARTS,
+    orderBy: { name: "asc" },
+  });
 
   return rows.map(toSalonWithPlan);
 }
 
-export async function loadPlan(salonId: string): Promise<SalonPlan> {
-  const found = await findSalon(salonId);
+export async function loadSalon(id: string): Promise<SalonWithPlan> {
+  const found = await findSalon(id);
 
   if (!found) throw new Error("This salon does not exist.");
 
-  return found.plan;
+  return found;
 }
 
-export const findSalonInfo = cache(async (id: string): Promise<SalonInfo | null> => {
-  const row = await db.salon.findUnique({ where: { id } });
+export async function loadPlan(salonId: string): Promise<SalonPlan> {
+  return (await loadSalon(salonId)).plan;
+}
+
+export const findPublishedInfo = cache(async (id: string): Promise<SalonInfo | null> => {
+  const row = await db.salon.findUnique({ where: { id, ...PUBLISHED } });
 
   return row && toSalonInfo(row);
+});
+
+export const findSalonName = cache(async (id: string): Promise<string | null> => {
+  const row = await db.salon.findUnique({ where: { id }, select: { name: true } });
+
+  return row && row.name;
 });
 
 export async function addService(salonId: string, values: ServiceValues): Promise<string> {
@@ -152,4 +175,28 @@ export async function archiveService(salonId: string, id: string): Promise<void>
     where: { id, salonId, archivedAt: null },
     data: { archivedAt: new Date() },
   });
+}
+
+export async function loadSettings(salonId: string): Promise<SalonSettings> {
+  const { salon, published, plan } = await loadSalon(salonId);
+
+  return { info: salon, published, plan };
+}
+
+export async function updateSalon(salonId: string, values: SalonValues): Promise<void> {
+  await db.salon.update({ where: { id: salonId }, data: values });
+}
+
+export async function publishSalon(salonId: string): Promise<string | null> {
+  const problem = findPublishProblem(await loadPlan(salonId));
+
+  if (problem) return problem;
+
+  await db.salon.update({ where: { id: salonId }, data: { publishedAt: new Date() } });
+
+  return null;
+}
+
+export async function hideSalon(salonId: string): Promise<void> {
+  await db.salon.update({ where: { id: salonId }, data: { publishedAt: null } });
 }

@@ -2,7 +2,7 @@ import type { Dispatch } from "react";
 import { NOW, TODAY, type StaffId } from "@/data/salon";
 import type { IsoDate } from "@/lib/dates";
 import { formatDuration, formatRange, formatTime, type TimeRange } from "@/lib/time";
-import { breakOn, dayOffLabel, shiftOn, type SalonPlan } from "../salon/plan";
+import { breakOn, dayOffLabel, shiftOn, teamOn, type SalonPlan } from "../salon/plan";
 import type { CalendarAction } from "./calendar-state";
 import type { Change } from "./changes";
 import type { Visit } from "./visit";
@@ -56,7 +56,8 @@ type DayBoardProps = {
 export function DayBoard(props: DayBoardProps) {
   const { plan, date, visits, selectedId, dispatch, onChange } = props;
   const frame = boardFrame(plan, visits);
-  const staffIds = plan.team.map(({ id }) => id);
+  const team = teamOn(plan, date);
+  const staffIds = team.map(({ id }) => id);
   const board = { frame, staffIds };
   const boardHeight = (frame.end - frame.start) * PX_PER_MINUTE;
   const hours = Array.from(
@@ -79,11 +80,11 @@ export function DayBoard(props: DayBoardProps) {
         <div
           className="grid h-16 items-center"
           style={{
-            gridTemplateColumns: `${TIME_COLUMN}px repeat(${staffIds.length}, minmax(0, 1fr))`,
+            gridTemplateColumns: `${TIME_COLUMN}px ${"minmax(0, 1fr) ".repeat(staffIds.length)}`,
           }}
         >
           <span />
-          {plan.team.map(({ id: staffId, name }) => {
+          {team.map(({ id: staffId, name }) => {
             const shift = shiftOn(plan, staffId, date);
 
             return (

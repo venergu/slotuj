@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { PanelNav } from "@/components/panel-nav";
 import { PRODUCT_NAME } from "@/data/salon";
 import { SignOutButton } from "@/features/account/sign-out-button";
-import { findSalonInfo } from "@/server/salon";
+import { findSalonName } from "@/server/salon";
 import { requireOwner } from "@/server/session";
 
 export default function PanelLayout({ children }: LayoutProps<"/panel">) {
@@ -29,11 +29,11 @@ export default function PanelLayout({ children }: LayoutProps<"/panel">) {
 
 async function SignedInAs() {
   const { name, salonId } = await requireOwner();
-  const salon = await findSalonInfo(salonId);
+  const salon = await findSalonName(salonId);
 
   return (
     <span className="text-hush">
-      {name}, {salon?.name}
+      {name}, {salon}
     </span>
   );
 }

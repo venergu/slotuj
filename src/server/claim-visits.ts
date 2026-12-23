@@ -5,6 +5,7 @@ type Person = { id: string; email: string; emailVerified: boolean };
 
 export async function claimVisits({ id, email, emailVerified }: Person): Promise<void> {
   if (!emailVerified) return;
+  if ((await db.user.count({ where: { id, role: "client" } })) === 0) return;
 
   await db.visit.updateMany({
     where: { clientId: null, clientEmail: normalizeEmail(email), heldUntil: null },

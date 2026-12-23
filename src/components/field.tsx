@@ -21,6 +21,17 @@ export function Field({ label: text, tall = false, after, ...input }: FieldProps
   );
 }
 
+type TextAreaFieldProps = ComponentProps<"textarea"> & { label: string };
+
+export function TextAreaField({ label: text, ...area }: TextAreaFieldProps) {
+  return (
+    <label className={label}>
+      {text}
+      <textarea rows={3} {...area} className={`${control} px-3.5 py-2.5 font-normal`} />
+    </label>
+  );
+}
+
 type SelectFieldProps = ComponentProps<"select"> & { label: string };
 
 export function SelectField({ label: text, ...select }: SelectFieldProps) {

@@ -59,7 +59,7 @@ describe("signing up", () => {
     expect(JSON.stringify(user)).not.toContain(EWA.password);
   });
 
-  it.each([{ role: "owner" }, { role: "employee", staffId: "kuba" }, { staffId: "kuba" }, { salonId: SALON_ID }])(
+  it.each([{ role: "owner" }, { role: "employee", staffId: "kuba" }, { staffId: "kuba" }, { salonId: SALON_ID }, { shared: true }])(
     "does not let anyone take %j",
     async (extra) => {
       await post("/sign-up/email", { ...EWA, ...extra });
@@ -157,7 +157,7 @@ describe("changing the password", () => {
   it("is refused for shared staff accounts", async () => {
     const { id, cookies } = await signUp();
 
-    await db.user.update({ where: { id }, data: { role: "owner" } });
+    await db.user.update({ where: { id }, data: { shared: true } });
 
     expect((await post("/change-password", change, cookies)).status).toBe(403);
   });

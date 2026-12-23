@@ -5,7 +5,7 @@ import type { StaffId } from "@/data/salon";
 import { HOME } from "@/lib/roles";
 import { auth } from "./auth";
 
-type Owner = { role: "owner"; name: string; salonId: string };
+type Owner = { role: "owner"; name: string; salonId: string; shared: boolean };
 type Employee = { role: "employee"; name: string; salonId: string; staffId: StaffId };
 export type Client = {
   role: "client";
@@ -23,12 +23,12 @@ export const getUser = cache(async (): Promise<Owner | Employee | Client | null>
 
   if (!session) return null;
 
-  const { id, name, email, emailVerified, role, salonId, staffId } = session.user;
+  const { id, name, email, emailVerified, role, salonId, staffId, shared } = session.user;
 
   if (role === "client") return { role, id, name, email, emailVerified };
 
   if (!salonId) return null;
-  if (role === "owner") return { role, name, salonId };
+  if (role === "owner") return { role, name, salonId, shared };
 
   return staffId ? { role: "employee", name, salonId, staffId } : null;
 });

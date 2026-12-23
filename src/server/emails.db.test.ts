@@ -219,7 +219,7 @@ describe("a forgotten password", () => {
     const id = await signUp();
 
     await readEmails(1);
-    await db.user.update({ where: { id }, data: { role: "owner" } });
+    await db.user.update({ where: { id }, data: { shared: true } });
     await post("/request-password-reset", { email: EWA.email });
     await expectNoMore(1);
   });

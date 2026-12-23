@@ -3,6 +3,7 @@ import type { IsoDate } from "@/lib/dates";
 import { freeStarts } from "@/lib/free-starts";
 import { overlaps, type TimeRange } from "@/lib/time";
 import {
+  currentTeam,
   dayFrame,
   nameOf,
   shiftOn,
@@ -61,8 +62,9 @@ const SHORTEST_STEP = 45;
 const MINUTES_IN_DAY = 1440;
 
 export function buildOffer(salon: SalonInfo, plan: SalonPlan): Offer {
+  const team = currentTeam(plan);
   const working = BOOKING_DAYS.flatMap((date) =>
-    plan.team.flatMap(({ id: staffId }): StaffTime[] => {
+    team.flatMap(({ id: staffId }): StaffTime[] => {
       const shift = shiftOn(plan, staffId, date);
 
       return shift ? [{ staffId, date, ...shift }] : [];
@@ -71,7 +73,7 @@ export function buildOffer(salon: SalonInfo, plan: SalonPlan): Offer {
 
   return {
     salon,
-    team: plan.team.map(({ id, name, pause }) => ({ id, name, pause })),
+    team: team.map(({ id, name, pause }) => ({ id, name, pause })),
     services: plan.services.filter(({ online }) => online),
     opening: plan.opening,
     frame: dayFrame(plan),

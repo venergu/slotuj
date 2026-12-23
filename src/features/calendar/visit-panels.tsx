@@ -5,7 +5,7 @@ import { CardHeading } from "@/components/panel-heading";
 import type { IsoDate } from "@/lib/dates";
 import { formatRange, formatTime } from "@/lib/time";
 import { isUpcoming } from "../booking/change-rules";
-import { nameOf, type SalonPlan } from "../salon/plan";
+import { nameOf, teamOn, type SalonPlan } from "../salon/plan";
 import { emailTerm } from "./actions";
 import { servicesThatFit, type CalendarAction, type NewVisit } from "./calendar-state";
 import type { Change } from "./changes";
@@ -61,7 +61,7 @@ export function VisitDetails({ plan, visit, onChange }: VisitDetailsProps) {
         value={staffId}
         onChange={(event) => onChange({ kind: "move", id, staffId: event.target.value, start })}
       >
-        {plan.team.map((member) => (
+        {teamOn(plan, visit.date).map((member) => (
           <option key={member.id} value={member.id}>
             {member.name}
           </option>

@@ -37,12 +37,17 @@ export default function CataloguePage() {
       </main>
       <footer className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 border-t-[1.5px] border-line px-5 py-8 md:px-6">
         <p className="text-[18px]">
-          <strong>Prowadzisz salon?</strong> Zobacz kalendarz, grafik i statystyki na przykładowych
-          danych.
+          <strong>Prowadzisz salon?</strong> Dodaj go do katalogu albo najpierw zobacz panel na
+          przykładowych danych.
         </p>
-        <Link href="/demo" className={buttonClass({ variant: "outline" })}>
-          Otwórz demo
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/zaloz-salon" className={buttonClass({ variant: "wall" })}>
+            Załóż salon
+          </Link>
+          <Link href="/demo" className={buttonClass({ variant: "outline" })}>
+            Otwórz demo
+          </Link>
+        </div>
       </footer>
     </>
   );

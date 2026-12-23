@@ -30,6 +30,15 @@ export function formatAmount(amount: number): string {
   return String(amount).replace(/\B(?=(\d{3})+$)/g, "\u00a0");
 }
 
+export function simplify(text: string): string {
+  return text
+    .toLowerCase()
+    .replaceAll("ł", "l")
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .trim();
+}
+
 export function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }

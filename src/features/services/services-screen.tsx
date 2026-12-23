@@ -131,6 +131,13 @@ function ServicesTable(props: ServicesTableProps) {
         </tr>
       </thead>
       <tbody>
+        {catalog.length === 0 && (
+          <tr>
+            <td colSpan={COLUMNS.length} className="px-5 py-[18px] text-muted">
+              Cennik jest pusty. Dodaj pierwszą usługę w formularzu, a potem włącz ją online.
+            </td>
+          </tr>
+        )}
         {catalog.map((service) => (
           <tr key={service.id} className={`group ${service.id === editedId ? "bg-tint" : ""}`}>
             <th scope="row" className={`${cell} text-left`}>

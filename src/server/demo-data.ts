@@ -16,7 +16,7 @@ export async function insertSalon({ info, plan, leaves, visits }: DemoSalon): Pr
   const salonId = info.id;
 
   await db.$transaction([
-    db.salon.create({ data: info }),
+    db.salon.create({ data: { ...info, publishedAt: new Date() } }),
     db.openingDay.createMany({
       data: DAY_KINDS.map((day) => ({
         salonId,

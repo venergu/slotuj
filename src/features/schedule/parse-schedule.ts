@@ -8,7 +8,7 @@ const HOUR = 60;
 const DAY = 24 * HOUR;
 const STATUSES: readonly LeaveStatus[] = ["pending", "approved", "rejected"];
 
-function parseHours(input: unknown): Shift | undefined {
+export function parseHours(input: unknown): Shift | undefined {
   if (input === null) return null;
   if (!isRecord(input)) return undefined;
 
