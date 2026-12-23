@@ -1,0 +1,29 @@
+import type { Metadata } from "next";
+import { SALON } from "@/data/salon";
+import { ConfirmationEmail } from "@/emails/confirmation-email";
+import type { Reservation } from "@/features/booking/availability";
+
+export const metadata: Metadata = { title: "Mail z potwierdzeniem" };
+
+const RESERVATION: Reservation = {
+  serviceId: "cut",
+  staffId: "kuba",
+  slot: { date: "2027-01-14", start: 870 },
+};
+
+export default function EmailPreviewPage() {
+  return (
+    <main className="mx-auto max-w-[640px] px-10 py-8">
+      <div className="flex flex-col pb-5 text-[15px]">
+        <strong className="text-[18px]">Potwierdzenie: czwartek 14 stycznia, 14:30</strong>
+        <span className="text-muted">{SALON.name} do adam@example.com</span>
+      </div>
+      <ConfirmationEmail
+        reservation={RESERVATION}
+        clientName="Adam Nowak"
+        calendarUrl="/rezerwacja"
+        manageUrl="/rezerwacja"
+      />
+    </main>
+  );
+}
