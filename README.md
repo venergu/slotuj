@@ -2,7 +2,7 @@
 
 Appointment booking for barbers, salons and other service businesses. Clients pick a lit window in a building facade, pay a deposit and get a confirmation. The owner sees the whole day and drags visits between people and hours.
 
-Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10 minutes, and a paid visit shows up in the owner's calendar. When two people pick the same slot at the same moment, a PostgreSQL exclusion constraint lets only one of them in. Calendar changes and finished visits are saved too. Changes to services, shifts and opening hours still live in the browser and reset on reload. Payment and email sending are not there yet.
+Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10 minutes, and a paid visit shows up in the owner's calendar. When two people pick the same slot at the same moment, a PostgreSQL exclusion constraint lets only one of them in. Services, shifts, opening hours and leave are saved too, and they decide which slots clients see. Payment and email sending are not there yet, and the statistics show made-up December numbers.
 
 ![Booking page with free slots shown as lit windows](docs/booking.png)
 
@@ -16,6 +16,8 @@ Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10
 | `/rezerwacja` | Booking: service, person, slot, deposit, confirmation |
 | `/rezerwacja/zajety-termin` | The same booking, but someone else takes the slot first |
 | `/moj-dzien` | An employee's day, made for a phone |
+| `/moj-dzien/grafik` | Their shifts for this week and the next |
+| `/moj-dzien/urlop` | Asking for leave and following the answer |
 | `/panel/kalendarz` | Calendar with drag and drop, conflict checks and undo |
 | `/panel/uslugi` | Services: prices, deposits, who performs them |
 | `/panel/grafik` | Weekly shifts, leave requests, opening hours |
@@ -40,11 +42,11 @@ npm run dev
 
 Before the last step, paste the printed value into `.env` as `BETTER_AUTH_SECRET`.
 
-`npm run db:seed` replaces all visits with the demo ones, so run it again whenever you want a clean start.
+`npm run db:seed` replaces all visits, services, shifts, opening hours and leave with the demo ones, so run it again whenever you want a clean start.
 
 ## Accounts
 
-There are two roles. The owner gets the panel, an employee gets only their own day. Pages and server actions check the role on the server, and nobody can sign up on their own.
+There are two roles. The owner gets the panel, an employee gets only their own day, shifts and leave. Pages and server actions check the role on the server, and nobody can sign up on their own.
 
 The seed creates two demo accounts, `olga@example.com` (owner) and `kuba@example.com` (employee), with the password from `DEMO_PASSWORD`. The demo buttons on the first page sign in to them. Anyone can use those buttons, so leave `DEMO_PASSWORD` empty and skip the seed when the data is real.
 
@@ -67,18 +69,23 @@ src/
 ├── components/  shared interface parts
 ├── data/        demo salon: services, staff, shifts
 ├── emails/      confirmation email
-├── features/    booking, calendar, services, schedule, stats, my-day
+├── features/    booking, calendar, salon, services, schedule, stats, my-day
 ├── lib/         dates, time ranges, free start times, Polish plurals
 └── server/      database access
 
 prisma/          schema, migrations, demo data
 ```
 
-Slot rules live in plain functions without React, so the tests call them directly: `lib/free-starts.ts` lists the start times that fit a shift, `features/calendar/planner.ts` finds conflicts and free gaps, and `features/booking/booking-state.ts` moves a booking from choice to payment. `server/visits.ts` holds, confirms and releases slots. `features/calendar/changes.ts` holds the calendar rules, which run in the browser for a quick answer and again on the server before saving.
+Slot rules live in plain functions without React, so the tests call them directly: `lib/free-starts.ts` lists the start times that fit a shift, `features/calendar/planner.ts` finds conflicts and free gaps, and `features/booking/booking-state.ts` moves a booking from choice to payment. `server/visits.ts` holds, confirms and releases slots. `features/calendar/changes.ts` holds the calendar rules, which run in the browser for a quick answer and again on the server before saving. `features/salon/plan.ts` works out who works when from shifts, opening hours and leave, and `features/schedule/schedule.ts` finds visits that a change would leave outside working hours.
+
+A visit keeps the name, price and deposit from the moment it was booked, so later changes to the price list do not touch it. Removed services stay in the database for the same reason.
+
+One known gap: checking visits and saving a shift are two steps, so a client who books in that same instant can end up outside the new shift.
 
 ## Next
 
-- Saving services, shifts and opening hours
+- Statistics counted from saved visits
+- Closing the gap between changing a shift and booking at the same moment
 - Google sign-in, password reset and accounts for clients
 - Stripe in test mode and real confirmation emails
 
