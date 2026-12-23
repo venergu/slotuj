@@ -16,8 +16,10 @@
     "postinstall": "prisma generate"
   },
   "dependencies": {
+    "@better-auth/prisma-adapter": "1.7.31",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "better-auth": "1.7.31",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
