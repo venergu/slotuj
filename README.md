@@ -2,7 +2,7 @@
 
 Appointment booking for barbers, salons and other service businesses. Clients pick a lit window in a building facade, pay a deposit and get a confirmation. The owner sees the whole day and drags visits between people and hours.
 
-Work in progress. The interface runs on demo data in the browser. There is no database, login, payment or email sending yet, and a page reload resets every change.
+Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10 minutes, and a paid visit shows up in the owner's calendar. Login, payment and email sending are not there yet. Changes made in the owner's panel still live in the browser and reset on reload.
 
 ![Booking page with free slots shown as lit windows](docs/booking.png)
 
@@ -26,20 +26,29 @@ The interface is in Polish. The salon, the people and the numbers are made up, a
 
 ## Run it
 
-You need Node.js 22 or newer.
+You need Node.js 22.18 or newer and Docker.
 
 ```bash
 npm install
+cp .env.example .env
+npm run db:up
+npm run db:migrate
+npm run db:seed
 npm run dev
 ```
+
+`npm run db:seed` replaces all visits with the demo ones, so run it again whenever you want a clean start.
 
 Checks:
 
 ```bash
 npm test
+npm run test:db
 npm run typecheck
 npm run lint
 ```
+
+`npm run test:db` runs against a separate database, `slotuj_test`.
 
 ## Where things are
 
@@ -50,17 +59,21 @@ src/
 ├── data/        demo salon: services, staff, shifts
 ├── emails/      confirmation email
 ├── features/    booking, calendar, services, schedule, stats, my-day
-└── lib/         dates, time ranges, free start times, Polish plurals
+├── lib/         dates, time ranges, free start times, Polish plurals
+└── server/      database access
+
+prisma/          schema, migrations, demo data
 ```
 
-Slot rules live in plain functions without React, so the tests call them directly: `lib/free-starts.ts` lists the start times that fit a shift, `features/calendar/planner.ts` finds conflicts and free gaps, and `features/booking/booking-state.ts` moves a booking from choice to payment.
+Slot rules live in plain functions without React, so the tests call them directly: `lib/free-starts.ts` lists the start times that fit a shift, `features/calendar/planner.ts` finds conflicts and free gaps, and `features/booking/booking-state.ts` moves a booking from choice to payment. `server/visits.ts` holds, confirms and releases slots.
 
 ## Next
 
-- PostgreSQL, with a constraint that stops two people from booking the same slot at the same moment
+- A database constraint that stops two people from booking the same slot at the same moment. Today the check and the save are two separate steps, so a tie is still possible
+- Saving calendar, services and schedule changes made by the owner
 - Accounts for the owner, employees and clients
 - Stripe in test mode and real confirmation emails
 
 ## Stack
 
-Next.js 16, React 19, TypeScript, Tailwind CSS 4, Vitest.
+Next.js 16, React 19, TypeScript, Tailwind CSS 4, PostgreSQL 16, Prisma 7, Vitest.
