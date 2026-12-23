@@ -1,0 +1,169 @@
+import { useState } from "react";
+import { SALON, SERVICES, STAFF } from "@/data/salon";
+import { dayOfMonth, formatLongDay, weekdayOf } from "@/lib/dates";
+import { formatTime } from "@/lib/time";
+import {
+  BOOKING_DAYS,
+  findFreeStaff,
+  isSameSlot,
+  nearestFreeSlots,
+  slotStarts,
+  type Slot,
+} from "./availability";
+import type { ChooserProps } from "./booking-flow";
+import { ServiceChoices, StaffChoices } from "./choices";
+import { describeSlot } from "./reservation-text";
+import { SlotWindow } from "./slot-window";
+
+export function PhoneChooser({ state, step, dispatch }: ChooserProps) {
+  if (step.kind === "conflict") {
+    return <PhoneConflict state={state} lost={step.lost} dispatch={dispatch} />;
+  }
+
+  return <PhoneSlots state={state} slot={step.slot} dispatch={dispatch} />;
+}
+
+type PhoneSlotsProps = Pick<ChooserProps, "state" | "dispatch"> & { slot: Slot | null };
+
+function PhoneSlots({ state, slot, dispatch }: PhoneSlotsProps) {
+  const [date, setDate] = useState(slot?.date ?? BOOKING_DAYS[0].date);
+  const [editing, setEditing] = useState(false);
+  const service = SERVICES[state.serviceId];
+
+  return (
+    <main className="flex min-h-dvh flex-col md:hidden">
+      <div className="flex flex-col gap-3.5 px-5 pt-5 pb-[18px]">
+        <span className="font-bold">{SALON.name}</span>
+        <h1 className="display text-[38px] leading-none tracking-[-0.03em]">Zarezerwuj wizytę</h1>
+        <button
+          type="button"
+          aria-expanded={editing}
+          onClick={() => setEditing(!editing)}
+          className="flex min-h-[60px] items-center justify-between gap-3 rounded-lg border-[1.5px] border-line bg-white px-4 py-2 text-left"
+        >
+          <span className="flex flex-col">
+            <strong>
+              {service.name}, {service.price} zł
+            </strong>
+            <span className="text-[14px] text-muted">
+              {state.staffChoice === "any" ? "Ktokolwiek" : STAFF[state.staffChoice].name},{" "}
+              {service.minutes} min
+            </span>
+          </span>
+          <span className="font-semibold underline underline-offset-[3px]">
+            {editing ? "Gotowe" : "Zmień"}
+          </span>
+        </button>
+        {editing && (
+          <div className="flex flex-col gap-6 pt-2">
+            <ServiceChoices
+              selected={state.serviceId}
+              onSelect={(serviceId) => dispatch({ type: "chooseService", serviceId })}
+            />
+            <StaffChoices
+              selected={state.staffChoice}
+              onSelect={(staffChoice) => dispatch({ type: "chooseStaff", staffChoice })}
+            />
+          </div>
+        )}
+      </div>
+
+      <div className="h-3 flex-none bg-wall" />
+      <section
+        aria-label="Wolne terminy"
+        className="mt-1 flex flex-1 flex-col gap-4 bg-wall px-4 pt-4 pb-[18px] text-white"
+      >
+        <div className="grid grid-cols-6 gap-1">
+          {BOOKING_DAYS.map((day) => (
+            <button
+              key={day.date}
+              type="button"
+              aria-pressed={day.date === date}
+              onClick={() => setDate(day.date)}
+              className={`flex h-[60px] flex-col items-center justify-center rounded-lg leading-[1.15] ${day.date === date ? "bg-white text-ink" : ""}`}
+            >
+              <span className="text-[14px]">{weekdayOf(day.date).short}</span>
+              <span className="display text-[22px]">{dayOfMonth(day.date)}</span>
+            </button>
+          ))}
+        </div>
+        <div className="grid flex-1 auto-rows-[minmax(52px,1fr)] grid-cols-3 gap-2">
+          {slotStarts(state.serviceId).map((start) => {
+            const candidate = { date, start };
+
+            return (
+              <SlotWindow
+                key={start}
+                slot={candidate}
+                free={findFreeStaff(candidate, state) !== null}
+                selected={slot !== null && isSameSlot(slot, candidate)}
+                onSelect={() => dispatch({ type: "chooseSlot", slot: candidate })}
+                className="rounded-[8px_8px_2px_2px] text-[18px] font-bold"
+              />
+            );
+          })}
+        </div>
+      </section>
+
+      <div className="mt-1 flex flex-col gap-3.5 bg-wall px-4 pt-4 pb-7 text-white">
+        <span className="display text-[24px] leading-[1.1] tracking-[-0.02em]" aria-live="polite">
+          {slot ? describeSlot(slot) : "Wybierz zapalone okienko"}
+        </span>
+        {slot && (
+          <button
+            type="button"
+            onClick={() => dispatch({ type: "reserve", slot })}
+            className="min-h-14 rounded-lg bg-white text-[17px] font-bold text-ink"
+          >
+            Przejdź do zaliczki {service.deposit} zł
+          </button>
+        )}
+      </div>
+    </main>
+  );
+}
+
+type PhoneConflictProps = Pick<ChooserProps, "state" | "dispatch"> & { lost: Slot };
+
+function PhoneConflict({ state, lost, dispatch }: PhoneConflictProps) {
+  const whoIsFree =
+    state.staffChoice === "any" ? "Mamy" : `${STAFF[state.staffChoice].firstName} ma`;
+
+  return (
+    <main className="flex min-h-dvh flex-col gap-6 bg-wall px-5 pt-9 pb-7 text-white md:hidden">
+      <div className="display self-start rounded-[32px_32px_4px_4px] bg-white/10 px-6 pt-9 pb-4 text-[72px] leading-none tracking-[-0.05em] text-[#b9c8c5] line-through decoration-[5px]">
+        {formatTime(lost.start)}
+      </div>
+      <div role="alert" className="flex flex-col gap-3">
+        <h1 className="display text-[40px] leading-none tracking-[-0.03em] text-balance">
+          Ktoś był o chwilę szybszy
+        </h1>
+        <p className="text-[17px] text-pretty text-hush-strong">
+          To okienko właśnie zgasło. Nie pobraliśmy żadnej opłaty. {whoIsFree} jeszcze wolne:
+        </p>
+      </div>
+      <div className="flex flex-col gap-2.5">
+        {nearestFreeSlots(lost, state, 3).map((slot) => (
+          <button
+            key={`${slot.date}-${slot.start}`}
+            type="button"
+            onClick={() => dispatch({ type: "reserve", slot })}
+            className="flex min-h-[72px] items-center justify-between rounded-[12px_12px_3px_3px] bg-lamp px-5 py-2.5 text-ink"
+          >
+            <span className="font-semibold">{formatLongDay(slot.date)}</span>
+            <span className="display text-[32px] tracking-[-0.03em] tabular-nums">
+              {formatTime(slot.start)}
+            </span>
+          </button>
+        ))}
+      </div>
+      <button
+        type="button"
+        onClick={() => dispatch({ type: "showAllSlots" })}
+        className="mt-auto min-h-[59px] rounded-lg border-[1.5px] border-white font-bold"
+      >
+        Pokaż wszystkie terminy
+      </button>
+    </main>
+  );
+}
