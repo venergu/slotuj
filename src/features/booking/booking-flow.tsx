@@ -23,7 +23,7 @@ export type ChooserProps = {
   dispatch: Dispatch<BookingAction>;
 };
 
-export type BookingSetup = { stripeKey: string | null; signedIn: boolean; emailsOn: boolean };
+export type BookingSetup = { signedIn: boolean; emailsOn: boolean };
 
 type BookingFlowProps = {
   availability: Availability;
@@ -107,11 +107,10 @@ function CurrentStep({ booking, setup }: CurrentStepProps) {
           reservation={step.reservation}
           now={state.offer.now}
           contact={state.contact}
-          stripeKey={setup.stripeKey}
           pending={pending}
           refusal={problem}
           onEditContact={(contact) => dispatch({ type: "editContact", contact })}
-          onPay={(card) => pay(step.visitId, card)}
+          onPay={() => pay(step.visitId)}
           onChangeSlot={() => release(step.visitId, step.reservation.slot)}
           onExpire={() => release(step.visitId, null)}
         />

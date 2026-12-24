@@ -1,12 +1,12 @@
 import { useReducer, useRef, useState, useTransition } from "react";
-import { confirmBooking, releaseSlot, reserveSlot } from "./actions";
+import { finishBooking, releaseSlot, reserveSlot } from "./actions";
 import { findFreeStaff, toBusyTime, type Slot } from "./availability";
 import { bookingReducer, initialBooking, type BookingStart } from "./booking-state";
-import { payByCard, type CardForm, type PayResult } from "./pay-by-card";
 
 const CONNECTION_PROBLEM = "Nie udało się połączyć z serwerem. Spróbuj jeszcze raz.";
 const EXPIRED = "Rezerwacja wygasła, zanim doszła zaliczka. Wybierz okienko jeszcze raz.";
-const REFUNDED = "Termin przepadł, zanim doszła płatność. Zwracamy całą zaliczkę na kartę.";
+const REFUNDED = "Termin przepadł, zanim doszła płatność. Próbna zaliczka została zwrócona.";
+const NOT_PAID = "Próbna płatność nie przeszła. Spróbuj jeszcze raz.";
 
 type BookingOptions = { start: BookingStart; rivalWaiting: boolean };
 
@@ -77,15 +77,9 @@ export function useBooking({ start, rivalWaiting }: BookingOptions) {
     });
   }
 
-  async function finishBooking(visitId: string, card: CardForm | null): Promise<PayResult> {
-    if (card) return payByCard({ visitId, contact: state.contact, card });
-
-    return { kind: (await confirmBooking(visitId, state.contact)) ? "paid" : "expired" };
-  }
-
-  function pay(visitId: string, card: CardForm | null) {
+  function pay(visitId: string) {
     send(async () => {
-      const result = await finishBooking(visitId, card);
+      const result = await finishBooking(visitId, state.contact);
 
       if (result.kind === "paid") {
         dispatch({ type: "paid" });
@@ -94,8 +88,8 @@ export function useBooking({ start, rivalWaiting }: BookingOptions) {
 
       if (releasedId.current === visitId) return;
 
-      if (result.kind === "declined") {
-        setProblem(result.reason);
+      if (result.kind === "unpaid") {
+        setProblem(NOT_PAID);
         return;
       }
 

@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { readStripeKey } from "@/lib/stripe-key";
 import { db } from "@/server/db";
 import { refreshDemo } from "@/server/demo-data";
 
@@ -8,6 +9,8 @@ const NO_DATABASE =
 
 async function prepare() {
   const { DATABASE_URL, DATABASE_URL_UNPOOLED, DEMO_PASSWORD } = process.env;
+
+  readStripeKey(process.env);
 
   if (!DATABASE_URL || !DATABASE_URL_UNPOOLED) throw new Error(NO_DATABASE);
 

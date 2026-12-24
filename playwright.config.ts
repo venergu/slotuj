@@ -44,7 +44,6 @@ export default defineConfig({
       GOOGLE_CLIENT_ID: "",
       GOOGLE_CLIENT_SECRET: "",
       STRIPE_SECRET_KEY: "",
-      STRIPE_PUBLISHABLE_KEY: "",
       STRIPE_WEBHOOK_SECRET: "",
       RESEND_API_KEY: "",
       EMAIL_FOLDER: "",

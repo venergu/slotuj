@@ -1,40 +1,39 @@
 import Stripe from "stripe";
 import { readSiteAddress } from "@/lib/site";
-import { readStripeKeys } from "@/lib/stripe-keys";
+import { readStripeKey } from "@/lib/stripe-key";
 
 export type Payment = {
   id: string;
   visitId: string | null;
   status: "paid" | "open" | "cancelled";
-  clientSecret: string | null;
 };
 
 const CURRENCY = "pln";
 const GROSZE_IN_ZLOTY = 100;
+const TEST_CARD = "pm_card_visa";
 const ALREADY_REFUNDED = "charge_already_refunded";
 
 const thisSite = () => readSiteAddress(process.env);
 
-export function publishableKey(): string | null {
-  return readStripeKeys(process.env)?.publishableKey ?? null;
+export function takesPayments(): boolean {
+  return readStripeKey(process.env) !== null;
 }
 
 function connect(): Stripe {
-  const keys = readStripeKeys(process.env);
+  const key = readStripeKey(process.env);
 
-  if (!keys) throw new Error("Stripe keys are not set.");
+  if (!key) throw new Error("The Stripe key is not set.");
 
-  return new Stripe(keys.secretKey);
+  return new Stripe(key);
 }
 
-function toPayment({ id, status, metadata, client_secret }: Stripe.PaymentIntent): Payment {
+function toPayment({ id, status, metadata }: Stripe.PaymentIntent): Payment {
   const isOurs = metadata.site === thisSite();
 
   return {
     id,
     visitId: (isOurs && metadata.visitId) || null,
     status: status === "succeeded" ? "paid" : status === "canceled" ? "cancelled" : "open",
-    clientSecret: client_secret,
   };
 }
 
@@ -56,14 +55,27 @@ export async function findPayment(id: string): Promise<Payment> {
   return toPayment(await connect().paymentIntents.retrieve(id));
 }
 
-export async function cancelPayment(id: string): Promise<Payment> {
+async function changePayment(
+  id: string,
+  change: (stripe: Stripe) => Promise<Stripe.PaymentIntent>,
+): Promise<Payment> {
   try {
-    return toPayment(await connect().paymentIntents.cancel(id));
+    return toPayment(await change(connect()));
   } catch (error) {
     if (error instanceof Stripe.errors.StripeInvalidRequestError) return findPayment(id);
 
     throw error;
   }
+}
+
+export async function payWithTestCard(id: string): Promise<Payment> {
+  return changePayment(id, (stripe) =>
+    stripe.paymentIntents.confirm(id, { payment_method: TEST_CARD }),
+  );
+}
+
+export async function cancelPayment(id: string): Promise<Payment> {
+  return changePayment(id, (stripe) => stripe.paymentIntents.cancel(id));
 }
 
 export async function refundPayment(id: string): Promise<void> {

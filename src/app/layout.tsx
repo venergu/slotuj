@@ -16,13 +16,18 @@ const familjen = Familjen_Grotesk({
 export const metadata: Metadata = {
   title: { default: PRODUCT_NAME, template: `%s | ${PRODUCT_NAME}` },
   description:
-    "Rezerwacje wizyt dla barbera, kosmetyczki i warsztatu. Klient widzi wolne okienka, firma widzi cały dzień.",
+    "Rezerwacje wizyt dla fryzjera, barbera i kosmetyczki. Klient widzi wolne okienka, firma widzi cały dzień.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="pl" className={`${figtree.variable} ${familjen.variable}`}>
-      <body>{children}</body>
+      <body>
+        <p className="bg-lamp px-4 py-1.5 text-center text-[14px] font-semibold text-pretty text-ink">
+          Strona pokazowa: rezerwacje i płatności są na niby. Nie podawaj tu danych karty.
+        </p>
+        {children}
+      </body>
     </html>
   );
 }

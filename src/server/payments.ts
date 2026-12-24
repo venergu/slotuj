@@ -4,8 +4,9 @@ import {
   cancelPayment,
   createPayment,
   findPayment,
-  publishableKey,
+  payWithTestCard,
   refundPayment,
+  takesPayments,
   type Payment,
 } from "./stripe";
 import { tellClient } from "./visit-emails";
@@ -13,10 +14,9 @@ import { confirmHold, releaseHold } from "./visits";
 
 export type PaymentOutcome = { kind: "paid" } | { kind: "refunded" } | { kind: "unpaid" };
 
-export type StartedPayment =
-  | { kind: "ready"; paymentId: string; clientSecret: string }
-  | { kind: "expired" }
-  | PaymentOutcome;
+export type BookingOutcome = PaymentOutcome | { kind: "expired" };
+
+type StartedPayment = { kind: "ready"; paymentId: string } | BookingOutcome;
 
 async function settle({ id, visitId, status }: Payment): Promise<PaymentOutcome> {
   if (status !== "paid" || !visitId) return { kind: "unpaid" };
@@ -79,23 +79,27 @@ export async function startPayment(
     return { kind: "expired" };
   }
 
-  if (!payment.clientSecret) return { kind: "unpaid" };
-
-  return { kind: "ready", paymentId: payment.id, clientSecret: payment.clientSecret };
+  return { kind: "ready", paymentId: payment.id };
 }
 
-export async function confirmWithoutCard(visitId: string, client: BookedBy): Promise<boolean> {
-  if (publishableKey()) {
-    const needsCard = await db.visit.count({ where: { id: visitId, deposit: { gt: 0 } } });
+async function payDeposit(visitId: string, client: BookedBy): Promise<BookingOutcome> {
+  const started = await startPayment(visitId, client);
 
-    if (needsCard > 0) return false;
+  return started.kind === "ready" ? settle(await payWithTestCard(started.paymentId)) : started;
+}
+
+export async function bookVisit(visitId: string, client: BookedBy): Promise<BookingOutcome> {
+  if (takesPayments()) {
+    const withDeposit = await db.visit.count({ where: { id: visitId, deposit: { gt: 0 } } });
+
+    if (withDeposit > 0) return payDeposit(visitId, client);
   }
 
-  const confirmed = await confirmHold(visitId, client);
+  if (!(await confirmHold(visitId, client))) return { kind: "expired" };
 
-  if (confirmed) tellClient(visitId, "booked");
+  tellClient(visitId, "booked");
 
-  return confirmed;
+  return { kind: "paid" };
 }
 
 export async function releaseUnpaid(visitId: string): Promise<{ paid: boolean }> {

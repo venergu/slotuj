@@ -2,7 +2,6 @@ import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { canSendEmails, sendsRealEmails } from "@/server/email";
 import { getClient } from "@/server/session";
-import { publishableKey } from "@/server/stripe";
 import { findAvailability } from "@/server/visits";
 import { BookingFlow } from "./booking-flow";
 import { NO_CONTACT, SAMPLE_CONTACT } from "./contact";
@@ -28,11 +27,7 @@ export async function SalonBooking(props: SalonBookingProps) {
     <BookingFlow
       key={wantedServiceId}
       availability={availability}
-      setup={{
-        stripeKey: publishableKey(),
-        signedIn: client !== null,
-        emailsOn: canSendEmails(),
-      }}
+      setup={{ signedIn: client !== null, emailsOn: canSendEmails() }}
       contact={client ? { name: client.name, email: client.email } : guest}
       wantedServiceId={wantedServiceId}
       rivalWaiting={rivalWaiting}

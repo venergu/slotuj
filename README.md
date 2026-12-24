@@ -4,7 +4,7 @@
 
 One place to book a barber, a hairdresser, a beautician, nails or a massage. Clients search the salons, pick a lit window in a building facade, pay a deposit and get a confirmation. The owner of a salon sees the whole day and drags visits between people and hours.
 
-Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10 minutes, and a paid visit shows up in the owner's calendar. When two people pick the same slot at the same moment, a PostgreSQL exclusion constraint lets only one of them in. Services, shifts, opening hours and leave are saved too, and they decide which slots clients see. The deposit is paid by card through Stripe in test mode. The statistics are counted from the saved visits. Emails go out through Resend, or land in a local folder when there is no key.
+Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10 minutes, and a paid visit shows up in the owner's calendar. When two people pick the same slot at the same moment, a PostgreSQL exclusion constraint lets only one of them in. Services, shifts, opening hours and leave are saved too, and they decide which slots clients see. The deposit is a trial payment through Stripe in test mode, and the site never asks for a card. The statistics are counted from the saved visits. Emails go out through Resend, or land in a local folder when there is no key.
 
 ![Catalogue of salons, where lit windows are free slots](docs/catalogue.png)
 
@@ -112,10 +112,13 @@ Without the keys the button says that Google is not connected. A Google account 
 
 ## Payments
 
-Without Stripe keys the payment step is a mock-up: the card is a sample and nothing leaves the app. To pay through Stripe, copy the two test keys from the [Stripe dashboard](https://dashboard.stripe.com/test/apikeys) into `.env` as `STRIPE_SECRET_KEY` and `STRIPE_PUBLISHABLE_KEY`, restart the app and use the card `4242 4242 4242 4242`. The app refuses live keys.
+This is a showcase, so nobody can pay with a real card here. No page has a card field, and no payment script runs in the browser.
+
+Without a Stripe key the deposit is only marked as paid. To send trial payments through Stripe, copy the secret test key from the [Stripe dashboard](https://dashboard.stripe.com/test/apikeys) into `.env` as `STRIPE_SECRET_KEY` and restart the app. The server then pays every deposit with Stripe's own test card. A live key is refused, and it also stops a deployment.
+
 
 - The amount comes from the saved visit, never from the browser.
-- A visit is booked only after the server hears from Stripe that the money arrived. The browser asks for that right after paying, and a webhook does the same when the client closes the page.
+- A visit is booked only after the server hears from Stripe that the money arrived. The server asks right after paying, and a webhook does the same if that answer gets lost.
 - When the hold runs out or the client changes the slot, the payment is cancelled. If the money still arrives too late, it is refunded.
 
 ## Emails

@@ -1,21 +1,12 @@
 "use server";
 
 import { isShortText, isUuid } from "@/lib/parse";
-import {
-  confirmWithoutCard,
-  releaseUnpaid,
-  settlePayment,
-  startPayment,
-  type PaymentOutcome,
-  type StartedPayment,
-} from "@/server/payments";
+import { bookVisit, releaseUnpaid, type BookingOutcome } from "@/server/payments";
 import { getClient } from "@/server/session";
 import { holdSlot, loadAvailability, type HoldResult } from "@/server/visits";
 import type { Availability } from "./availability";
 import { findContactProblem, type BookedBy, type Contact } from "./contact";
 import { parseSlotRequest } from "./slot-request";
-
-const PAYMENT_ID = /^pi_\w{1,100}$/;
 
 function isContact(contact: Contact): boolean {
   if (!isShortText(contact?.name) || !isShortText(contact?.email)) return false;
@@ -37,25 +28,10 @@ export async function reserveSlot(input: unknown): Promise<HoldResult> {
   return holdSlot(request);
 }
 
-export async function confirmBooking(visitId: unknown, contact: Contact): Promise<boolean> {
-  if (!isUuid(visitId) || !isContact(contact)) return false;
-
-  return confirmWithoutCard(visitId, await signedBy(contact));
-}
-
-export async function startCardPayment(
-  visitId: unknown,
-  contact: Contact,
-): Promise<StartedPayment> {
+export async function finishBooking(visitId: unknown, contact: Contact): Promise<BookingOutcome> {
   if (!isUuid(visitId) || !isContact(contact)) return { kind: "unpaid" };
 
-  return startPayment(visitId, await signedBy(contact));
-}
-
-export async function finishCardPayment(paymentId: unknown): Promise<PaymentOutcome> {
-  if (typeof paymentId !== "string" || !PAYMENT_ID.test(paymentId)) return { kind: "unpaid" };
-
-  return settlePayment(paymentId);
+  return bookVisit(visitId, await signedBy(contact));
 }
 
 type ReleasedSlot = { paid: boolean; availability: Availability };

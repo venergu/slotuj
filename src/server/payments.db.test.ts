@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SlotRequest } from "@/features/booking/availability";
 import { db } from "./db";
-import { confirmWithoutCard, releaseUnpaid, settlePayment, startPayment } from "./payments";
+import { bookVisit, releaseUnpaid, settlePayment, startPayment } from "./payments";
 import type { Payment } from "./stripe";
 import { resetSalon, SALON_ID } from "./test-salon";
 import { holdSlot, loadBusyTimes, loadVisits } from "./visits";
@@ -9,7 +9,8 @@ import { holdSlot, loadBusyTimes, loadVisits } from "./visits";
 const stripe = vi.hoisted(() => ({
   payments: new Map<string, Payment & { amount: number }>(),
   refunds: [] as string[],
-  key: "pk_test_example" as string | null,
+  isOn: true,
+  cardWorks: true,
 }));
 
 vi.mock("./stripe", () => {
@@ -22,12 +23,21 @@ vi.mock("./stripe", () => {
   }
 
   return {
-    publishableKey: () => stripe.key,
+    takesPayments: () => stripe.isOn,
+    payWithTestCard: async (id: string) => {
+      const payment = find(id);
+
+      if (stripe.cardWorks && payment.status === "open") {
+        stripe.payments.set(id, { ...payment, status: "paid" });
+      }
+
+      return find(id);
+    },
     findPayment: async (id: string) => find(id),
     refundPayment: async (id: string) => void stripe.refunds.push(id),
     createPayment: async (visitId: string, amount: number) => {
       const id = `pi_${visitId}`;
-      const payment = { id, visitId, amount, status: "open", clientSecret: `${id}_secret` } as const;
+      const payment = { id, visitId, amount, status: "open" } as const;
 
       stripe.payments.set(id, payment);
 
@@ -81,7 +91,8 @@ async function runOut(visitId: string) {
 beforeEach(async () => {
   stripe.payments.clear();
   stripe.refunds.length = 0;
-  stripe.key = "pk_test_example";
+  stripe.isOn = true;
+  stripe.cardWorks = true;
   await resetSalon();
 });
 
@@ -176,7 +187,6 @@ describe("losing the slot", () => {
       id: "pi_other",
       visitId: null,
       status: "paid",
-      clientSecret: null,
       amount: 20,
     });
 
@@ -185,23 +195,49 @@ describe("losing the slot", () => {
   });
 });
 
-describe("booking without a card", () => {
-  it("is refused when Stripe is on and the service needs a deposit", async () => {
+describe("booking a visit", () => {
+  it("pays the deposit with the test card", async () => {
     const visitId = await hold();
 
-    expect(await confirmWithoutCard(visitId, ADAM)).toBe(false);
-    expect(await loadVisits({ salonId: SALON_ID })).toEqual([]);
+    expect(await bookVisit(visitId, ADAM)).toEqual({ kind: "paid" });
+    expect(stripe.payments.get(`pi_${visitId}`)).toMatchObject({ status: "paid", amount: 20 });
+    expect(await loadVisits({ salonId: SALON_ID })).toMatchObject([
+      { client: "Adam Nowak", depositPaid: true },
+    ]);
   });
 
-  it("works for a service without a deposit", async () => {
+  it("does not book when the payment fails, and works on the next try", async () => {
+    const visitId = await hold();
+
+    stripe.cardWorks = false;
+    expect(await bookVisit(visitId, ADAM)).toEqual({ kind: "unpaid" });
+    expect(await loadVisits({ salonId: SALON_ID })).toEqual([]);
+
+    stripe.cardWorks = true;
+    expect(await bookVisit(visitId, ADAM)).toEqual({ kind: "paid" });
+    expect(stripe.payments.size).toBe(1);
+  });
+
+  it("does not take money after the hold runs out", async () => {
+    const visitId = await hold();
+
+    await runOut(visitId);
+
+    expect(await bookVisit(visitId, ADAM)).toEqual({ kind: "expired" });
+    expect(stripe.payments.size).toBe(0);
+  });
+
+  it("skips Stripe for a service without a deposit", async () => {
     await db.service.update({ where: { id: "cut" }, data: { deposit: 0 } });
 
-    expect(await confirmWithoutCard(await hold(), ADAM)).toBe(true);
+    expect(await bookVisit(await hold(), ADAM)).toEqual({ kind: "paid" });
+    expect(stripe.payments.size).toBe(0);
   });
 
-  it("works in the demo without Stripe keys", async () => {
-    stripe.key = null;
+  it("works without a Stripe key", async () => {
+    stripe.isOn = false;
 
-    expect(await confirmWithoutCard(await hold(), ADAM)).toBe(true);
+    expect(await bookVisit(await hold(), ADAM)).toEqual({ kind: "paid" });
+    expect(stripe.payments.size).toBe(0);
   });
 });

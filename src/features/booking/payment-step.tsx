@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { buttonClass } from "@/components/button";
 import { Cornice } from "@/components/cornice";
 import { Field } from "@/components/field";
@@ -6,20 +6,17 @@ import type { Moment } from "@/lib/clock";
 import type { Reservation } from "./availability";
 import { isDayAhead } from "./change-rules";
 import { findContactProblem, type Contact } from "./contact";
-import type { CardForm } from "./pay-by-card";
 import { describeReservation } from "./reservation-text";
-import { StripeFields } from "./stripe-fields";
 import { useHoldTimer } from "./use-hold-timer";
 
 type PaymentStepProps = {
   reservation: Reservation;
   now: Moment;
   contact: Contact;
-  stripeKey: string | null;
   pending: boolean;
   refusal: string | null;
   onEditContact: (contact: Contact) => void;
-  onPay: (card: CardForm | null) => void;
+  onPay: () => void;
   onChangeSlot: () => void;
   onExpire: () => void;
 };
@@ -28,7 +25,6 @@ export function PaymentStep({
   reservation,
   now,
   contact,
-  stripeKey,
   pending,
   refusal,
   onEditContact,
@@ -36,7 +32,6 @@ export function PaymentStep({
   onChangeSlot,
   onExpire,
 }: PaymentStepProps) {
-  const cardRef = useRef<CardForm>(null);
   const [mistake, setMistake] = useState<string | null>(null);
   const problem = mistake ?? refusal;
   const timeLeft = useHoldTimer(onExpire);
@@ -58,7 +53,7 @@ export function PaymentStep({
     }
 
     setMistake(null);
-    onPay(cardRef.current);
+    onPay();
   }
 
   return (
@@ -101,12 +96,7 @@ export function PaymentStep({
           />
         </div>
 
-        {visit.deposit > 0 &&
-          (stripeKey ? (
-            <StripeFields ref={cardRef} stripeKey={stripeKey} deposit={visit.deposit} />
-          ) : (
-            <SampleCard />
-          ))}
+        {visit.deposit > 0 && <SamplePayment />}
 
         {problem && (
           <div
@@ -130,7 +120,7 @@ export function PaymentStep({
           </span>
           <span className="text-center text-[14px] text-muted md:hidden">
             {visit.deposit
-              ? "Tryb testowy Stripe, nic nie zostanie pobrane"
+              ? "Płatność próbna, nic nie zostanie pobrane"
               : "Bez zaliczki, zapłacisz na miejscu"}
           </span>
           <button
@@ -158,26 +148,15 @@ function describeDeposit({ service, slot }: Reservation, now: Moment): string {
   return "Do wizyty zostało mniej niż 24 godziny, więc zaliczka nie wróci po odwołaniu.";
 }
 
-function SampleCard() {
+function SamplePayment() {
   return (
-    <fieldset className="flex flex-col gap-3.5 md:gap-[18px]">
-      <legend className="sr-only text-[18px] font-bold md:not-sr-only md:mb-2.5">Karta</legend>
-      <div className="hidden rounded-lg bg-tint px-4 py-3 text-[15px] md:block">
-        Tryb testowy Stripe. Numer karty jest przykładowy i nic nie zostanie pobrane.
-      </div>
-      <Field
-        label="Numer karty"
-        type="text"
-        inputMode="numeric"
-        defaultValue="4242 4242 4242 4242"
-        readOnly
-        tall
-      />
-      <div className="grid grid-cols-2 gap-3 md:gap-[18px]">
-        <Field label="Ważna do" type="text" defaultValue="12 / 34" readOnly tall />
-        <Field label="CVC" type="text" defaultValue="123" readOnly tall />
-      </div>
-    </fieldset>
+    <section aria-label="Płatność" className="flex flex-col gap-1 rounded-lg bg-tint px-4 py-3.5">
+      <strong className="text-[18px]">Płatność próbna</strong>
+      <p className="text-pretty">
+        To strona pokazowa, więc nie prosimy o kartę. Zaliczkę zapłaci za Ciebie karta przykładowa,
+        a z Twojego konta nic nie zniknie.
+      </p>
+    </section>
   );
 }
 

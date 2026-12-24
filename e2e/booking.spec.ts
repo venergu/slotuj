@@ -25,6 +25,20 @@ test("a guest finds a salon in the catalogue and books a window", async ({ page 
   await expect(page.getByRole("button", { name: window })).toHaveCount(0);
 });
 
+test("the payment screen never asks for a card", async ({ page }) => {
+  await openCalendarOf(page, "Kuba Wrona");
+  await pickLastWindow(page);
+  await goToDeposit(page);
+  await expect(page.getByText("Płatność próbna", { exact: true })).toBeVisible();
+  await expect(page.getByText("Nie podawaj tu danych karty")).toBeVisible();
+
+  const fields = page.locator("input, textarea, select, iframe, [contenteditable]");
+
+  await expect(fields).toHaveCount(2);
+  await expect(page.getByLabel("Imię i nazwisko")).toBeVisible();
+  await expect(page.getByLabel("E-mail")).toBeVisible();
+});
+
 test("only one of two people gets the same window", async ({ page, browser }) => {
   const other = await (await browser.newContext()).newPage();
   const pages = [page, other];

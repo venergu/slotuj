@@ -8,7 +8,7 @@ import { changeVisits } from "./calendar";
 import { cancelOwnVisit, moveOwnVisit } from "./client-visits";
 import { db } from "./db";
 import { GET as callReminders } from "@/app/api/reminders/route";
-import { confirmWithoutCard } from "./payments";
+import { bookVisit } from "./payments";
 import { sendReminders } from "./reminders";
 import { NEIGHBOUR_ID, resetSalon, SALON_ID } from "./test-salon";
 import { sendCurrentTerm } from "./visit-emails";
@@ -16,7 +16,6 @@ import { holdSlot, loadClientVisits, loadVisits } from "./visits";
 
 vi.hoisted(() => {
   process.env.STRIPE_SECRET_KEY = "";
-  process.env.STRIPE_PUBLISHABLE_KEY = "";
 });
 
 const SITE = "http://localhost:3000";
@@ -70,7 +69,7 @@ async function book(accountId: string | null = null, email = "Ewa@Example.com", 
 
   if (hold.kind !== "held") throw new Error("Expected the slot to be free");
 
-  await confirmWithoutCard(hold.visitId, { name: "Ewa Lis", email, accountId });
+  await bookVisit(hold.visitId, { name: "Ewa Lis", email, accountId });
 
   return hold.visitId;
 }
@@ -109,7 +108,7 @@ describe("emails about a visit", () => {
     expect(file).toContain("DTSTART:20270114T133000Z");
     expect(file).not.toMatch(/Ewa|example/);
 
-    await confirmWithoutCard(id, { name: "Ewa Lis", email: EWA.email, accountId: null });
+    await bookVisit(id, { name: "Ewa Lis", email: EWA.email, accountId: null });
     await expectNoMore(1);
   });
 
