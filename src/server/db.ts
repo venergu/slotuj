@@ -1,4 +1,6 @@
 import { PrismaPg } from "@prisma/adapter-pg";
+import { attachDatabasePool } from "@vercel/functions";
+import { Pool } from "pg";
 import { PrismaClient, type Prisma } from "@/generated/prisma/client";
 
 export type Source = PrismaClient | Prisma.TransactionClient;
@@ -8,9 +10,11 @@ type SavedClient = Pick<PrismaClient, "$disconnect">;
 const globalForDb = globalThis as typeof globalThis & { db?: SavedClient };
 
 function connect(): PrismaClient {
-  const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
-  return new PrismaClient({ adapter });
+  attachDatabasePool(pool);
+
+  return new PrismaClient({ adapter: new PrismaPg(pool, { disposeExternalPool: true }) });
 }
 
 function reuse(): PrismaClient {

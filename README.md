@@ -57,6 +57,18 @@ Before the last step, paste the printed value into `.env` as `BETTER_AUTH_SECRET
 
 `npm run db:seed` puts the demo salons back to their first state, with visits for this week, the next one and the past weeks. Run it again when the demo calendars get empty. Salons that people opened themselves stay untouched.
 
+## Put it online
+
+`vercel.json` holds the setup for Vercel with a Neon database, and both have free plans.
+
+1. Import the repository on Vercel and add `BETTER_AUTH_SECRET`, `CRON_SECRET` and `DEMO_PASSWORD` as environment variables, each with its own random value.
+2. The first deployment stops with "No database yet". Open the Storage tab, create a Neon database in Frankfurt and connect it to the project. That sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
+3. Deploy again. After the build, `npm run db:online` applies the migrations and saves the demo salons.
+
+The address of the site comes from Vercel. Set `BETTER_AUTH_URL` only when it should be a different one. Leave `EMAIL_FOLDER` empty, because there is no folder to save to.
+
+Every night Vercel calls `/api/demo`, which puts the demo salons back to their first state, so the calendars never run empty. Visits booked there disappear, while accounts and salons opened by people stay. Every deployment does the same. Without `DEMO_PASSWORD` nothing is reset and there are no demo accounts. A second daily call goes to `/api/reminders`.
+
 ## Salons
 
 Every salon has its own team, price list, opening hours and visits. The catalogue sorts salons by the nearest free slot, and when you search for a service, it counts only slots for that service. A click opens the salon with that service and slot already chosen.
@@ -122,7 +134,7 @@ When the owner moves a visit in the calendar, the client is told only after the 
 
 `npm run reminders` writes to everyone who has a visit the next day. Each visit is reminded about once, even when two runs overlap, and an email that could not be sent is tried again on the next run. Moving a visit to another day brings a new reminder.
 
-Nothing starts this by itself, so on a server run it once a day. A scheduler that can only open an address can call `/api/reminders` with the header `Authorization: Bearer <CRON_SECRET>`. Without `CRON_SECRET` in `.env` that address stays off.
+On Vercel this runs every day. Elsewhere nothing starts it by itself, so run it once a day. A scheduler that can only open an address can call `/api/reminders` with the header `Authorization: Bearer <CRON_SECRET>`. Without `CRON_SECRET` in `.env` that address stays off.
 
 ## Cancelling and moving
 

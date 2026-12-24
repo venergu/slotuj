@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { readSiteAddress } from "@/lib/site";
 import { readStripeKeys } from "@/lib/stripe-keys";
 
 export type Payment = {
@@ -12,7 +13,7 @@ const CURRENCY = "pln";
 const GROSZE_IN_ZLOTY = 100;
 const ALREADY_REFUNDED = "charge_already_refunded";
 
-const thisSite = () => process.env.BETTER_AUTH_URL ?? "";
+const thisSite = () => readSiteAddress(process.env);
 
 export function publishableKey(): string | null {
   return readStripeKeys(process.env)?.publishableKey ?? null;

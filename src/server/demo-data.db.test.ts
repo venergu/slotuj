@@ -1,35 +1,115 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { demoSalons } from "@/data/demo-salons";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { GET as callDemo } from "@/app/api/demo/route";
+import { DEMO_SALON_IDS, demoSalons } from "@/data/demo-salons";
+import { toDate } from "@/lib/dates";
+import { auth } from "./auth";
 import { db } from "./db";
-import { insertSalon, removeDemoSalons } from "./demo-data";
-import { resetSalon } from "./test-salon";
+import { insertSalon, refreshDemo } from "./demo-data";
+import { resetSalon, SALON_ID } from "./test-salon";
 
 const OWN_ID = "wlasny-salon";
+const PASSWORD = "haslo-do-demo";
+const VISIT_ID = "3f0c7a52-3d1b-4c55-9a51-0d6f0f6f2b11";
 const [, , THIRD] = demoSalons("2027-01-13");
 
-beforeEach(resetSalon);
+async function addOwnSalon(): Promise<number> {
+  const plan = {
+    ...THIRD.plan,
+    team: THIRD.plan.team.map((member) => ({ ...member, id: `own-${member.id}` })),
+    services: THIRD.plan.services.map((service) => ({
+      ...service,
+      id: `own-${service.id}`,
+      staff: service.staff.map((id) => `own-${id}`),
+    })),
+  };
+  const visits = THIRD.visits.map((visit) => ({
+    ...visit,
+    staffId: `own-${visit.staffId}`,
+    serviceId: `own-${visit.serviceId}`,
+  }));
 
-describe("removing demo salons", () => {
-  it("leaves salons opened by people alone", async () => {
-    const plan = {
-      ...THIRD.plan,
-      team: THIRD.plan.team.map((member) => ({ ...member, id: `own-${member.id}` })),
-      services: THIRD.plan.services.map((service) => ({
-        ...service,
-        id: `own-${service.id}`,
-        staff: service.staff.map((id) => `own-${id}`),
-      })),
-    };
-    const visits = THIRD.visits.map((visit) => ({
-      ...visit,
-      staffId: `own-${visit.staffId}`,
-      serviceId: `own-${visit.serviceId}`,
-    }));
+  await insertSalon({ info: { ...THIRD.info, id: OWN_ID }, plan, leaves: [], visits });
 
-    await insertSalon({ info: { ...THIRD.info, id: OWN_ID }, plan, leaves: [], visits });
-    await removeDemoSalons();
+  return visits.length;
+}
 
-    expect(await db.salon.findMany({ select: { id: true } })).toEqual([{ id: OWN_ID }]);
-    expect(await db.visit.count()).toBe(visits.length);
+function call(secret: string) {
+  return callDemo(
+    new Request("http://localhost:3000/api/demo", {
+      headers: { authorization: `Bearer ${secret}` },
+    }),
+  );
+}
+
+beforeEach(async () => {
+  await resetSalon();
+  await db.user.deleteMany();
+});
+
+afterAll(async () => {
+  vi.unstubAllEnvs();
+  await resetSalon();
+  await db.user.deleteMany();
+  await db.$disconnect();
+});
+
+describe("refreshing the demo", () => {
+  it("replaces demo salons and leaves salons opened by people alone", async () => {
+    const ownVisits = await addOwnSalon();
+
+    await db.visit.create({
+      data: {
+        id: VISIT_ID,
+        staffId: "kuba",
+        date: toDate("2027-01-19"),
+        serviceId: "cut",
+        serviceName: "Strzyżenie męskie",
+        price: 90,
+        deposit: 20,
+        startMinute: 600,
+        endMinute: 645,
+      },
+    });
+
+    expect(await refreshDemo(PASSWORD)).toBe(DEMO_SALON_IDS.length);
+
+    const salons = await db.salon.findMany({ select: { id: true } });
+
+    expect(salons.map(({ id }) => id).sort()).toEqual([...DEMO_SALON_IDS, OWN_ID].sort());
+    expect(await db.visit.count({ where: { id: VISIT_ID } })).toBe(0);
+    expect(await db.visit.count({ where: { staff: { salonId: OWN_ID } } })).toBe(ownVisits);
+  });
+
+  it("keeps the demo accounts working at their salon", async () => {
+    await refreshDemo(PASSWORD);
+    await refreshDemo(PASSWORD);
+
+    const accounts = await db.user.findMany({ orderBy: { id: "asc" } });
+    const signedIn = await auth.api.signInEmail({
+      body: { email: "olga@example.com", password: PASSWORD },
+    });
+
+    expect(accounts).toMatchObject([
+      { id: "demo-employee", role: "employee", salonId: SALON_ID, staffId: "kuba" },
+      { id: "demo-owner", role: "owner", salonId: SALON_ID, staffId: null },
+    ]);
+    expect(signedIn.user.id).toBe("demo-owner");
+  });
+
+  it("starts from the web only with the right secret and only where demo is on", async () => {
+    vi.stubEnv("DEMO_PASSWORD", PASSWORD);
+    vi.stubEnv("CRON_SECRET", "");
+    expect((await call("")).status).toBe(503);
+
+    vi.stubEnv("CRON_SECRET", "tajne");
+    expect((await call("zgaduje")).status).toBe(401);
+    expect(await db.salon.count()).toBe(1);
+
+    vi.stubEnv("DEMO_PASSWORD", "");
+    expect((await call("tajne")).status).toBe(503);
+    expect(await db.salon.count()).toBe(1);
+
+    vi.stubEnv("DEMO_PASSWORD", PASSWORD);
+    expect(await (await call("tajne")).json()).toEqual({ salons: DEMO_SALON_IDS.length });
   });
 });

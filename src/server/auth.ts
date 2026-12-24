@@ -4,6 +4,7 @@ import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/a
 import { nextCookies } from "better-auth/next-js";
 import { SHORTEST_PASSWORD } from "@/features/account/password";
 import { readGoogleKeys } from "@/lib/google-keys";
+import { readSiteAddress } from "@/lib/site";
 import { sendAddressCheck, sendPasswordReset } from "./account-emails";
 import { claimVisits } from "./claim-visits";
 import { db } from "./db";
@@ -45,6 +46,7 @@ function nameFromGoogle(profile: { name?: string; email: string }): string {
 }
 
 export const auth = betterAuth({
+  baseURL: readSiteAddress(process.env),
   database: prismaAdapter(db, { provider: "postgresql" }),
   emailAndPassword: {
     enabled: true,
