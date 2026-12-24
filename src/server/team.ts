@@ -5,16 +5,16 @@ import { describeBlocking } from "@/features/schedule/schedule";
 import type { Prisma } from "@/generated/prisma/client";
 import { clock } from "@/lib/clock";
 import { addDays, toDate, toIsoDate } from "@/lib/dates";
-import { db } from "./db";
+import { db, type Source } from "./db";
 import { lockMember } from "./invitations";
 import { loadPlan } from "./salon";
-import { findBlocking } from "./schedule";
+import { whilePlanning } from "./salon-lock";
+import { dropExpiredHolds, findBlocking } from "./schedule";
 
 const LARGEST_TEAM = 20;
 const TEAM_FULL = "W zespole może być najwyżej 20 osób.";
 const NOT_IN_TEAM = "Tej osoby nie ma w zespole.";
 const HAS_ACCOUNT = "Ta osoba ma konto pracownika. Najpierw odbierz jej dostęp.";
-const JUST_CHANGED = "Ktoś właśnie zapisał się do tej osoby. Odśwież stronę.";
 
 export function toShiftRows(week: readonly Shift[]) {
   return week.flatMap((shift, weekday) =>
@@ -47,28 +47,31 @@ export async function updateMember(
   id: StaffId,
   values: MemberValues,
 ): Promise<string | null> {
-  const before = await loadPlan(salonId);
+  return whilePlanning(salonId, async (transaction) => {
+    const before = await loadPlan(salonId, transaction);
 
-  if (!currentTeam(before).some((member) => member.id === id)) return NOT_IN_TEAM;
+    if (!currentTeam(before).some((member) => member.id === id)) return NOT_IN_TEAM;
 
-  const team = before.team.map((member) => (member.id === id ? { ...member, ...values } : member));
-  const problem = await findBlocking({ salonId, before, after: { ...before, team } });
+    const team = before.team.map((member) => (member.id === id ? { ...member, ...values } : member));
+    const after = { ...before, team };
+    const problem = await findBlocking(transaction, { salonId, before, after });
 
-  if (problem) return problem;
+    if (problem) return problem;
 
-  await db.staff.update({
-    where: { id, salonId },
-    data: {
-      name: values.name,
-      ...toPauseColumns(values),
-      usualShifts: { deleteMany: {}, create: toShiftRows(values.week) },
-    },
+    await transaction.staff.update({
+      where: { id, salonId },
+      data: {
+        name: values.name,
+        ...toPauseColumns(values),
+        usualShifts: { deleteMany: {}, create: toShiftRows(values.week) },
+      },
+    });
+
+    return null;
   });
-
-  return null;
 }
 
-function upcomingVisits(): Prisma.VisitWhereInput {
+function upcomingVisits(now: Date): Prisma.VisitWhereInput {
   const { date, minute } = clock();
   const today = toDate(date);
 
@@ -76,14 +79,14 @@ function upcomingVisits(): Prisma.VisitWhereInput {
     cancelledAt: null,
     finishedAt: null,
     AND: [
-      { OR: [{ heldUntil: null }, { heldUntil: { gt: new Date() } }] },
+      { OR: [{ heldUntil: null }, { heldUntil: { gt: now } }] },
       { OR: [{ date: { gt: today } }, { date: today, endMinute: { gt: minute } }] },
     ],
   };
 }
 
-async function firstDayWithout(staffId: StaffId) {
-  const { _max } = await db.visit.aggregate({
+async function firstDayWithout(source: Source, staffId: StaffId) {
+  const { _max } = await source.visit.aggregate({
     where: { staffId, cancelledAt: null, heldUntil: null },
     _max: { date: true },
   });
@@ -94,28 +97,26 @@ async function firstDayWithout(staffId: StaffId) {
 }
 
 export async function removeMember(salonId: string, id: StaffId): Promise<string | null> {
-  const upcoming = upcomingVisits();
-  const member = await db.staff.findFirst({
-    where: { id, salonId, leftOn: null },
-    select: { _count: { select: { users: true, visits: { where: upcoming } } } },
-  });
-
-  if (!member) return NOT_IN_TEAM;
-  if (member._count.users > 0) return HAS_ACCOUNT;
-  if (member._count.visits > 0) return `${describeBlocking(member._count.visits)}.`;
-
-  const leftOn = toDate(await firstDayWithout(id));
-
-  return db.$transaction(async (transaction) => {
+  return whilePlanning(salonId, async (transaction) => {
     await lockMember(transaction, id);
 
-    const { count } = await transaction.staff.updateMany({
-      where: { id, salonId, leftOn: null, users: { none: {} }, visits: { none: upcoming } },
-      data: { leftOn },
+    const now = new Date();
+
+    await dropExpiredHolds(transaction, salonId, now);
+
+    const upcoming = upcomingVisits(now);
+    const member = await transaction.staff.findFirst({
+      where: { id, salonId, leftOn: null },
+      select: { _count: { select: { users: true, visits: { where: upcoming } } } },
     });
 
-    if (count === 0) return JUST_CHANGED;
+    if (!member) return NOT_IN_TEAM;
+    if (member._count.users > 0) return HAS_ACCOUNT;
+    if (member._count.visits > 0) return `${describeBlocking(member._count.visits)}.`;
 
+    const leftOn = toDate(await firstDayWithout(transaction, id));
+
+    await transaction.staff.update({ where: { id, salonId }, data: { leftOn } });
     await transaction.invitation.deleteMany({ where: { staffId: id } });
     await transaction.leave.deleteMany({ where: { staffId: id, status: "pending" } });
     await transaction.$executeRaw`

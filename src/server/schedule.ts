@@ -12,20 +12,25 @@ import {
 } from "@/features/schedule/schedule";
 import { clock } from "@/lib/clock";
 import { addDays, toDate, toIsoDate, workWeekOf, type IsoDate } from "@/lib/dates";
-import { db } from "./db";
+import { db, type Source } from "./db";
 import { loadPlan } from "./salon";
+import { whilePlanning } from "./salon-lock";
 
 const LEAVE_GONE = "Tej prośby już nie ma.";
 const NOT_IN_TEAM = "Tej osoby nie ma w zespole.";
 
-async function loadBooked(salonId: string): Promise<BookedTime[]> {
-  const rows = await db.visit.findMany({
+async function loadBooked(
+  salonId: string,
+  now: Date,
+  source: Source = db,
+): Promise<BookedTime[]> {
+  const rows = await source.visit.findMany({
     where: {
       staff: { salonId },
       date: { gte: toDate(clock().date) },
       finishedAt: null,
       cancelledAt: null,
-      OR: [{ heldUntil: null }, { heldUntil: { gt: new Date() } }],
+      OR: [{ heldUntil: null }, { heldUntil: { gt: now } }],
     },
     select: { staffId: true, date: true, startMinute: true, endMinute: true },
     orderBy: [{ date: "asc" }, { startMinute: "asc" }],
@@ -41,8 +46,8 @@ async function loadBooked(salonId: string): Promise<BookedTime[]> {
 
 type LeaveFilter = { staffId: StaffId } | { staff: { salonId: string } };
 
-async function findLeaves(filter: LeaveFilter): Promise<Leave[]> {
-  const rows = await db.leave.findMany({
+async function findLeaves(filter: LeaveFilter, source: Source = db): Promise<Leave[]> {
+  const rows = await source.leave.findMany({
     where: { to: { gte: toDate(clock().date) }, ...filter },
     orderBy: [{ from: "asc" }, { createdAt: "asc" }],
   });
@@ -64,7 +69,7 @@ export async function loadSchedule(salonId: string): Promise<Schedule> {
   const [plan, leaves, booked] = await Promise.all([
     loadPlan(salonId),
     findLeaves({ staff: { salonId } }),
-    loadBooked(salonId),
+    loadBooked(salonId, new Date()),
   ]);
 
   return {
@@ -79,8 +84,19 @@ export async function loadSchedule(salonId: string): Promise<Schedule> {
 
 type PlanChange = { salonId: string; before: SalonPlan; after: SalonPlan };
 
-export async function findBlocking({ salonId, before, after }: PlanChange): Promise<string | null> {
-  const outside = leftOutside(before, after, await loadBooked(salonId));
+export async function dropExpiredHolds(source: Source, salonId: string, now: Date): Promise<void> {
+  await source.visit.deleteMany({ where: { staff: { salonId }, heldUntil: { lte: now } } });
+}
+
+export async function findBlocking(
+  source: Source,
+  { salonId, before, after }: PlanChange,
+): Promise<string | null> {
+  const now = new Date();
+
+  await dropExpiredHolds(source, salonId, now);
+
+  const outside = leftOutside(before, after, await loadBooked(salonId, now, source));
 
   return outside.length > 0 ? `${describeBlocking(outside.length)}.` : null;
 }
@@ -89,33 +105,33 @@ export async function changeShifts(
   salonId: string,
   changes: readonly ShiftChange[],
 ): Promise<string | null> {
-  const plan = await loadPlan(salonId);
-  const isKnown = ({ staffId }: ShiftChange) => currentTeam(plan).some(({ id }) => id === staffId);
+  return whilePlanning(salonId, async (transaction) => {
+    const plan = await loadPlan(salonId, transaction);
+    const isKnown = ({ staffId }: ShiftChange) => currentTeam(plan).some(({ id }) => id === staffId);
 
-  if (!changes.every(isKnown)) return NOT_IN_TEAM;
+    if (!changes.every(isKnown)) return NOT_IN_TEAM;
 
-  const isReplaced = ({ staffId, date }: ShiftChange) =>
-    changes.some((change) => change.staffId === staffId && change.date === date);
-  const kept = plan.shiftChanges.filter((change) => !isReplaced(change));
-  const after = { ...plan, shiftChanges: [...kept, ...changes] };
-  const problem = await findBlocking({ salonId, before: plan, after });
+    const isReplaced = ({ staffId, date }: ShiftChange) =>
+      changes.some((change) => change.staffId === staffId && change.date === date);
+    const kept = plan.shiftChanges.filter((change) => !isReplaced(change));
+    const after = { ...plan, shiftChanges: [...kept, ...changes] };
+    const problem = await findBlocking(transaction, { salonId, before: plan, after });
 
-  if (problem) return problem;
+    if (problem) return problem;
 
-  await db.$transaction(
-    changes.map(({ staffId, date, shift }) => {
+    for (const { staffId, date, shift } of changes) {
       const id = { staffId, date: toDate(date) };
       const range = { startMinute: shift?.start ?? null, endMinute: shift?.end ?? null };
 
-      return db.shiftChange.upsert({
+      await transaction.shiftChange.upsert({
         where: { staffId_date: id },
         create: { ...id, ...range },
         update: range,
       });
-    }),
-  );
+    }
 
-  return null;
+    return null;
+  });
 }
 
 export async function copyToNextWeek(salonId: string, date: IsoDate): Promise<string | null> {
@@ -137,27 +153,28 @@ export async function changeOpening(
   salonId: string,
   opening: OpeningHours,
 ): Promise<string | null> {
-  const plan = await loadPlan(salonId);
-  const problem = await findBlocking({ salonId, before: plan, after: { ...plan, opening } });
+  return whilePlanning(salonId, async (transaction) => {
+    const before = await loadPlan(salonId, transaction);
+    const after = { ...before, opening };
+    const problem = await findBlocking(transaction, { salonId, before, after });
 
-  if (problem) return problem;
+    if (problem) return problem;
 
-  await db.$transaction(
-    DAY_KINDS.map((day) => {
+    for (const day of DAY_KINDS) {
       const range = {
         startMinute: opening[day]?.start ?? null,
         endMinute: opening[day]?.end ?? null,
       };
 
-      return db.openingDay.upsert({
+      await transaction.openingDay.upsert({
         where: { salonId_day: { salonId, day } },
         create: { salonId, day, ...range },
         update: range,
       });
-    }),
-  );
+    }
 
-  return null;
+    return null;
+  });
 }
 
 export async function decideLeave(
@@ -165,21 +182,24 @@ export async function decideLeave(
   id: string,
   status: LeaveStatus,
 ): Promise<string | null> {
-  const leaves = await findLeaves({ staff: { salonId } });
-  const leave = leaves.find((candidate) => candidate.id === id);
+  return whilePlanning(salonId, async (transaction) => {
+    const leaves = await findLeaves({ staff: { salonId } }, transaction);
+    const leave = leaves.find((candidate) => candidate.id === id);
 
-  if (!leave) return LEAVE_GONE;
+    if (!leave) return LEAVE_GONE;
 
-  if (status === "approved") {
-    const before = await loadPlan(salonId);
-    const problem = await findBlocking({ salonId, before, after: withLeave(before, leave) });
+    if (status === "approved") {
+      const before = await loadPlan(salonId, transaction);
+      const after = withLeave(before, leave);
+      const problem = await findBlocking(transaction, { salonId, before, after });
 
-    if (problem) return problem;
-  }
+      if (problem) return problem;
+    }
 
-  const { count } = await db.leave.updateMany({ where: { id }, data: { status } });
+    const { count } = await transaction.leave.updateMany({ where: { id }, data: { status } });
 
-  return count === 1 ? null : LEAVE_GONE;
+    return count === 1 ? null : LEAVE_GONE;
+  });
 }
 
 type LeaveDates = { from: IsoDate; to: IsoDate };

@@ -1,5 +1,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "@/generated/prisma/client";
+import { PrismaClient, type Prisma } from "@/generated/prisma/client";
+
+export type Source = PrismaClient | Prisma.TransactionClient;
 
 type SavedClient = Pick<PrismaClient, "$disconnect">;
 

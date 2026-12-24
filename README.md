@@ -169,11 +169,10 @@ Slot rules live in plain functions without React, so the tests call them directl
 
 A visit keeps the name, price and deposit from the moment it was booked, so later changes to the price list do not touch it. Removed services stay in the database for the same reason.
 
-One known gap: checking visits and saving a shift are two steps, so a client who books in that same instant can end up outside the new shift.
+Checking visits and saving a shift are two steps, so `server/salon-lock.ts` keeps bookings out between them. Changing working hours, approving leave or removing someone from the team locks the salon's row for itself, and every booking or move takes a shared lock on the same row. Clients can book side by side, but a booking and a change of hours wait for each other, and whoever comes second checks against what the first one saved. `src/server/salon-lock.db.test.ts` runs both at once, in both orders.
 
 ## Next
 
-- Closing the gap between changing a shift and booking at the same moment
 - Paying deposits out to salons
 
 ## Stack

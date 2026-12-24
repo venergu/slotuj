@@ -11,9 +11,10 @@ import { clock } from "@/lib/clock";
 import { toDate, toIsoDate } from "@/lib/dates";
 import { cancelVisit } from "./cancelling";
 import { lostRace } from "./calendar";
-import { db } from "./db";
+import { db, type Source } from "./db";
+import { whileBooking } from "./salon-lock";
 import { tellClient } from "./visit-emails";
-import { BOOKED, findAvailability } from "./visits";
+import { BOOKED, findAvailability, removeExpiredHolds } from "./visits";
 
 const GONE = "Tej wizyty nie można już zmienić.";
 const TOO_LATE = "Do wizyty zostało mniej niż 24 godziny. Terminu nie da się już przełożyć.";
@@ -28,8 +29,8 @@ export type MovableVisit = {
   availability: Availability;
 };
 
-async function findOwn(clientId: string, id: string) {
-  return db.visit.findFirst({
+async function findOwn(clientId: string, id: string, source: Source = db) {
+  return source.visit.findFirst({
     where: { id, clientId, ...BOOKED, finishedAt: null },
     include: { staff: true, service: true },
   });
@@ -52,14 +53,18 @@ export async function cancelOwnVisit(clientId: string, id: string): Promise<stri
   return result === "gone" ? GONE : null;
 }
 
-export async function findMovable(clientId: string, id: string): Promise<MovableVisit | null> {
-  const visit = await findOwn(clientId, id);
+export async function findMovable(
+  clientId: string,
+  id: string,
+  source: Source = db,
+): Promise<MovableVisit | null> {
+  const visit = await findOwn(clientId, id, source);
 
   if (!visit) return null;
 
   const slot = { date: toIsoDate(visit.date), start: visit.startMinute };
   const availability =
-    isDayAhead(slot, clock()) && (await findAvailability(visit.staff.salonId, id));
+    isDayAhead(slot, clock()) && (await findAvailability(visit.staff.salonId, { exceptId: id, source }));
 
   if (!availability) return null;
 
@@ -85,13 +90,14 @@ export async function findMovable(clientId: string, id: string): Promise<Movable
 
 type Move = { id: string; staffChoice: StaffChoice; slot: Slot };
 
-export async function moveOwnVisit(
+async function saveMove(
+  source: Source,
   clientId: string,
   { id, staffChoice, slot }: Move,
 ): Promise<string | null> {
-  const movable = await findMovable(clientId, id);
+  const movable = await findMovable(clientId, id, source);
 
-  if (!movable) return (await findOwn(clientId, id)) ? TOO_LATE : GONE;
+  if (!movable) return (await findOwn(clientId, id, source)) ? TOO_LATE : GONE;
 
   const { availability, service } = movable;
   const isOffered = slotStarts(availability.offer, service).includes(slot.start);
@@ -99,25 +105,35 @@ export async function moveOwnVisit(
 
   if (!staffId) return TAKEN;
 
+  const { count } = await source.visit.updateMany({
+    where: { id, clientId, ...BOOKED, finishedAt: null },
+    data: {
+      staffId,
+      date: toDate(slot.date),
+      startMinute: slot.start,
+      endMinute: slot.start + service.minutes,
+      remindedAt: null,
+    },
+  });
+
+  return count === 1 ? null : GONE;
+}
+
+export async function moveOwnVisit(clientId: string, move: Move): Promise<string | null> {
+  const visit = await findOwn(clientId, move.id);
+
+  if (!visit) return GONE;
+
+  await removeExpiredHolds();
+
   try {
-    await db.visit.deleteMany({ where: { heldUntil: { lte: new Date() } } });
+    const problem = await whileBooking(visit.staff.salonId, (transaction) =>
+      saveMove(transaction, clientId, move),
+    );
 
-    const { count } = await db.visit.updateMany({
-      where: { id, clientId, ...BOOKED, finishedAt: null },
-      data: {
-        staffId,
-        date: toDate(slot.date),
-        startMinute: slot.start,
-        endMinute: slot.start + service.minutes,
-        remindedAt: null,
-      },
-    });
+    if (!problem) tellClient(move.id, "moved");
 
-    if (count === 0) return GONE;
-
-    tellClient(id, "moved");
-
-    return null;
+    return problem;
   } catch (error) {
     if (lostRace(error)) return TAKEN;
 

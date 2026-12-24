@@ -16,8 +16,9 @@ import type { SalonInfo } from "@/features/salon/plan";
 import type { Prisma } from "@/generated/prisma/client";
 import { clock } from "@/lib/clock";
 import { toDate, toIsoDate, type IsoDate } from "@/lib/dates";
-import { db } from "./db";
+import { db, type Source } from "./db";
 import { findSalon, toSalonInfo } from "./salon";
+import { whileBooking } from "./salon-lock";
 
 const BY_TIME: Prisma.VisitOrderByWithRelationInput[] = [{ date: "asc" }, { startMinute: "asc" }];
 
@@ -64,8 +65,8 @@ function toVisit(row: Prisma.VisitGetPayload<object>): Visit {
   };
 }
 
-export async function loadVisits(filter: VisitFilter): Promise<Visit[]> {
-  const rows = await db.visit.findMany({
+export async function loadVisits(filter: VisitFilter, source: Source = db): Promise<Visit[]> {
+  const rows = await source.visit.findMany({
     where: { ...BOOKED, ...toCondition(filter) },
     orderBy: BY_TIME,
   });
@@ -96,8 +97,13 @@ export async function loadClientVisits(clientId: string): Promise<ClientVisit[]>
   }));
 }
 
-export async function loadBusyTimes(salonId?: string, exceptId?: string): Promise<StaffTime[]> {
-  const rows = await db.visit.findMany({
+type Reading = { exceptId?: string; source?: Source };
+
+export async function loadBusyTimes(
+  salonId?: string,
+  { exceptId, source = db }: Reading = {},
+): Promise<StaffTime[]> {
+  const rows = await source.visit.findMany({
     where: {
       id: { not: exceptId },
       cancelledAt: null,
@@ -118,40 +124,42 @@ export async function loadBusyTimes(salonId?: string, exceptId?: string): Promis
 
 export async function findAvailability(
   salonId: string,
-  exceptId?: string,
+  { exceptId, source = db }: Reading = {},
 ): Promise<Availability | null> {
-  const [found, busy] = await Promise.all([
-    findSalon(salonId),
-    loadBusyTimes(salonId, exceptId),
-  ]);
-
+  const found = await findSalon(salonId, source);
   const isMoving = exceptId !== undefined;
 
   if (!found || (!found.published && !isMoving)) return null;
 
+  const busy = await loadBusyTimes(salonId, { exceptId, source });
+
   return { offer: buildOffer(found.salon, found.plan, clock()), busy };
 }
 
-export async function loadAvailability(salonId: string): Promise<Availability> {
-  const availability = await findAvailability(salonId);
+export async function loadAvailability(
+  salonId: string,
+  source: Source = db,
+): Promise<Availability> {
+  const availability = await findAvailability(salonId, { source });
 
   if (!availability) throw new Error("This salon does not take bookings.");
 
   return availability;
 }
 
-export async function holdSlot(request: SlotRequest): Promise<HoldResult> {
-  const { salonId, serviceId, staffChoice, slot } = request;
-
+export async function removeExpiredHolds(): Promise<void> {
   await db.visit.deleteMany({ where: { heldUntil: { lte: new Date() } } });
+}
 
-  const availability = await loadAvailability(salonId);
+async function tryHold(source: Source, request: SlotRequest): Promise<HoldResult | null> {
+  const { salonId, serviceId, staffChoice, slot } = request;
+  const availability = await loadAvailability(salonId, source);
   const service = availability.offer.services.find(({ id }) => id === serviceId);
   const staffId = service && findFreeStaff(slot, { ...availability, service, staffChoice });
 
   if (!staffId) return { kind: "taken", availability };
 
-  const [saved] = await db.visit.createManyAndReturn({
+  const [saved] = await source.visit.createManyAndReturn({
     data: [
       {
         date: toDate(slot.date),
@@ -170,11 +178,19 @@ export async function holdSlot(request: SlotRequest): Promise<HoldResult> {
     skipDuplicates: true,
   });
 
-  if (!saved) return holdSlot(request);
+  if (!saved) return null;
 
   const reservation = toReservation(availability.offer, { service, staffId, slot });
 
   return { kind: "held", visitId: saved.id, reservation };
+}
+
+export async function holdSlot(request: SlotRequest): Promise<HoldResult> {
+  await removeExpiredHolds();
+
+  const result = await whileBooking(request.salonId, (transaction) => tryHold(transaction, request));
+
+  return result ?? holdSlot(request);
 }
 
 export async function confirmHold(

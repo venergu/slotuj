@@ -6,7 +6,7 @@ import { findPublishProblem, type SalonSettings } from "@/features/salon/setting
 import type { ServiceValues } from "@/features/services/catalog";
 import type { Prisma } from "@/generated/prisma/client";
 import { toIsoDate } from "@/lib/dates";
-import { db } from "./db";
+import { db, type Source } from "./db";
 import { loadAccess } from "./invitations";
 
 const DAYS_IN_WEEK = 7;
@@ -102,8 +102,8 @@ function toSalonWithPlan(row: SavedSalon): SalonWithPlan {
   };
 }
 
-export async function findSalon(id: string): Promise<SalonWithPlan | null> {
-  const row = await db.salon.findUnique({ where: { id }, include: PLAN_PARTS });
+export async function findSalon(id: string, source: Source = db): Promise<SalonWithPlan | null> {
+  const row = await source.salon.findUnique({ where: { id }, include: PLAN_PARTS });
 
   return row && toSalonWithPlan(row);
 }
@@ -118,16 +118,16 @@ export async function loadPublishedSalons(): Promise<SalonWithPlan[]> {
   return rows.map(toSalonWithPlan);
 }
 
-export async function loadSalon(id: string): Promise<SalonWithPlan> {
-  const found = await findSalon(id);
+export async function loadSalon(id: string, source: Source = db): Promise<SalonWithPlan> {
+  const found = await findSalon(id, source);
 
   if (!found) throw new Error("This salon does not exist.");
 
   return found;
 }
 
-export async function loadPlan(salonId: string): Promise<SalonPlan> {
-  return (await loadSalon(salonId)).plan;
+export async function loadPlan(salonId: string, source: Source = db): Promise<SalonPlan> {
+  return (await loadSalon(salonId, source)).plan;
 }
 
 export const findPublishedInfo = cache(async (id: string): Promise<SalonInfo | null> => {

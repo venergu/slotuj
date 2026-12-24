@@ -199,7 +199,7 @@ describe("reminders", () => {
     await book();
     await readEmails(1);
     vi.spyOn(console, "error").mockImplementation(() => {});
-    process.env.EMAIL_FOLDER = "/dev/null/nowhere";
+    process.env.EMAIL_FOLDER = path.join("package.json", "nowhere");
 
     expect(await sendReminders()).toBe(0);
 
