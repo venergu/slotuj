@@ -1,5 +1,7 @@
 # slotuj
 
+[![Checks](https://github.com/venergu/slotuj/actions/workflows/checks.yml/badge.svg)](https://github.com/venergu/slotuj/actions/workflows/checks.yml)
+
 One place to book a barber, a hairdresser, a beautician, nails or a massage. Clients search the salons, pick a lit window in a building facade, pay a deposit and get a confirmation. The owner of a salon sees the whole day and drags visits between people and hours.
 
 Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10 minutes, and a paid visit shows up in the owner's calendar. When two people pick the same slot at the same moment, a PostgreSQL exclusion constraint lets only one of them in. Services, shifts, opening hours and leave are saved too, and they decide which slots clients see. The deposit is paid by card through Stripe in test mode. The statistics are counted from the saved visits. Emails go out through Resend, or land in a local folder when there is no key.
@@ -144,11 +146,16 @@ stripe listen --events payment_intent.succeeded --forward-to localhost:3000/api/
 ```bash
 npm test
 npm run test:db
+npm run test:e2e
 npm run typecheck
 npm run lint
 ```
 
 `npm run test:db` runs against a separate database, `slotuj_test`.
+
+`npm run test:e2e` builds the app, starts it on port 3100 with its own database, `slotuj_test_e2e`, and clicks through it in Chrome, which has to be installed. It books as a guest on a computer and on a phone, lets two people fight for one slot, cancels a visit with a refund, and takes a new salon from opening to its first employee. Payments are the mock-up there and no email is sent.
+
+GitHub runs all of this after every push to `main`.
 
 ## Where things are
 
@@ -163,6 +170,7 @@ src/
 └── server/      database access
 
 prisma/          schema, migrations, demo data
+e2e/             browser tests
 ```
 
 Slot rules live in plain functions without React, so the tests call them directly: `lib/free-starts.ts` lists the start times that fit a shift, `features/calendar/planner.ts` finds conflicts and free gaps, and `features/booking/booking-state.ts` moves a booking from choice to payment. `features/catalogue/catalogue.ts` searches and sorts salons. `server/visits.ts` holds, confirms and releases slots, and `server/payments.ts` decides what happens to a visit and the money. `server/email.ts` sends an email or saves it to a folder, and `server/visit-emails.tsx` decides what it says. `features/calendar/changes.ts` holds the calendar rules, which run in the browser for a quick answer and again on the server before saving. `features/stats/revenue.ts` counts revenue and compares visits with the hours people really worked. `features/salon/plan.ts` works out who works when from shifts, opening hours and leave, and `features/schedule/schedule.ts` finds visits that a change would leave outside working hours.
@@ -177,4 +185,4 @@ Checking visits and saving a shift are two steps, so `server/salon-lock.ts` keep
 
 ## Stack
 
-Next.js 16, React 19, TypeScript, Tailwind CSS 4, PostgreSQL 16, Prisma 7, Better Auth, Stripe, Resend, Vitest.
+Next.js 16, React 19, TypeScript, Tailwind CSS 4, PostgreSQL 16, Prisma 7, Better Auth, Stripe, Resend, Vitest, Playwright.

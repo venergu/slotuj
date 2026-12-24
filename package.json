@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test": "vitest run --project unit",
     "test:db": "vitest run --project db",
+    "test:e2e": "playwright test",
     "typecheck": "next typegen && tsc --noEmit",
     "db:up": "docker compose up -d --wait",
     "db:migrate": "prisma migrate dev",
@@ -29,6 +30,7 @@
     "stripe": "23.4.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^24.19.5",
     "@types/react": "^19",

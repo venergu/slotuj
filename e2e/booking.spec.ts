@@ -1,0 +1,52 @@
+import { expect, test, type Page } from "@playwright/test";
+import { freeWindows, goToDeposit, newPerson, pay, pickLastWindow } from "./steps";
+
+const BRZYTWA = "/salon/zaklad-brzytwa?usluga=cut";
+const TOO_LATE = /Ktoś był o chwilę szybszy/;
+
+async function openCalendarOf(page: Page, person: string) {
+  await page.goto(BRZYTWA);
+  await page.getByRole("button", { name: person }).click();
+  await expect(freeWindows(page).first()).toBeVisible();
+}
+
+test("a guest finds a salon in the catalogue and books a window", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Czego szukasz?").fill("Brzytwa");
+  await page.getByRole("link", { name: "Zakład Brzytwa" }).click();
+  await page.getByRole("button", { name: "Kuba Wrona" }).click();
+
+  const window = await pickLastWindow(page);
+
+  await goToDeposit(page);
+  await pay(page, newPerson("Ewa Lis"));
+
+  await openCalendarOf(page, "Kuba Wrona");
+  await expect(page.getByRole("button", { name: window })).toHaveCount(0);
+});
+
+test("only one of two people gets the same window", async ({ page, browser }) => {
+  const other = await (await browser.newContext()).newPage();
+  const pages = [page, other];
+
+  for (const each of pages) await openCalendarOf(each, "Marta Lis");
+
+  const [first, second] = await Promise.all(pages.map(pickLastWindow));
+
+  expect(second).toBe(first);
+
+  await Promise.all(pages.map(goToDeposit));
+
+  const outcomes = await Promise.all(
+    pages.map(async (each) => {
+      const deposit = each.getByRole("heading", { name: /^Wpłać/ });
+      const refusal = each.getByText(TOO_LATE).filter({ visible: true });
+
+      await expect(deposit.or(refusal).first()).toBeVisible();
+
+      return (await deposit.isVisible()) ? "held" : "taken";
+    }),
+  );
+
+  expect(outcomes.sort()).toEqual(["held", "taken"]);
+});
