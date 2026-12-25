@@ -1,5 +1,6 @@
 import { formatLongDay } from "@/lib/dates";
 import { countOpinions } from "@/lib/polish";
+import { Reply } from "./reply";
 import { formatAverage, type PublishedReview, type SalonReviews } from "./review";
 import { StarRow } from "./stars";
 
@@ -45,7 +46,7 @@ export function SalonReviewsSection({ rating, latest }: SalonReviews) {
 }
 
 function Review({ review }: { review: PublishedReview }) {
-  const { stars, text, author, date, serviceName, staffName } = review;
+  const { stars, text, reply, author, date, serviceName, staffName } = review;
 
   return (
     <li className="flex flex-col items-start gap-2 border-t border-line-soft py-5">
@@ -55,6 +56,7 @@ function Review({ review }: { review: PublishedReview }) {
         <strong className="text-ink">{author}</strong>, {serviceName}, {staffName}.{" "}
         {formatLongDay(date)}
       </p>
+      {reply && <Reply text={reply} />}
     </li>
   );
 }

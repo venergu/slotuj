@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { buttonClass } from "@/components/button";
 import { TextAreaField } from "@/components/field";
-import { LONGEST_REVIEW, STARS, type Opinion, type Stars } from "./review";
+import { LONGEST_REVIEW, STARS, type AnsweredOpinion, type Opinion, type Stars } from "./review";
 import { Star } from "./stars";
 
 const MEANING: Record<Stars, string> = {
@@ -15,7 +15,7 @@ const MEANING: Record<Stars, string> = {
 };
 
 type ReviewFormProps = {
-  saved: Opinion | null;
+  saved: AnsweredOpinion | null;
   starsOnly: boolean;
   pending: boolean;
   problem: string | null;
@@ -58,6 +58,11 @@ export function ReviewForm(props: ReviewFormProps) {
           maxLength={LONGEST_REVIEW}
           onChange={(event) => setText(event.target.value)}
         />
+      )}
+      {saved?.reply && (
+        <p className="text-muted">
+          Jeśli zmienisz opinię, odpowiedź salonu zniknie, bo dotyczyła poprzedniej wersji.
+        </p>
       )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <button

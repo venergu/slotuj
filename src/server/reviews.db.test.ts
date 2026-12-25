@@ -1,10 +1,17 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import type { Opinion } from "@/features/reviews/review";
+import { READY_REPLIES, type Opinion } from "@/features/reviews/review";
 import { toDate, type IsoDate } from "@/lib/dates";
 import { changeVisits } from "./calendar";
 import { loadCatalogue } from "./catalogue";
 import { db } from "./db";
-import { loadSalonReviews, removeReview, saveReview } from "./reviews";
+import {
+  loadPanelReviews,
+  loadSalonReviews,
+  removeReply,
+  removeReview,
+  saveReply,
+  saveReview,
+} from "./reviews";
 import { addNeighbour, NEIGHBOUR_ID, resetSalon, SALON_ID } from "./test-salon";
 import { loadClientVisits } from "./visits";
 
@@ -73,6 +80,7 @@ describe("reviewing a visit", () => {
         {
           ...GREAT,
           id,
+          reply: "",
           author: "Ewa L.",
           date: YESTERDAY,
           serviceName: "Strzyżenie męskie",
@@ -146,6 +154,88 @@ describe("reviewing a visit", () => {
         db.review.create({ data: { visitId, salonId: SALON_ID, stars } }),
       ).rejects.toThrow(/reviews_stars_range/);
     }
+  });
+});
+
+describe("a salon's reply", () => {
+  const OWNER = { salonId: SALON_ID, shared: false };
+  const NEIGHBOUR = { salonId: NEIGHBOUR_ID, shared: false };
+  const THANKS = "Dziękujemy, do zobaczenia!";
+  const CHANGED = "Klient właśnie zmienił tę opinię. Przeczytaj ją jeszcze raz.";
+
+  async function review(opinion = GREAT) {
+    const id = await book();
+
+    await saveReview(EWA, id, opinion);
+
+    return id;
+  }
+
+  const replyOf = async () => (await loadPanelReviews(SALON_ID)).latest[0]?.reply;
+
+  it("shows under the review for everyone and for its author", async () => {
+    const visitId = await review();
+
+    expect(await saveReply(OWNER, { visitId, reply: THANKS, seen: GREAT })).toBeNull();
+    expect((await loadSalonReviews(SALON_ID)).latest).toMatchObject([{ reply: THANKS }]);
+    expect(await loadClientVisits(EWA.id)).toMatchObject([{ review: { reply: THANKS } }]);
+
+    await removeReply(SALON_ID, visitId);
+    expect(await replyOf()).toBe("");
+  });
+
+  it("cannot be written or removed by another salon", async () => {
+    await addNeighbour();
+
+    const visitId = await review();
+
+    expect(await saveReply(NEIGHBOUR, { visitId, reply: THANKS, seen: GREAT })).toBe(CHANGED);
+    expect(await replyOf()).toBe("");
+
+    await saveReply(OWNER, { visitId, reply: THANKS, seen: GREAT });
+    await removeReply(NEIGHBOUR_ID, visitId);
+    expect(await replyOf()).toBe(THANKS);
+  });
+
+  it("disappears when the client changes the review, but not when nothing changed", async () => {
+    const visitId = await review();
+
+    await saveReply(OWNER, { visitId, reply: THANKS, seen: GREAT });
+    await saveReview(EWA, visitId, GREAT);
+    expect(await replyOf()).toBe(THANKS);
+
+    await saveReview(EWA, visitId, { ...GREAT, stars: 1 });
+    expect(await replyOf()).toBe("");
+  });
+
+  it("never lands under words the salon has not read", async () => {
+    const angry: Opinion = { stars: 1, text: "Oszukali mnie." };
+    const visitId = await review();
+
+    await saveReview(EWA, visitId, angry);
+    expect(await saveReply(OWNER, { visitId, reply: THANKS, seen: GREAT })).toBe(CHANGED);
+
+    await Promise.all([
+      saveReview(EWA, visitId, GREAT),
+      saveReply(OWNER, { visitId, reply: "Przepraszamy.", seen: angry }),
+    ]);
+    expect(await loadPanelReviews(SALON_ID)).toMatchObject({ latest: [{ ...GREAT, reply: "" }] });
+  });
+
+  it("needs a review with words", async () => {
+    const seen: Opinion = { stars: 5, text: "" };
+    const visitId = await review(seen);
+
+    expect(await saveReply(OWNER, { visitId, reply: THANKS, seen })).toBe(CHANGED);
+  });
+
+  it("from the shared demo account can only be a ready one", async () => {
+    const visitId = await review();
+    const demo = { ...OWNER, shared: true };
+
+    expect(await saveReply(demo, { visitId, reply: THANKS, seen: GREAT })).toContain("gotową");
+    expect(await replyOf()).toBe("");
+    expect(await saveReply(demo, { visitId, reply: READY_REPLIES[0], seen: GREAT })).toBeNull();
   });
 });
 

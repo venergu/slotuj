@@ -8,6 +8,7 @@ import { formatTime } from "@/lib/time";
 import type { ClientVisit } from "@/server/visits";
 import { canReview, type Opinion } from "../reviews/review";
 import { ReviewForm } from "../reviews/review-form";
+import { Reply } from "../reviews/reply";
 import { StarRow } from "../reviews/stars";
 
 type PastVisitProps = {
@@ -64,6 +65,11 @@ export function PastVisit(props: PastVisitProps) {
         <p className="mt-1 max-w-[60ch] text-pretty break-words whitespace-pre-line">
           {review.text}
         </p>
+      )}
+      {review?.reply && !editing && (
+        <div className="mt-3 self-start">
+          <Reply text={review.reply} />
+        </div>
       )}
       {editing && (
         <ReviewForm

@@ -185,6 +185,7 @@ model Review {
   salon     Salon    @relation(fields: [salonId], references: [id], onDelete: Cascade)
   stars     Int
   text      String   @default("")
+  reply     String   @default("")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   @@index([salonId])

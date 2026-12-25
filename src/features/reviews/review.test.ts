@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canReview, formatAverage, LONGEST_REVIEW, parseOpinion, signReview } from "./review";
+import { canReview, formatAverage, LONGEST_REVIEW, parseOpinion, parseReply, signReview } from "./review";
 
 const NOW = { date: "2027-01-13", minute: 740 } as const;
 const VISIT = { date: NOW.date, end: 740, finished: false, cancelled: false } as const;
@@ -41,6 +41,16 @@ describe("parseOpinion", () => {
     { stars: 5, text: "a".repeat(LONGEST_REVIEW + 1) },
   ])("refuses %j", (input) => {
     expect(parseOpinion(input)).toBeNull();
+  });
+});
+
+describe("parseReply", () => {
+  it("trims the reply", () => {
+    expect(parseReply("  Dziękujemy!\n")).toBe("Dziękujemy!");
+  });
+
+  it.each([undefined, 5, "", "  ", "a".repeat(LONGEST_REVIEW + 1)])("refuses %j", (input) => {
+    expect(parseReply(input)).toBeNull();
   });
 });
 

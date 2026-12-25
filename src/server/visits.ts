@@ -12,7 +12,7 @@ import {
 } from "@/features/booking/availability";
 import { normalizeEmail, type BookedBy } from "@/features/booking/contact";
 import type { Visit } from "@/features/calendar/visit";
-import { toStars, type Opinion } from "@/features/reviews/review";
+import { toStars, type AnsweredOpinion } from "@/features/reviews/review";
 import type { SalonInfo } from "@/features/salon/plan";
 import type { Prisma } from "@/generated/prisma/client";
 import { clock } from "@/lib/clock";
@@ -89,13 +89,15 @@ export type ClientVisit = VisitWithoutContact & {
   staffName: string;
   cancelled: boolean;
   refunded: boolean;
-  review: Opinion | null;
+  review: AnsweredOpinion | null;
 };
 
-function toOpinion(row: { stars: number; text: string } | null): Opinion | null {
+function toOpinion(
+  row: { stars: number; text: string; reply: string } | null,
+): AnsweredOpinion | null {
   const stars = toStars(row?.stars);
 
-  return row && stars ? { stars, text: row.text } : null;
+  return row && stars ? { stars, text: row.text, reply: row.reply } : null;
 }
 
 export async function loadClientVisits(clientId: string): Promise<ClientVisit[]> {

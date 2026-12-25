@@ -34,6 +34,7 @@ Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10
 | `/panel/uslugi` | Services: prices, deposits, who performs them |
 | `/panel/grafik` | Weekly shifts, leave requests, opening hours |
 | `/panel/statystyki` | Revenue by day and service and idle hours, for any past month |
+| `/panel/opinie` | Reviews from clients and replies to them |
 | `/panel/salon` | Salon details, team, publishing in the catalogue |
 | `/haslo` | Asking for a link to set a new password |
 | `/haslo/nowe` | Setting the new password from that link |
@@ -157,7 +158,9 @@ A signed-in client can rate a visit with one to five stars and a few words once 
 - Only a booked visit can be rated, so every rating comes from someone who had a visit there. The visit's id is the primary key of the review, so a double click cannot add a second one.
 - The page shows the first name and an initial, never the surname or the email.
 - A salon cannot get rid of a bad rating by cancelling the visit afterwards.
-- The shared demo account can leave only stars, so nobody can publish text from it.
+- The shared demo accounts cannot publish their own text: the client leaves only stars, and the owner picks one of the ready replies.
+
+The owner replies in the "Opinie" tab, and the reply shows under the review. When the client changes the review, the reply disappears, so it never stands under different words. The reply is saved only if the review is still the one the owner was reading.
 
 ## Stripe webhook
 
@@ -179,7 +182,7 @@ npm run lint
 
 `npm run test:db` runs against a separate database, `slotuj_test`.
 
-`npm run test:e2e` builds the app, starts it on port 3100 with its own database, `slotuj_test_e2e`, and clicks through it in Chrome, which has to be installed. It books as a guest on a computer and on a phone, lets two people fight for one slot, cancels a visit with a refund, and takes a new salon from opening to its first employee, and rates a past visit. Payments are the mock-up there and no email is sent.
+`npm run test:e2e` builds the app, starts it on port 3100 with its own database, `slotuj_test_e2e`, and clicks through it in Chrome, which has to be installed. It books as a guest on a computer and on a phone, lets two people fight for one slot, cancels a visit with a refund, and takes a new salon from opening to its first employee, rates a past visit, and answers a review. Payments are the mock-up there and no email is sent.
 
 GitHub runs all of this after every push to `main`.
 
@@ -207,7 +210,6 @@ Checking visits and saving a shift are two steps, so `server/salon-lock.ts` keep
 
 ## Next
 
-- Answers from the salon under reviews
 - Paying deposits out to salons
 
 ## Stack

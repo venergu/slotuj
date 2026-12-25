@@ -1,5 +1,6 @@
 import {
   canReview,
+  isReadyReply,
   signReview,
   toStars,
   type Opinion,
@@ -9,12 +10,16 @@ import {
 } from "@/features/reviews/review";
 import { clock } from "@/lib/clock";
 import { toIsoDate } from "@/lib/dates";
+import type { Prisma } from "@/generated/prisma/client";
 import { db } from "./db";
 import { BOOKED } from "./visits";
 
 const NOT_YET = "Opinię można dodać dopiero po wizycie.";
 const GONE = "Tej wizyty nie można ocenić.";
+const REVIEW_CHANGED = "Klient właśnie zmienił tę opinię. Przeczytaj ją jeszcze raz.";
+const ONLY_READY = "Na wspólnym koncie demo można wybrać tylko gotową odpowiedź.";
 const SHOWN_REVIEWS = 6;
+const PANEL_REVIEWS = 200;
 
 type Reviewer = { id: string; shared: boolean };
 
@@ -46,17 +51,43 @@ export async function saveReview(
 
   const data = { stars: opinion.stars, text: shared ? "" : opinion.text };
 
-  await db.review.upsert({
-    where: { visitId },
-    create: { visitId, salonId: visit.staff.salonId, ...data },
-    update: data,
+  const { count } = await db.review.createMany({
+    data: { visitId, salonId: visit.staff.salonId, ...data },
+    skipDuplicates: true,
   });
+
+  if (count === 0) {
+    await db.review.updateMany({
+      where: { visitId, OR: [{ stars: { not: data.stars } }, { text: { not: data.text } }] },
+      data: { ...data, reply: "" },
+    });
+  }
 
   return null;
 }
 
 export async function removeReview(clientId: string, visitId: string): Promise<void> {
   await db.review.deleteMany({ where: { visitId, visit: { clientId } } });
+}
+
+type Answer = { visitId: string; reply: string; seen: Opinion };
+
+export async function saveReply(
+  { salonId, shared }: { salonId: string; shared: boolean },
+  { visitId, reply, seen }: Answer,
+): Promise<string | null> {
+  if (shared && !isReadyReply(reply)) return ONLY_READY;
+
+  const { count } = await db.review.updateMany({
+    where: { visitId, salonId, stars: seen.stars, AND: [{ text: seen.text }, { text: { not: "" } }] },
+    data: { reply },
+  });
+
+  return count === 1 ? null : REVIEW_CHANGED;
+}
+
+export async function removeReply(salonId: string, visitId: string): Promise<void> {
+  await db.review.updateMany({ where: { visitId, salonId }, data: { reply: "" } });
 }
 
 export async function loadRatings(salonId?: string): Promise<Map<string, Rating>> {
@@ -75,15 +106,22 @@ export async function loadRatings(salonId?: string): Promise<Map<string, Rating>
   );
 }
 
-async function loadLatest(salonId: string): Promise<PublishedReview[]> {
+type Sign = (clientName: string | null) => string;
+
+async function loadLatest(
+  where: Prisma.ReviewWhereInput,
+  take: number,
+  sign: Sign,
+): Promise<PublishedReview[]> {
   const rows = await db.review.findMany({
-    where: { salonId, text: { not: "" } },
+    where,
     orderBy: [{ visit: { date: "desc" } }, { createdAt: "desc" }, { visitId: "asc" }],
-    take: SHOWN_REVIEWS,
+    take,
     select: {
       visitId: true,
       stars: true,
       text: true,
+      reply: true,
       visit: {
         select: {
           date: true,
@@ -95,11 +133,12 @@ async function loadLatest(salonId: string): Promise<PublishedReview[]> {
     },
   });
 
-  return rows.map(({ visitId, stars, text, visit }) => ({
+  return rows.map(({ visitId, stars, text, reply, visit }) => ({
     id: visitId,
     stars: toStars(stars) ?? 1,
     text,
-    author: signReview(visit.clientName),
+    reply,
+    author: sign(visit.clientName),
     date: toIsoDate(visit.date),
     serviceName: visit.serviceName,
     staffName: visit.staff.name,
@@ -107,7 +146,19 @@ async function loadLatest(salonId: string): Promise<PublishedReview[]> {
 }
 
 export async function loadSalonReviews(salonId: string): Promise<SalonReviews> {
-  const [ratings, latest] = await Promise.all([loadRatings(salonId), loadLatest(salonId)]);
+  const [ratings, latest] = await Promise.all([
+    loadRatings(salonId),
+    loadLatest({ salonId, text: { not: "" } }, SHOWN_REVIEWS, signReview),
+  ]);
+
+  return { rating: ratings.get(salonId) ?? null, latest };
+}
+
+export async function loadPanelReviews(salonId: string): Promise<SalonReviews> {
+  const [ratings, latest] = await Promise.all([
+    loadRatings(salonId),
+    loadLatest({ salonId }, PANEL_REVIEWS, (name) => name ?? "Klient"),
+  ]);
 
   return { rating: ratings.get(salonId) ?? null, latest };
 }

@@ -9,6 +9,7 @@ const SECTIONS: readonly { href: Route; label: string }[] = [
   { href: "/panel/uslugi", label: "Usługi" },
   { href: "/panel/grafik", label: "Grafik" },
   { href: "/panel/statystyki", label: "Statystyki" },
+  { href: "/panel/opinie", label: "Opinie" },
   { href: "/panel/salon", label: "Salon" },
 ];
 

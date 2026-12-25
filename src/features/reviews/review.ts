@@ -6,11 +6,18 @@ import { isRecord } from "@/lib/parse";
 export const STARS = [1, 2, 3, 4, 5] as const;
 export const LONGEST_REVIEW = 500;
 
+export const READY_REPLIES = [
+  "Dziękujemy za miłe słowa i do zobaczenia!",
+  "Dziękujemy za szczerą opinię. Poprawimy to przed następną wizytą.",
+  "Przepraszamy za tę wizytę. Prosimy o telefon, znajdziemy rozwiązanie.",
+] as const;
+
 export type Stars = (typeof STARS)[number];
 export type Opinion = { stars: Stars; text: string };
+export type AnsweredOpinion = Opinion & { reply: string };
 export type Rating = { average: number; count: number };
 
-export type PublishedReview = Opinion & {
+export type PublishedReview = AnsweredOpinion & {
   id: string;
   author: string;
   date: IsoDate;
@@ -39,6 +46,20 @@ export function parseOpinion(input: unknown): Opinion | null {
   const text = input.text.trim();
 
   return stars && text.length <= LONGEST_REVIEW ? { stars, text } : null;
+}
+
+export function parseReply(input: unknown): string | null {
+  const reply = typeof input === "string" ? input.trim() : "";
+
+  return reply && reply.length <= LONGEST_REVIEW ? reply : null;
+}
+
+export function isReadyReply(reply: string): boolean {
+  return READY_REPLIES.some((ready) => ready === reply);
+}
+
+export function awaitsReply({ text, reply }: AnsweredOpinion): boolean {
+  return text !== "" && reply === "";
 }
 
 export function signReview(name: string | null): string {
