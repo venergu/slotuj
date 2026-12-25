@@ -2,6 +2,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { attachDatabasePool } from "@vercel/functions";
 import { Pool } from "pg";
 import { PrismaClient, type Prisma } from "@/generated/prisma/client";
+import { readDatabaseAddress } from "@/lib/database-address";
 
 export type Source = PrismaClient | Prisma.TransactionClient;
 
@@ -10,7 +11,7 @@ type SavedClient = Pick<PrismaClient, "$disconnect">;
 const globalForDb = globalThis as typeof globalThis & { db?: SavedClient };
 
 function connect(): PrismaClient {
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  const pool = new Pool({ connectionString: readDatabaseAddress(process.env.DATABASE_URL) });
 
   attachDatabasePool(pool);
 

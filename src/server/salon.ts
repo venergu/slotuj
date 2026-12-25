@@ -130,6 +130,16 @@ export async function loadPlan(salonId: string, source: Source = db): Promise<Sa
   return (await loadSalon(salonId, source)).plan;
 }
 
+export async function listPublishedIds(): Promise<string[]> {
+  const rows = await db.salon.findMany({
+    where: PUBLISHED,
+    select: { id: true },
+    orderBy: { id: "asc" },
+  });
+
+  return rows.map(({ id }) => id);
+}
+
 export const findPublishedInfo = cache(async (id: string): Promise<SalonInfo | null> => {
   const row = await db.salon.findUnique({ where: { id, ...PUBLISHED } });
 
