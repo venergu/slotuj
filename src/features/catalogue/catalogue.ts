@@ -2,6 +2,7 @@ import type { IsoDate } from "@/lib/dates";
 import { simplify } from "@/lib/polish";
 import type { TimeRange } from "@/lib/time";
 import { freeSlots, type Availability, type Offer, type Slot } from "../booking/availability";
+import type { Rating } from "../reviews/review";
 import type { Category } from "../salon/category";
 import type { SalonInfo, Service } from "../salon/plan";
 
@@ -9,6 +10,7 @@ export type OfferedService = Pick<Service, "id" | "name" | "price"> & { nearest:
 
 export type SalonCard = {
   salon: SalonInfo;
+  rating: Rating | null;
   services: readonly OfferedService[];
   windows: readonly (readonly boolean[])[];
 };
@@ -54,7 +56,7 @@ function toWindows(slots: readonly Slot[], { frame, days }: Pick<Offer, "frame" 
   );
 }
 
-export function toCard(availability: Availability): SalonCard {
+export function toCard(availability: Availability, rating: Rating | null = null): SalonCard {
   const { salon, services } = availability.offer;
   const offered = services.map((service) => ({
     service,
@@ -63,6 +65,7 @@ export function toCard(availability: Availability): SalonCard {
 
   return {
     salon,
+    rating,
     services: offered.map(({ service: { id, name, price }, slots }) => ({
       id,
       name,

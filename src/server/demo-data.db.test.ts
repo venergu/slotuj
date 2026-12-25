@@ -5,7 +5,9 @@ import { toDate } from "@/lib/dates";
 import { auth } from "./auth";
 import { db } from "./db";
 import { insertSalon, refreshDemo } from "./demo-data";
+import { loadRatings } from "./reviews";
 import { resetSalon, SALON_ID } from "./test-salon";
+import { loadClientVisits } from "./visits";
 
 const OWN_ID = "wlasny-salon";
 const PASSWORD = "haslo-do-demo";
@@ -90,10 +92,41 @@ describe("refreshing the demo", () => {
     });
 
     expect(accounts).toMatchObject([
+      { id: "demo-client", role: "client", salonId: null, shared: true },
       { id: "demo-employee", role: "employee", salonId: SALON_ID, staffId: "kuba" },
       { id: "demo-owner", role: "owner", salonId: SALON_ID, staffId: null },
     ]);
     expect(signedIn.user.id).toBe("demo-owner");
+  });
+
+  it("gives every demo salon reviews and the demo client visits to rate, move and cancel", async () => {
+    await refreshDemo(PASSWORD);
+
+    const ratings = await loadRatings();
+    const visits = await loadClientVisits("demo-client");
+    const past = visits.filter(({ date }) => date < "2027-01-13");
+
+    expect([...ratings.keys()].sort()).toEqual([...DEMO_SALON_IDS].sort());
+    expect([...ratings.values()].every(({ count }) => count >= 6)).toBe(true);
+    expect(past.filter(({ review }) => review)).toHaveLength(1);
+    expect(past.filter(({ review }) => !review)).toHaveLength(2);
+    expect(visits.filter(({ date }) => date > "2027-01-14")).toHaveLength(1);
+  });
+
+  it("cuts the shared client off from visits booked at real salons", async () => {
+    await refreshDemo(PASSWORD);
+    await addOwnSalon();
+
+    const { id } = await db.visit.findFirstOrThrow({ where: { staff: { salonId: OWN_ID } } });
+
+    await db.visit.update({
+      where: { id },
+      data: { clientId: "demo-client", clientEmail: "wiktor@example.com" },
+    });
+    await refreshDemo(PASSWORD);
+    await auth.api.signInEmail({ body: { email: "wiktor@example.com", password: PASSWORD } });
+
+    expect(await db.visit.findUnique({ where: { id } })).toMatchObject({ clientId: null });
   });
 
   it("starts from the web only with the right secret and only where demo is on", async () => {

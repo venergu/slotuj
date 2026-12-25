@@ -26,7 +26,7 @@ test("a guest finds a salon in the catalogue and books a window", async ({ page 
 });
 
 test("the payment screen never asks for a card", async ({ page }) => {
-  await openCalendarOf(page, "Kuba Wrona");
+  await openCalendarOf(page, "Igor Sowa");
   await pickLastWindow(page);
   await goToDeposit(page);
   await expect(page.getByText("Płatność próbna", { exact: true })).toBeVisible();

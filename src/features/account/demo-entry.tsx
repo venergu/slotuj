@@ -7,13 +7,14 @@ import { enterDemo } from "./actions";
 const card =
   "flex min-h-[72px] w-full items-center justify-between gap-4 rounded-lg bg-lamp px-5 py-3 text-left hover:bg-lamp-bright disabled:opacity-60";
 
-const STAFF_ROLES = [
+const ROLES = [
   {
     role: "owner",
     name: "Właścicielka",
     description: "Kalendarz, usługi, grafik i przychody",
   },
   { role: "employee", name: "Pracownik", description: "Własne wizyty na dziś, w telefonie" },
+  { role: "client", name: "Klient", description: "Moje wizyty, przekładanie i opinie" },
 ] as const;
 
 export function DemoEntry() {
@@ -22,7 +23,7 @@ export function DemoEntry() {
   return (
     <>
       <form action={enter} className="flex flex-col gap-3">
-        {STAFF_ROLES.map(({ role, name, description }) => (
+        {ROLES.map(({ role, name, description }) => (
           <button
             key={role}
             type="submit"
@@ -36,7 +37,7 @@ export function DemoEntry() {
         ))}
       </form>
       <Link href="/" className={card}>
-        <RoleCard name="Klient" description="Wybór salonu i rezerwacja z zaliczką" />
+        <RoleCard name="Gość" description="Wybór salonu i rezerwacja bez konta" />
       </Link>
       <p role="status" className="font-semibold text-alarm-ink empty:hidden">
         {problem}

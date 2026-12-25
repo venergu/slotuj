@@ -46,6 +46,7 @@ model Salon {
   services    Service[]
   opening     OpeningDay[]
   users       User[]
+  reviews     Review[]
 
   @@map("salons")
 }
@@ -170,10 +171,24 @@ model Visit {
   refundedAt  DateTime? @map("refunded_at") @db.Timestamptz
   remindedAt  DateTime? @map("reminded_at") @db.Timestamptz
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  review      Review?
 
   @@index([date, staffId])
   @@index([clientId])
   @@map("visits")
+}
+
+model Review {
+  visitId   String   @id @map("visit_id") @db.Uuid
+  visit     Visit    @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  salonId   String   @map("salon_id")
+  salon     Salon    @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  stars     Int
+  text      String   @default("")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([salonId])
+  @@map("reviews")
 }
 
 enum Role {

@@ -41,7 +41,7 @@ export async function signUp(page: Page, { name, email }: Person) {
   await page.getByRole("button", { name: "Zarejestruj się" }).click();
 }
 
-export async function enterDemo(page: Page, role: "Właścicielka" | "Pracownik") {
+export async function enterDemo(page: Page, role: "Właścicielka" | "Pracownik" | "Klient") {
   await page.goto("/demo");
   await page.getByRole("button", { name: role }).click();
 }

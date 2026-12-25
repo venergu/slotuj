@@ -2,6 +2,7 @@ import Link from "next/link";
 import { addDays, formatLongDay, type IsoDate } from "@/lib/dates";
 import { formatTime } from "@/lib/time";
 import type { Slot } from "../booking/availability";
+import { RatingLine } from "../reviews/stars";
 import { CATEGORY_NAME } from "../salon/category";
 import type { FoundSalon } from "./catalogue";
 
@@ -18,7 +19,7 @@ function describeNearest({ date, start }: Slot, today: IsoDate): string {
 
 export function SalonTile({ found, today }: { found: FoundSalon; today: IsoDate }) {
   const { card, services, first } = found;
-  const { salon, windows } = card;
+  const { salon, rating, windows } = card;
   const nearest = first?.nearest;
 
   return (
@@ -49,6 +50,7 @@ export function SalonTile({ found, today }: { found: FoundSalon; today: IsoDate 
           <span className="text-muted">
             {CATEGORY_NAME[salon.category]}, {salon.street}, {salon.city}
           </span>
+          {rating && <RatingLine rating={rating} />}
         </div>
 
         <ul className="flex flex-col gap-1">

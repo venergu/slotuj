@@ -52,7 +52,7 @@ export async function openSalon({ user, values, takesClients }: Opening): Promis
       });
 
       const { count } = await transaction.user.updateMany({
-        where: { id: user.id, role: "client", salonId: null },
+        where: { id: user.id, role: "client", salonId: null, shared: false },
         data: { role: "owner", salonId },
       });
 

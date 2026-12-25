@@ -1,0 +1,81 @@
+"use client";
+
+import { useState } from "react";
+import { buttonClass } from "@/components/button";
+import type { Moment } from "@/lib/clock";
+import { formatLongDay } from "@/lib/dates";
+import { formatTime } from "@/lib/time";
+import type { ClientVisit } from "@/server/visits";
+import { canReview, type Opinion } from "../reviews/review";
+import { ReviewForm } from "../reviews/review-form";
+import { StarRow } from "../reviews/stars";
+
+type PastVisitProps = {
+  visit: ClientVisit;
+  now: Moment;
+  starsOnly: boolean;
+  pending: boolean;
+  problem: string | null;
+  onReview: (opinion: Opinion | null, close: () => void) => void;
+};
+
+function describeStatus({ cancelled, refunded, deposit }: ClientVisit): string {
+  if (!cancelled) return "";
+
+  return refunded ? `Odwołana, zwrócono ${deposit} zł` : "Odwołana";
+}
+
+export function PastVisit(props: PastVisitProps) {
+  const { visit, now, starsOnly, pending, problem, onReview } = props;
+  const [editing, setEditing] = useState(false);
+  const { review, serviceName, staffName, salon, date, start } = visit;
+  const close = () => setEditing(false);
+  const label = `${serviceName}, ${formatLongDay(date)}`;
+
+  return (
+    <li className="flex flex-col border-b border-line-soft py-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <span>
+          <strong>{serviceName}</strong>, {staffName}, {salon.name}
+          <span className="block text-[15px] text-muted">
+            {formatLongDay(date)}, {formatTime(start)}
+          </span>
+          <span className="block text-[15px] text-muted empty:hidden">{describeStatus(visit)}</span>
+        </span>
+        {canReview(visit, now) && !editing && (
+          <span className="flex items-center gap-4">
+            {review && <StarRow stars={review.stars} />}
+            <button
+              type="button"
+              aria-label={review ? `Zmień opinię: ${label}` : `Oceń wizytę: ${label}`}
+              onClick={() => setEditing(true)}
+              className={
+                review
+                  ? "min-h-11 font-semibold underline underline-offset-[3px]"
+                  : buttonClass({ variant: "outline" })
+              }
+            >
+              {review ? "Zmień" : "Oceń wizytę"}
+            </button>
+          </span>
+        )}
+      </div>
+      {review?.text && !editing && (
+        <p className="mt-1 max-w-[60ch] text-pretty break-words whitespace-pre-line">
+          {review.text}
+        </p>
+      )}
+      {editing && (
+        <ReviewForm
+          saved={review}
+          starsOnly={starsOnly}
+          pending={pending}
+          problem={problem}
+          onSave={(opinion) => onReview(opinion, close)}
+          onRemove={() => onReview(null, close)}
+          onClose={close}
+        />
+      )}
+    </li>
+  );
+}

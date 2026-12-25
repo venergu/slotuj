@@ -117,7 +117,7 @@ export async function acceptInvitation(userId: string, token: unknown): Promise<
       if (!member || used.count === 0) throw new Refused(LINK_EXPIRED);
 
       const { count } = await transaction.user.updateMany({
-        where: { id: userId, role: "client", salonId: null },
+        where: { id: userId, role: "client", salonId: null, shared: false },
         data: { role: "employee", salonId: member.salonId, staffId },
       });
 

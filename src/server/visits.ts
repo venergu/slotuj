@@ -12,6 +12,7 @@ import {
 } from "@/features/booking/availability";
 import { normalizeEmail, type BookedBy } from "@/features/booking/contact";
 import type { Visit } from "@/features/calendar/visit";
+import { toStars, type Opinion } from "@/features/reviews/review";
 import type { SalonInfo } from "@/features/salon/plan";
 import type { Prisma } from "@/generated/prisma/client";
 import { clock } from "@/lib/clock";
@@ -45,7 +46,10 @@ function toCondition(filter: VisitFilter): Prisma.VisitWhereInput {
   return { staffId: filter.staffId, date: toDate(filter.date) };
 }
 
-function toVisit(row: Prisma.VisitGetPayload<object>): Visit {
+type VisitRow = Prisma.VisitGetPayload<object>;
+type VisitWithoutContact = Omit<Visit, "client" | "email">;
+
+function withoutContact(row: VisitRow): VisitWithoutContact {
   return {
     id: row.id,
     date: toIsoDate(row.date),
@@ -57,11 +61,17 @@ function toVisit(row: Prisma.VisitGetPayload<object>): Visit {
     serviceName: row.serviceName,
     price: row.price,
     deposit: row.deposit,
-    client: row.clientName ?? "Klient bez nazwiska",
-    email: row.clientEmail,
     depositPaid: row.depositPaid,
     paidByCard: row.depositPaid && row.paymentId !== null,
     finished: row.finishedAt !== null,
+  };
+}
+
+function toVisit(row: VisitRow): Visit {
+  return {
+    ...withoutContact(row),
+    client: row.clientName ?? "Klient bez nazwiska",
+    email: row.clientEmail,
   };
 }
 
@@ -74,26 +84,34 @@ export async function loadVisits(filter: VisitFilter, source: Source = db): Prom
   return rows.map(toVisit);
 }
 
-export type ClientVisit = Visit & {
+export type ClientVisit = VisitWithoutContact & {
   salon: SalonInfo;
   staffName: string;
   cancelled: boolean;
   refunded: boolean;
+  review: Opinion | null;
 };
+
+function toOpinion(row: { stars: number; text: string } | null): Opinion | null {
+  const stars = toStars(row?.stars);
+
+  return row && stars ? { stars, text: row.text } : null;
+}
 
 export async function loadClientVisits(clientId: string): Promise<ClientVisit[]> {
   const rows = await db.visit.findMany({
     where: { heldUntil: null, clientId },
     orderBy: BY_TIME,
-    include: { staff: { include: { salon: true } } },
+    include: { staff: { include: { salon: true } }, review: true },
   });
 
   return rows.map((row) => ({
-    ...toVisit(row),
+    ...withoutContact(row),
     salon: toSalonInfo(row.staff.salon),
     staffName: row.staff.name,
     cancelled: row.cancelledAt !== null,
     refunded: row.refundedAt !== null,
+    review: toOpinion(row.review),
   }));
 }
 

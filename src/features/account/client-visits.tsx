@@ -11,11 +11,17 @@ import { useClock } from "@/lib/use-clock";
 import { useSaved } from "@/lib/use-saved";
 import type { ClientVisit } from "@/server/visits";
 import { isDayAhead, isUpcoming } from "../booking/change-rules";
-import { cancelMyVisit } from "./visit-actions";
+import type { Opinion } from "../reviews/review";
+import { PastVisit } from "./past-visit";
+import { cancelMyVisit, removeMyReview, reviewMyVisit } from "./visit-actions";
 
-type ClientVisitsProps = { visits: readonly ClientVisit[]; now: Moment };
+type ClientVisitsProps = {
+  visits: readonly ClientVisit[];
+  now: Moment;
+  starsOnly: boolean;
+};
 
-export function ClientVisits({ visits, now: loadedAt }: ClientVisitsProps) {
+export function ClientVisits({ visits, now: loadedAt, starsOnly }: ClientVisitsProps) {
   const now = useClock(loadedAt);
   const { data, problem, pending, save } = useSaved(visits);
   const [note, setNote] = useState<string | null>(null);
@@ -40,14 +46,25 @@ export function ClientVisits({ visits, now: loadedAt }: ClientVisitsProps) {
     );
   }
 
+  function review(visit: ClientVisit, opinion: Opinion | null, close: () => void) {
+    setNote(null);
+    save(
+      () => (opinion ? reviewMyVisit(visit.id, opinion) : removeMyReview(visit.id)),
+      () => {
+        close();
+        setNote(opinion ? `Dziękujemy. Opinia jest już na stronie: ${visit.salon.name}.` : "Opinia usunięta.");
+      },
+    );
+  }
+
   return (
     <>
+      <div role="status" className="-mb-6 empty:hidden">
+        {problem && <Notice tone="bad">{problem}</Notice>}
+        {note && !problem && <Notice tone="good">{note}</Notice>}
+      </div>
       <section className="flex flex-col gap-4">
         <h2 className="text-[20px] font-bold">Nadchodzące</h2>
-        <div role="status" className="empty:hidden">
-          {problem && <Notice tone="bad">{problem}</Notice>}
-          {note && !problem && <Notice tone="good">{note}</Notice>}
-        </div>
         {planned.length === 0 ? (
           <p className="text-muted">Nie masz zaplanowanych wizyt.</p>
         ) : (
@@ -70,7 +87,15 @@ export function ClientVisits({ visits, now: loadedAt }: ClientVisitsProps) {
           <h2 className="text-[20px] font-bold">Poprzednie i odwołane</h2>
           <ul className="flex flex-col">
             {past.map((visit) => (
-              <PastVisit key={visit.id} visit={visit} />
+              <PastVisit
+                key={visit.id}
+                visit={visit}
+                now={now}
+                starsOnly={starsOnly}
+                pending={pending}
+                problem={problem}
+                onReview={(opinion, close) => review(visit, opinion, close)}
+              />
             ))}
           </ul>
         </section>
@@ -156,24 +181,4 @@ function describeCancelling(paid: number, isEarly: boolean): string {
   if (isEarly) return `Odwołać? Zwrócimy całą zaliczkę, ${paid} zł.`;
 
   return `Odwołać? Do wizyty zostało mniej niż 24 godziny, więc zaliczka ${paid} zł nie wróci.`;
-}
-
-function describeStatus({ cancelled, refunded, deposit }: ClientVisit): string {
-  if (!cancelled) return "";
-
-  return refunded ? `Odwołana, zwrócono ${deposit} zł` : "Odwołana";
-}
-
-function PastVisit({ visit }: { visit: ClientVisit }) {
-  return (
-    <li className="flex flex-wrap justify-between gap-x-6 gap-y-1 border-b border-line-soft py-3">
-      <span>
-        <strong>{visit.serviceName}</strong>, {visit.staffName}, {visit.salon.name}
-        <span className="block text-[15px] text-muted empty:hidden">{describeStatus(visit)}</span>
-      </span>
-      <span className="text-muted">
-        {formatLongDay(visit.date)}, {formatTime(visit.start)}
-      </span>
-    </li>
-  );
 }

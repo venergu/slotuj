@@ -14,6 +14,7 @@ export type Client = {
   name: string;
   email: string;
   emailVerified: boolean;
+  shared: boolean;
 };
 
 export const getUser = cache(async (): Promise<Owner | Employee | Client | null> => {
@@ -26,7 +27,7 @@ export const getUser = cache(async (): Promise<Owner | Employee | Client | null>
 
   const { id, name, email, emailVerified, role, salonId, staffId, shared } = session.user;
 
-  if (role === "client") return { role, id, name, email, emailVerified };
+  if (role === "client") return { role, id, name, email, emailVerified, shared };
 
   if (!salonId) return null;
   if (role === "owner") return { role, id, name, salonId, shared };

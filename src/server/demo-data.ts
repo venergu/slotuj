@@ -4,10 +4,10 @@ import { DEMO_SALON_IDS, demoSalons, type DemoSalon } from "@/data/demo-salons";
 import { DAY_KINDS } from "@/data/salon";
 import { clock } from "@/lib/clock";
 import { toDate } from "@/lib/dates";
-import type { StaffRole } from "@/lib/roles";
+import type { Role } from "@/lib/roles";
 import { db, type Source } from "./db";
 
-const ROLES: readonly StaffRole[] = ["owner", "employee"];
+const ROLES: readonly Role[] = ["owner", "employee", "client"];
 const LONGEST_REFRESH = 120_000;
 
 async function removeDemoSalons(source: Source): Promise<void> {
@@ -70,8 +70,11 @@ export async function insertSalon(
       to: toDate(to),
     })),
   });
+  const saved = visits.map((visit) => ({ ...visit, id: crypto.randomUUID() }));
+
   await source.visit.createMany({
-    data: visits.map((visit) => ({
+    data: saved.map((visit) => ({
+      id: visit.id,
       date: toDate(visit.date),
       staffId: visit.staffId,
       serviceId: visit.serviceId,
@@ -82,12 +85,16 @@ export async function insertSalon(
       startMinute: visit.start,
       endMinute: visit.end,
       clientName: visit.client,
+      clientEmail: visit.email,
       depositPaid: visit.depositPaid,
     })),
   });
+  await source.review.createMany({
+    data: saved.flatMap(({ id, review }) => (review ? [{ visitId: id, salonId, ...review }] : [])),
+  });
 }
 
-async function saveAccount(source: Source, role: StaffRole, password: string): Promise<void> {
+async function saveAccount(source: Source, role: Role, password: string): Promise<void> {
   const { email, name, salonId, staffId } = DEMO_ACCOUNTS[role];
   const id = `demo-${role}`;
   const user = { name, email, role, salonId, staffId, emailVerified: true, shared: true };
@@ -97,6 +104,17 @@ async function saveAccount(source: Source, role: StaffRole, password: string): P
     where: { id },
     create: { id, accountId: id, userId: id, providerId: "credential", password },
     update: { password },
+  });
+}
+
+async function linkClientVisits(source: Source): Promise<void> {
+  const ofDemo = { salonId: { in: DEMO_SALON_IDS } };
+  const clientId = "demo-client";
+
+  await source.visit.updateMany({ where: { clientId }, data: { clientId: null } });
+  await source.visit.updateMany({
+    where: { clientEmail: DEMO_ACCOUNTS.client.email, staff: ofDemo },
+    data: { clientId },
   });
 }
 
@@ -110,7 +128,11 @@ export async function refreshDemo(password: string | undefined): Promise<number>
 
       for (const salon of salons) await insertSalon(salon, transaction);
 
-      if (hashed) for (const role of ROLES) await saveAccount(transaction, role, hashed);
+      if (!hashed) return;
+
+      for (const role of ROLES) await saveAccount(transaction, role, hashed);
+
+      await linkClientVisits(transaction);
     },
     { timeout: LONGEST_REFRESH },
   );

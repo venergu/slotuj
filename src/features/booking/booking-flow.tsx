@@ -3,6 +3,9 @@
 import Link from "next/link";
 import type { Dispatch } from "react";
 import { CATEGORY_NAME } from "../salon/category";
+import type { Rating, SalonReviews } from "../reviews/review";
+import { REVIEWS_ID, SalonReviewsSection } from "../reviews/salon-reviews";
+import { RatingLine } from "../reviews/stars";
 import type { SalonInfo } from "../salon/plan";
 import { AllSalonsLink, headerLink } from "./all-salons-link";
 import type { Availability, Slot } from "./availability";
@@ -27,6 +30,7 @@ export type BookingSetup = { signedIn: boolean; emailsOn: boolean };
 
 type BookingFlowProps = {
   availability: Availability;
+  reviews: SalonReviews;
   setup: BookingSetup;
   contact: Contact;
   wantedServiceId?: string;
@@ -34,7 +38,7 @@ type BookingFlowProps = {
 };
 
 export function BookingFlow(props: BookingFlowProps) {
-  const { availability, setup, contact, wantedServiceId, rivalWaiting = false } = props;
+  const { availability, reviews, setup, contact, wantedServiceId, rivalWaiting = false } = props;
   const { salon, services } = availability.offer;
   const wanted = services.find(({ id }) => id === wantedServiceId);
   const service = wanted ?? services[0];
@@ -42,7 +46,7 @@ export function BookingFlow(props: BookingFlowProps) {
   if (!service) {
     return (
       <>
-        <SalonHeader salon={salon} />
+        <SalonHeader salon={salon} rating={reviews.rating} />
         <main className="mx-auto max-w-[1200px] px-5 py-10 md:px-6">
           <h1 className="display text-[38px] leading-none tracking-[-0.03em] md:hidden">
             {salon.name}
@@ -53,6 +57,7 @@ export function BookingFlow(props: BookingFlowProps) {
           <AllSalonsLink />
         </main>
         <SalonDetails {...availability.offer} />
+        <SalonReviewsSection {...reviews} />
       </>
     );
   }
@@ -60,6 +65,7 @@ export function BookingFlow(props: BookingFlowProps) {
   return (
     <OpenBooking
       start={{ availability, service, contact, showNearest: wanted !== undefined }}
+      reviews={reviews}
       setup={setup}
       rivalWaiting={rivalWaiting}
     />
@@ -68,16 +74,17 @@ export function BookingFlow(props: BookingFlowProps) {
 
 type OpenBookingProps = {
   start: BookingStart;
+  reviews: SalonReviews;
   setup: BookingSetup;
   rivalWaiting: boolean;
 };
 
-function OpenBooking({ start, setup, rivalWaiting }: OpenBookingProps) {
+function OpenBooking({ start, reviews, setup, rivalWaiting }: OpenBookingProps) {
   const booking = useBooking({ start, rivalWaiting });
 
   return (
     <>
-      <SalonHeader salon={booking.state.offer.salon} />
+      <SalonHeader salon={booking.state.offer.salon} rating={reviews.rating} />
       {booking.problem && booking.state.step.kind !== "paying" && (
         <p
           role="alert"
@@ -86,17 +93,18 @@ function OpenBooking({ start, setup, rivalWaiting }: OpenBookingProps) {
           {booking.problem}
         </p>
       )}
-      <CurrentStep booking={booking} setup={setup} />
+      <CurrentStep booking={booking} reviews={reviews} setup={setup} />
     </>
   );
 }
 
 type CurrentStepProps = {
   booking: ReturnType<typeof useBooking>;
+  reviews: SalonReviews;
   setup: BookingSetup;
 };
 
-function CurrentStep({ booking, setup }: CurrentStepProps) {
+function CurrentStep({ booking, reviews, setup }: CurrentStepProps) {
   const { state, dispatch, pending, problem, reserve, release, pay } = booking;
   const { step } = state;
 
@@ -135,6 +143,7 @@ function CurrentStep({ booking, setup }: CurrentStepProps) {
           <PhoneChooser {...chooser} />
           <DesktopChooser {...chooser} />
           <SalonDetails {...state.offer} />
+          <SalonReviewsSection {...reviews} />
         </>
       );
     }
@@ -146,7 +155,7 @@ function CurrentStep({ booking, setup }: CurrentStepProps) {
   }
 }
 
-function SalonHeader({ salon }: { salon: SalonInfo }) {
+function SalonHeader({ salon, rating }: { salon: SalonInfo; rating: Rating | null }) {
   return (
     <header className="mx-auto hidden max-w-[1200px] flex-wrap items-center justify-between gap-x-8 gap-y-3 px-6 py-5 md:flex">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -154,6 +163,11 @@ function SalonHeader({ salon }: { salon: SalonInfo }) {
         <span className="text-muted">
           {CATEGORY_NAME[salon.category]}, {salon.street}, {salon.city}
         </span>
+        {rating && (
+          <a href={`#${REVIEWS_ID}`} className="hover:underline">
+            <RatingLine rating={rating} />
+          </a>
+        )}
       </div>
       <div className="flex gap-6">
         <AllSalonsLink />

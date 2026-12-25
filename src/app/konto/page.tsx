@@ -16,6 +16,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/konto">)
       email={client.email}
       needsCheck={!client.emailVerified && canSendEmails()}
       linkFailed={error !== undefined}
+      shared={client.shared}
       hasPassword={await hasPassword(client.id)}
       visits={await loadClientVisits(client.id)}
       now={clock()}

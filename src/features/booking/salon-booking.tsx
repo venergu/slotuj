@@ -1,6 +1,7 @@
 import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { canSendEmails, sendsRealEmails } from "@/server/email";
+import { loadSalonReviews } from "@/server/reviews";
 import { getClient } from "@/server/session";
 import { findAvailability } from "@/server/visits";
 import { BookingFlow } from "./booking-flow";
@@ -17,7 +18,11 @@ export async function SalonBooking(props: SalonBookingProps) {
 
   await io();
 
-  const [availability, client] = await Promise.all([findAvailability(salonId), getClient()]);
+  const [availability, client, reviews] = await Promise.all([
+    findAvailability(salonId),
+    getClient(),
+    loadSalonReviews(salonId),
+  ]);
 
   if (!availability) notFound();
 
@@ -27,6 +32,7 @@ export async function SalonBooking(props: SalonBookingProps) {
     <BookingFlow
       key={wantedServiceId}
       availability={availability}
+      reviews={reviews}
       setup={{ signedIn: client !== null, emailsOn: canSendEmails() }}
       contact={client ? { name: client.name, email: client.email } : guest}
       wantedServiceId={wantedServiceId}

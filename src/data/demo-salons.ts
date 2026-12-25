@@ -9,12 +9,14 @@ import {
   type Service,
   type TeamMember,
 } from "@/features/salon/plan";
-import type { IsoDate } from "@/lib/dates";
+import { addDays, mondayOf, type IsoDate } from "@/lib/dates";
 import { seededRandom } from "@/lib/seeded-random";
 import { overlaps, type TimeRange } from "@/lib/time";
 import { BRZYTWA, BRZYTWA_PLAN } from "./brzytwa";
+import { DEMO_ACCOUNTS } from "./demo-accounts";
 import { demoHistory } from "./demo-history";
 import { demoLeaves } from "./demo-plan";
+import { withReviews, type DemoVisit } from "./demo-reviews";
 import { demoDays, demoVisits } from "./demo-visits";
 import type { OpeningHours } from "./salon";
 
@@ -22,7 +24,7 @@ export type DemoSalon = {
   info: SalonInfo;
   plan: SalonPlan;
   leaves: readonly DaysOff[];
-  visits: readonly Omit<Visit, "id">[];
+  visits: readonly DemoVisit[];
 };
 
 type Hours = readonly [from: number, to: number];
@@ -60,6 +62,9 @@ type Blueprint = {
 const DAYS_IN_WEEK = [0, 1, 2, 3, 4, 5, 6];
 const PAUSE_LENGTH = 30;
 const STEP = 15;
+const PAST_VISITS = 14;
+const DAYS_BETWEEN = 3;
+const REVIEW_EVERY = 9;
 
 const BLUEPRINTS: readonly Blueprint[] = [
   {
@@ -357,6 +362,18 @@ function fillShift({ plan, member, date, busyness }: FillQuery, seed: number) {
   return visits;
 }
 
+function pastVisits(plan: SalonPlan, today: IsoDate, seed: number): DemoVisit[] {
+  const monday = mondayOf(today);
+
+  return Array.from({ length: PAST_VISITS }, (_, index) => {
+    const date = addDays(monday, (index - PAST_VISITS) * DAYS_BETWEEN);
+    const working = plan.team.filter(({ id }) => shiftOn(plan, id, date));
+    const member = working[index % Math.max(1, working.length)];
+
+    return member ? fillShift({ plan, member, date, busyness: 1 }, seed + index).slice(0, 1) : [];
+  }).flat();
+}
+
 function toDemoSalon(blueprint: Blueprint, salonIndex: number, today: IsoDate): DemoSalon {
   const { id, name, category, street, city, about, busyness } = blueprint;
   const plan = toPlan(blueprint);
@@ -370,21 +387,64 @@ function toDemoSalon(blueprint: Blueprint, salonIndex: number, today: IsoDate): 
     ),
   );
 
-  return { info: { id, name, category, street, city, about }, plan, leaves: [], visits };
+  const past = withReviews(pastVisits(plan, today, 10_000 * (salonIndex + 1) + 5_000), {
+    category,
+    salonIndex: salonIndex + 1,
+    every: 1,
+  });
+
+  return {
+    info: { id, name, category, street, city, about },
+    plan,
+    leaves: [],
+    visits: [...past, ...visits],
+  };
 }
 
 export const DEMO_SALON_IDS = [BRZYTWA.id, ...BLUEPRINTS.map(({ id }) => id)];
 
+const { name: CLIENT_NAME, email: CLIENT_EMAIL } = DEMO_ACCOUNTS.client;
+const MASSAGE_ID = "spokojne-dlonie";
+
+function giveToClient(visits: readonly DemoVisit[], chosen: readonly (DemoVisit | undefined)[]) {
+  return visits.map((visit) =>
+    chosen.includes(visit) ? { ...visit, client: CLIENT_NAME, email: CLIENT_EMAIL } : visit,
+  );
+}
+
+function withClientVisits(salon: DemoSalon, today: IsoDate): DemoSalon {
+  const { info, visits } = salon;
+  const past = visits.filter(({ date }) => date < mondayOf(today));
+  const lastWithout = past.findLast(({ review }) => !review);
+  const lastWith = past.findLast(({ review }) => review?.text);
+  const ahead = visits.find(({ date }) => date > addDays(today, 1));
+
+  if (info.id === BRZYTWA.id) {
+    return { ...salon, visits: giveToClient(visits, [lastWithout, lastWith]) };
+  }
+
+  return info.id === MASSAGE_ID
+    ? { ...salon, visits: giveToClient(visits, [lastWithout, ahead]) }
+    : salon;
+}
+
 export function demoSalons(today: IsoDate): DemoSalon[] {
   const history = demoHistory(today);
+  const reviewed = withReviews(history.visits, {
+    category: BRZYTWA.category,
+    salonIndex: 0,
+    every: REVIEW_EVERY,
+  });
 
-  return [
+  const salons: DemoSalon[] = [
     {
       info: BRZYTWA,
       plan: { ...BRZYTWA_PLAN, shiftChanges: history.shiftChanges },
       leaves: demoLeaves(today),
-      visits: [...history.visits, ...demoVisits(today)],
+      visits: [...reviewed, ...demoVisits(today)],
     },
     ...BLUEPRINTS.map((blueprint, index) => toDemoSalon(blueprint, index, today)),
   ];
+
+  return salons.map((salon) => withClientVisits(salon, today));
 }

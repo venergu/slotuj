@@ -26,6 +26,10 @@ export function countSalons(count: number): string {
   return `${count} ${plural(count, { one: "salon", few: "salony", many: "salonów" })}`;
 }
 
+export function countOpinions(count: number): string {
+  return `${count} ${plural(count, { one: "opinia", few: "opinie", many: "opinii" })}`;
+}
+
 export function formatAmount(amount: number): string {
   return String(amount).replace(/\B(?=(\d{3})+$)/g, "\u00a0");
 }

@@ -4,7 +4,7 @@
 
 One place to book a barber, a hairdresser, a beautician, nails or a massage. Clients search the salons, pick a lit window in a building facade, pay a deposit and get a confirmation. The owner of a salon sees the whole day and drags visits between people and hours.
 
-**[Try it at slotuj.vercel.app](https://slotuj.vercel.app)**, as a client or, through [the demo](https://slotuj.vercel.app/demo), as a salon owner or an employee. Nothing there costs money, and the demo salons start fresh every night.
+**[Try it at slotuj.vercel.app](https://slotuj.vercel.app)**, as a client or, through [the demo](https://slotuj.vercel.app/demo), as a salon owner, an employee or a client with past visits. Nothing there costs money, and the demo salons start fresh every night.
 
 Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10 minutes, and a paid visit shows up in the owner's calendar. When two people pick the same slot at the same moment, a PostgreSQL exclusion constraint lets only one of them in. Services, shifts, opening hours and leave are saved too, and they decide which slots clients see. The deposit is a trial payment through Stripe in test mode, and the site never asks for a card. The statistics are counted from the saved visits. Emails go out through Resend, or land in a local folder when there is no key.
 
@@ -21,11 +21,11 @@ Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10
 | `/` | Catalogue: search by service, salon or street, filter by kind and city |
 | `/salon/[salon]` | Booking in one salon: service, person, slot, deposit, confirmation |
 | `/salon/[salon]/zajety-termin` | The same booking, but someone else takes the slot first |
-| `/demo` | Demo entry with three roles |
+| `/demo` | Demo entry with three roles, or as a guest |
 | `/rejestracja`, `/logowanie` | Creating a client account and signing in |
 | `/zaloz-salon` | Opening your own salon |
 | `/zaproszenie/[token]` | Joining a salon as an employee |
-| `/konto` | A client's visits, cancelling them, and the password |
+| `/konto` | A client's visits, cancelling them, reviews, and the password |
 | `/konto/przeloz/[visit]` | Moving a visit to another slot or person |
 | `/moj-dzien` | An employee's day, made for a phone |
 | `/moj-dzien/grafik` | Their shifts for this week and the next |
@@ -100,7 +100,7 @@ A client sees visits booked while signed in. After confirming the email address,
 
 A forgotten password is changed with a link that works once, for an hour, and signs out every device. The form answers the same whether the address has an account or not. Shared staff accounts never get such a link.
 
-The seed creates two demo accounts, `olga@example.com` (owner) and `kuba@example.com` (employee), with the password from `DEMO_PASSWORD`. Both work at Zakład Brzytwa. The demo buttons at `/demo` sign in to them. Anyone can use those buttons, so their passwords and the public details of their salon cannot be changed. Leave `DEMO_PASSWORD` empty and skip the seed when the data is real.
+The seed creates three demo accounts, `olga@example.com` (owner), `kuba@example.com` (employee) and `wiktor@example.com` (client), with the password from `DEMO_PASSWORD`. Olga and Kuba work at Zakład Brzytwa, and Wiktor has past visits to rate and one ahead to move or cancel. The demo buttons at `/demo` sign in to them. Anyone can use those buttons, so their passwords and the public details of their salon cannot be changed. Leave `DEMO_PASSWORD` empty and skip the seed when the data is real.
 
 ### Google
 
@@ -150,6 +150,15 @@ A signed-in client can cancel a visit until it starts, and move it until 24 hour
 - The refund goes first. If Stripe refuses it, the visit stays, so a client never loses both the visit and the money. Trying again never refunds twice.
 - Cancelled visits stay in the database, but they no longer block the slot: the exclusion constraint skips them.
 
+## Reviews
+
+A signed-in client can rate a visit with one to five stars and a few words once it ends, or earlier when the salon marks it as finished. There is one review for one visit, and only its author can change or remove it.
+
+- Only a booked visit can be rated, so every rating comes from someone who had a visit there. The visit's id is the primary key of the review, so a double click cannot add a second one.
+- The page shows the first name and an initial, never the surname or the email.
+- A salon cannot get rid of a bad rating by cancelling the visit afterwards.
+- The shared demo account can leave only stars, so nobody can publish text from it.
+
 ## Stripe webhook
 
 The webhook lives at `/api/stripe/webhook` and needs `STRIPE_WEBHOOK_SECRET`. To try it on your computer, use the Stripe CLI, which prints that secret:
@@ -170,7 +179,7 @@ npm run lint
 
 `npm run test:db` runs against a separate database, `slotuj_test`.
 
-`npm run test:e2e` builds the app, starts it on port 3100 with its own database, `slotuj_test_e2e`, and clicks through it in Chrome, which has to be installed. It books as a guest on a computer and on a phone, lets two people fight for one slot, cancels a visit with a refund, and takes a new salon from opening to its first employee. Payments are the mock-up there and no email is sent.
+`npm run test:e2e` builds the app, starts it on port 3100 with its own database, `slotuj_test_e2e`, and clicks through it in Chrome, which has to be installed. It books as a guest on a computer and on a phone, lets two people fight for one slot, cancels a visit with a refund, and takes a new salon from opening to its first employee, and rates a past visit. Payments are the mock-up there and no email is sent.
 
 GitHub runs all of this after every push to `main`.
 
@@ -182,7 +191,7 @@ src/
 ├── components/  shared interface parts
 ├── data/        demo salons: services, teams, shifts
 ├── emails/      email templates
-├── features/    catalogue, booking, calendar, salon, services, schedule, stats, my-day
+├── features/    catalogue, booking, reviews, calendar, salon, services, schedule, stats, my-day
 ├── lib/         dates, time ranges, free start times, Polish plurals
 └── server/      database access
 
@@ -198,6 +207,7 @@ Checking visits and saving a shift are two steps, so `server/salon-lock.ts` keep
 
 ## Next
 
+- Answers from the salon under reviews
 - Paying deposits out to salons
 
 ## Stack
