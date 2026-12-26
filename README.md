@@ -113,6 +113,15 @@ http://localhost:3000/api/auth/callback/google
 
 Without the keys the button says that Google is not connected. A Google account joins an existing one with the same email only when that email was confirmed before, so nobody can sign up with someone else's address and wait for them. Otherwise the person signs in with the password first and confirms the address. Google tokens are stored encrypted.
 
+## Limits
+
+Guests book without an account, so one person could hold every window of a salon. One visitor can hold 5 slots at a time and make 20 bookings in an hour.
+
+- A visitor is recognized by the network address, saved only as a keyed hash (HMAC) next to the visit and removed after a day.
+- Requests of one visitor are counted under an advisory lock, so sending many at once does not get around the limit.
+- The address comes from `x-forwarded-for`, which Vercel overwrites. Another host has to do the same.
+- Every page is sent with headers that forbid putting it in a frame on another site.
+
 ## Payments
 
 This is a showcase, so nobody can pay with a real card here. No page has a card field, and no payment script runs in the browser.

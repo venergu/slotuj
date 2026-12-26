@@ -20,6 +20,7 @@ import { toDate, toIsoDate, type IsoDate } from "@/lib/dates";
 import { db, type Source } from "./db";
 import { findSalon, toSalonInfo } from "./salon";
 import { whileBooking } from "./salon-lock";
+import { takesTooMuch } from "./visitor";
 
 const BY_TIME: Prisma.VisitOrderByWithRelationInput[] = [{ date: "asc" }, { startMinute: "asc" }];
 
@@ -27,7 +28,8 @@ export const BOOKED = { heldUntil: null, cancelledAt: null } as const;
 
 export type HoldResult =
   | { kind: "held"; visitId: string; reservation: Reservation }
-  | { kind: "taken"; availability: Availability };
+  | { kind: "taken"; availability: Availability }
+  | { kind: "tooMany" };
 
 type VisitFilter =
   | { salonId: string; from?: IsoDate; before?: IsoDate }
@@ -171,7 +173,13 @@ export async function removeExpiredHolds(): Promise<void> {
   await db.visit.deleteMany({ where: { heldUntil: { lte: new Date() } } });
 }
 
-async function tryHold(source: Source, request: SlotRequest): Promise<HoldResult | null> {
+async function tryHold(
+  source: Prisma.TransactionClient,
+  request: SlotRequest,
+  visitor: string | null,
+): Promise<HoldResult | null> {
+  if (visitor && (await takesTooMuch(source, visitor))) return { kind: "tooMany" };
+
   const { salonId, serviceId, staffChoice, slot } = request;
   const availability = await loadAvailability(salonId, source);
   const service = availability.offer.services.find(({ id }) => id === serviceId);
@@ -192,6 +200,7 @@ async function tryHold(source: Source, request: SlotRequest): Promise<HoldResult
         startMinute: slot.start,
         endMinute: slot.start + service.minutes,
         heldUntil: new Date(Date.now() + HOLD_MINUTES * 60_000),
+        visitor,
       },
     ],
     select: { id: true },
@@ -205,12 +214,17 @@ async function tryHold(source: Source, request: SlotRequest): Promise<HoldResult
   return { kind: "held", visitId: saved.id, reservation };
 }
 
-export async function holdSlot(request: SlotRequest): Promise<HoldResult> {
+export async function holdSlot(
+  request: SlotRequest,
+  visitor: string | null = null,
+): Promise<HoldResult> {
   await removeExpiredHolds();
 
-  const result = await whileBooking(request.salonId, (transaction) => tryHold(transaction, request));
+  const result = await whileBooking(request.salonId, (transaction) =>
+    tryHold(transaction, request, visitor),
+  );
 
-  return result ?? holdSlot(request);
+  return result ?? holdSlot(request, visitor);
 }
 
 export async function confirmHold(

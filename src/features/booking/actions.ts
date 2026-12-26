@@ -3,6 +3,7 @@
 import { isShortText, isUuid } from "@/lib/parse";
 import { bookVisit, releaseUnpaid, type BookingOutcome } from "@/server/payments";
 import { getClient } from "@/server/session";
+import { getVisitor } from "@/server/visitor";
 import { holdSlot, loadAvailability, type HoldResult } from "@/server/visits";
 import type { Availability } from "./availability";
 import { findContactProblem, type BookedBy, type Contact } from "./contact";
@@ -25,7 +26,7 @@ export async function reserveSlot(input: unknown): Promise<HoldResult> {
 
   if (!request) throw new Error("Wrong slot request.");
 
-  return holdSlot(request);
+  return holdSlot(request, await getVisitor());
 }
 
 export async function finishBooking(visitId: unknown, contact: Contact): Promise<BookingOutcome> {

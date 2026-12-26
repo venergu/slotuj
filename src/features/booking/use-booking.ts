@@ -8,6 +8,9 @@ const EXPIRED = "Rezerwacja wygasła, zanim doszła zaliczka. Wybierz okienko je
 const REFUNDED = "Termin przepadł, zanim doszła płatność. Próbna zaliczka została zwrócona.";
 const NOT_PAID = "Próbna płatność nie przeszła. Spróbuj jeszcze raz.";
 
+const TOO_MANY =
+  "Trzymasz już kilka okienek albo masz dużo nowych rezerwacji. Dokończ którąś albo spróbuj później.";
+
 type BookingOptions = { start: BookingStart; rivalWaiting: boolean };
 
 export function useBooking({ start, rivalWaiting }: BookingOptions) {
@@ -55,6 +58,11 @@ export function useBooking({ start, rivalWaiting }: BookingOptions) {
 
     send(async () => {
       const result = await reserveSlot({ salonId, serviceId: service.id, staffChoice, slot });
+
+      if (result.kind === "tooMany") {
+        setProblem(TOO_MANY);
+        return;
+      }
 
       if (result.kind === "taken") {
         dispatch({ type: "slotLost", slot, availability: result.availability });

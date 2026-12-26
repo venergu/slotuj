@@ -181,11 +181,13 @@ model Visit {
   cancelledAt DateTime? @map("cancelled_at") @db.Timestamptz
   refundedAt  DateTime? @map("refunded_at") @db.Timestamptz
   remindedAt  DateTime? @map("reminded_at") @db.Timestamptz
+  visitor     String?
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
   review      Review?
 
   @@index([date, staffId])
   @@index([clientId])
+  @@index([visitor])
   @@map("visits")
 }
 

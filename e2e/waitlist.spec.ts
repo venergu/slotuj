@@ -40,3 +40,10 @@ test("a client waits for a full part of a day and gives it up", async ({ page })
   await mine.getByRole("button", { name: /^Nie czekam/ }).click();
   await expect(mine).toHaveCount(0);
 });
+
+test("pages cannot be put in a frame on another site", async ({ request }) => {
+  const headers = (await request.get("/")).headers();
+
+  expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+  expect(headers["x-content-type-options"]).toBe("nosniff");
+});
