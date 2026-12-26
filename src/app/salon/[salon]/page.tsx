@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { SalonBooking } from "@/features/booking/salon-booking";
-import { parseWantedSlot } from "@/features/booking/slot-request";
+import { parseWanted } from "@/features/booking/slot-request";
 import { findPublishedInfo } from "@/server/salon";
 
 export async function generateMetadata({ params }: PageProps<"/salon/[salon]">): Promise<Metadata> {
@@ -16,7 +16,7 @@ export default async function SalonPage({ params, searchParams }: PageProps<"/sa
     <SalonBooking
       salonId={salon}
       wantedServiceId={typeof query.usluga === "string" ? query.usluga : undefined}
-      readWantedSlot={() => parseWantedSlot(query)}
+      readWanted={() => parseWanted(query)}
     />
   );
 }

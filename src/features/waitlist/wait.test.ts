@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { BRZYTWA, BRZYTWA_PLAN } from "@/data/brzytwa";
 import { clock } from "@/lib/clock";
-import { buildOffer, type Query, type StaffTime } from "../booking/availability";
+import { buildOffer, freeSlots, type Query, type StaffTime } from "../booking/availability";
 import { initialBooking } from "../booking/booking-state";
 import { NO_CONTACT } from "../booking/contact";
-import { parseWantedSlot } from "../booking/slot-request";
+import { parseWanted } from "../booking/slot-request";
 import { firstFull, outlook, parseWish, slotPath, type MyWait } from "./wait";
 
 const TODAY = "2027-01-13";
@@ -86,7 +86,7 @@ describe("the link to a freed slot", () => {
     service,
     showNearest: true,
     contact: NO_CONTACT,
-    wantedSlot: parseWantedSlot(params),
+    wanted: parseWanted(params),
   };
 
   it("opens the salon with that person and hour chosen", () => {
@@ -103,7 +103,27 @@ describe("the link to a freed slot", () => {
   });
 
   it("ignores a broken hour", () => {
-    expect(parseWantedSlot({ ...params, godzina: "17" })).toBeUndefined();
-    expect(parseWantedSlot({ ...params, dzien: "jutro" })).toBeUndefined();
+    expect(parseWanted({ ...params, godzina: "17" }).slot).toBeNull();
+    expect(parseWanted({ ...params, dzien: "jutro" }).slot).toBeNull();
+  });
+
+  it("offers anyone when that person has left the salon", () => {
+    const wanted = parseWanted({ osoba: "dawny-pracownik" });
+    const availability = { offer, busy: [] };
+
+    expect(initialBooking({ ...start, wanted, availability }).staffChoice).toBe("any");
+  });
+
+  it("opens the nearest free hour of a person when no hour is given", () => {
+    const wanted = parseWanted({ osoba: "marta" });
+    const query = { offer, busy: [], service, staffChoice: "marta" };
+    const { staffChoice, step } = initialBooking({
+      ...start,
+      wanted,
+      availability: { offer, busy: [] },
+    });
+
+    expect(staffChoice).toBe("marta");
+    expect(step).toEqual({ kind: "choosing", slot: freeSlots(query)[0] });
   });
 });

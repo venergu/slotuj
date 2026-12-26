@@ -1,5 +1,7 @@
 "use client";
 
+import type { Route } from "next";
+import Link from "next/link";
 import { useState } from "react";
 import { buttonClass } from "@/components/button";
 import type { Moment } from "@/lib/clock";
@@ -26,6 +28,12 @@ function describeStatus({ cancelled, refunded, deposit }: ClientVisit): string {
   return refunded ? `Odwołana, zwrócono ${deposit} zł` : "Odwołana";
 }
 
+function repeatPath({ salon, serviceId, staffId }: ClientVisit): Route {
+  const query = new URLSearchParams({ usluga: serviceId, osoba: staffId });
+
+  return `/salon/${salon.id}?${query}` as Route;
+}
+
 export function PastVisit(props: PastVisitProps) {
   const { visit, now, starsOnly, pending, problem, onReview } = props;
   const [editing, setEditing] = useState(false);
@@ -43,21 +51,32 @@ export function PastVisit(props: PastVisitProps) {
           </span>
           <span className="block text-[15px] text-muted empty:hidden">{describeStatus(visit)}</span>
         </span>
-        {canReview(visit, now) && !editing && (
-          <span className="flex items-center gap-4">
+        {!editing && (
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {review && <StarRow stars={review.stars} />}
-            <button
-              type="button"
-              aria-label={review ? `Zmień opinię: ${label}` : `Oceń wizytę: ${label}`}
-              onClick={() => setEditing(true)}
-              className={
-                review
-                  ? "min-h-11 font-semibold underline underline-offset-[3px]"
-                  : buttonClass({ variant: "outline" })
-              }
-            >
-              {review ? "Zmień" : "Oceń wizytę"}
-            </button>
+            {canReview(visit, now) && (
+              <button
+                type="button"
+                aria-label={review ? `Zmień opinię: ${label}` : `Oceń wizytę: ${label}`}
+                onClick={() => setEditing(true)}
+                className={
+                  review
+                    ? "min-h-11 font-semibold underline underline-offset-[3px]"
+                    : buttonClass({ variant: "outline" })
+                }
+              >
+                {review ? "Zmień" : "Oceń wizytę"}
+              </button>
+            )}
+            {visit.repeatable && (
+              <Link
+                href={repeatPath(visit)}
+                aria-label={`Umów ponownie: ${label}`}
+                className="inline-flex min-h-11 items-center font-semibold underline underline-offset-[3px]"
+              >
+                Umów ponownie
+              </Link>
+            )}
           </span>
         )}
       </div>

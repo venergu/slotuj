@@ -41,6 +41,20 @@ test("a client waits for a full part of a day and gives it up", async ({ page })
   await expect(mine).toHaveCount(0);
 });
 
+test("a client books the same service again from a past visit", async ({ page }) => {
+  await enterDemo(page, "Klient");
+  await page.getByRole("link", { name: /^Umów ponownie: Golenie brzytwą/ }).first().click();
+  await expect(page).toHaveURL(/\/salon\/zaklad-brzytwa\?usluga=/);
+  await expect(page.getByRole("button", { name: /^Golenie brzytwą/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByRole("button", { name: "Marta Lis" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
 test("pages cannot be put in a frame on another site", async ({ request }) => {
   const headers = (await request.get("/")).headers();
 

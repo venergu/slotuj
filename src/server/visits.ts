@@ -92,6 +92,7 @@ export type ClientVisit = VisitWithoutContact & {
   cancelled: boolean;
   refunded: boolean;
   review: AnsweredOpinion | null;
+  repeatable: boolean;
 };
 
 function toOpinion(
@@ -106,7 +107,7 @@ export async function loadClientVisits(clientId: string): Promise<ClientVisit[]>
   const rows = await db.visit.findMany({
     where: { heldUntil: null, clientId },
     orderBy: BY_TIME,
-    include: { staff: { include: { salon: true } }, review: true },
+    include: { staff: { include: { salon: true } }, service: true, review: true },
   });
 
   return rows.map((row) => ({
@@ -116,6 +117,8 @@ export async function loadClientVisits(clientId: string): Promise<ClientVisit[]>
     cancelled: row.cancelledAt !== null,
     refunded: row.refundedAt !== null,
     review: toOpinion(row.review),
+    repeatable:
+      row.service.online && !row.service.archivedAt && row.staff.salon.publishedAt !== null,
   }));
 }
 

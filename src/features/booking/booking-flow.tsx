@@ -9,7 +9,7 @@ import { RatingLine } from "../reviews/stars";
 import type { SalonInfo } from "../salon/plan";
 import { AllSalonsLink, headerLink } from "./all-salons-link";
 import { WaitPanel, type WaitNews } from "../waitlist/wait-panel";
-import type { Availability, Slot, WantedSlot } from "./availability";
+import type { Availability, Slot, Wanted } from "./availability";
 import type { BookingAction, BookingStart, BookingState, Step } from "./booking-state";
 import type { Contact } from "./contact";
 import { DesktopChooser } from "./desktop-chooser";
@@ -35,15 +35,16 @@ type BookingFlowProps = {
   setup: BookingSetup;
   contact: Contact;
   wantedServiceId?: string;
-  wantedSlot?: WantedSlot;
+  wanted?: Wanted;
   rivalWaiting?: boolean;
 };
 
 export function BookingFlow(props: BookingFlowProps) {
-  const { availability, reviews, setup, contact, wantedServiceId, wantedSlot, rivalWaiting = false } = props;
+  const { availability, reviews, setup, contact, wantedServiceId, wanted } = props;
+  const { rivalWaiting = false } = props;
   const { salon, services } = availability.offer;
-  const wanted = services.find(({ id }) => id === wantedServiceId);
-  const service = wanted ?? services[0];
+  const wantedService = services.find(({ id }) => id === wantedServiceId);
+  const service = wantedService ?? services[0];
 
   if (!service) {
     return (
@@ -66,7 +67,7 @@ export function BookingFlow(props: BookingFlowProps) {
 
   return (
     <OpenBooking
-      start={{ availability, service, contact, showNearest: wanted !== undefined, wantedSlot }}
+      start={{ availability, service, contact, showNearest: wantedService !== undefined, wanted }}
       reviews={reviews}
       setup={setup}
       rivalWaiting={rivalWaiting}

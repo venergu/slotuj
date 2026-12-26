@@ -9,7 +9,7 @@ import {
   type Reservation,
   type Slot,
   type StaffChoice,
-  type WantedSlot,
+  type Wanted,
 } from "./availability";
 import type { Contact } from "./contact";
 
@@ -41,6 +41,12 @@ export type BookingAction =
 
 const SUGGESTED_START = 870;
 
+function wantedStaff({ offer }: Availability, service: Service, wanted?: Wanted): StaffChoice {
+  const stillWorks = offer.team.some(({ id }) => id === wanted?.staffChoice);
+
+  return wanted && stillWorks ? staffOrAnyone(service, wanted.staffChoice) : "any";
+}
+
 function staffOrAnyone({ staff }: Service, choice: StaffChoice): StaffChoice {
   return choice === "any" || staff.includes(choice) ? choice : "any";
 }
@@ -49,22 +55,23 @@ export type BookingStart = {
   availability: Availability;
   service: Service;
   showNearest: boolean;
-  wantedSlot?: WantedSlot;
+  wanted?: Wanted;
   contact: Contact;
 };
 
 export function initialBooking(start: BookingStart): BookingState {
-  const { availability, service, showNearest, wantedSlot, contact } = start;
+  const { availability, service, showNearest, wanted, contact } = start;
 
-  if (wantedSlot) {
-    const staffChoice = staffOrAnyone(service, wantedSlot.staffChoice);
+  if (wanted?.slot) {
+    const staffChoice = wantedStaff(availability, service, wanted);
     const choice = { ...availability, service, staffChoice, contact };
 
-    return withChoice({ ...choice, step: { kind: "choosing", slot: null } }, {}, wantedSlot.slot);
+    return withChoice({ ...choice, step: { kind: "choosing", slot: null } }, {}, wanted.slot);
   }
 
   if (showNearest) {
-    const choice = { ...availability, service, staffChoice: "any" };
+    const staffChoice = wantedStaff(availability, service, wanted);
+    const choice = { ...availability, service, staffChoice };
     const [slot = null] = freeSlots(choice);
 
     return { ...choice, contact, step: { kind: "choosing", slot } };

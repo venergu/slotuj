@@ -5,14 +5,14 @@ import { loadSalonReviews } from "@/server/reviews";
 import { getClient, type Client } from "@/server/session";
 import { findAvailability } from "@/server/visits";
 import { BookingFlow } from "./booking-flow";
-import type { WantedSlot } from "./availability";
+import type { Wanted } from "./availability";
 import type { WaitNews } from "../waitlist/wait-panel";
 import { NO_CONTACT, SAMPLE_CONTACT } from "./contact";
 
 type SalonBookingProps = {
   salonId: string;
   wantedServiceId?: string;
-  readWantedSlot?: () => WantedSlot | undefined;
+  readWanted?: () => Wanted;
   rivalWaiting?: boolean;
 };
 
@@ -23,7 +23,7 @@ function waitNewsFor(client: Client | null): WaitNews {
 }
 
 export async function SalonBooking(props: SalonBookingProps) {
-  const { salonId, wantedServiceId, readWantedSlot, rivalWaiting } = props;
+  const { salonId, wantedServiceId, readWanted, rivalWaiting } = props;
 
   await io();
 
@@ -35,18 +35,18 @@ export async function SalonBooking(props: SalonBookingProps) {
 
   if (!availability) notFound();
 
-  const wantedSlot = readWantedSlot?.();
+  const wanted = readWanted?.();
   const guest = sendsRealEmails() ? NO_CONTACT : SAMPLE_CONTACT;
 
   return (
     <BookingFlow
-      key={[wantedServiceId, wantedSlot?.slot.date, wantedSlot?.slot.start].join()}
+      key={JSON.stringify([wantedServiceId, wanted])}
       availability={availability}
       reviews={reviews}
       setup={{ signedIn: client !== null, emailsOn: canSendEmails(), waitNews: waitNewsFor(client) }}
       contact={client ? { name: client.name, email: client.email } : guest}
       wantedServiceId={wantedServiceId}
-      wantedSlot={wantedSlot}
+      wanted={wanted}
       rivalWaiting={rivalWaiting}
     />
   );
