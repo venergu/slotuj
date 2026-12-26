@@ -72,6 +72,8 @@ The address of the site comes from Vercel. Set `BETTER_AUTH_URL` only when it sh
 
 Every night Vercel calls `/api/demo`, which puts the demo salons back to their first state, so the calendars never run empty. Visits booked there disappear, while accounts and salons opened by people stay. Every deployment does the same. Without `DEMO_PASSWORD` nothing is reset and there are no demo accounts. A second daily call goes to `/api/reminders`.
 
+A sleeping server can lose its connection to the database. Queries that only read are then repeated up to two times. Writes are never repeated, so nothing is saved twice.
+
 ## Salons
 
 Every salon has its own team, price list, opening hours and visits. The catalogue sorts salons by the nearest free slot, and when you search for a service, it counts only slots for that service. A click opens the salon with that service and slot already chosen.
