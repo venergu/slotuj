@@ -16,6 +16,7 @@ import {
 
 export type StaffChoice = StaffId | "any";
 export type Slot = { date: IsoDate; start: number };
+export type WantedSlot = { staffChoice: StaffChoice; slot: Slot };
 export type StaffTime = TimeRange & { staffId: StaffId; date: IsoDate };
 export type Colleague = Pick<TeamMember, "id" | "name" | "pause">;
 export type Reservation = {

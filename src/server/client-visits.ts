@@ -15,6 +15,7 @@ import { db, type Source } from "./db";
 import { whileBooking } from "./salon-lock";
 import { tellClient } from "./visit-emails";
 import { BOOKED, findAvailability, removeExpiredHolds } from "./visits";
+import { updateWaitsAfter } from "./waitlist";
 
 const GONE = "Tej wizyty nie można już zmienić.";
 const TOO_LATE = "Do wizyty zostało mniej niż 24 godziny. Terminu nie da się już przełożyć.";
@@ -131,7 +132,10 @@ export async function moveOwnVisit(clientId: string, move: Move): Promise<string
       saveMove(transaction, clientId, move),
     );
 
-    if (!problem) tellClient(move.id, "moved");
+    if (!problem) {
+      tellClient(move.id, "moved");
+      await updateWaitsAfter(move.id);
+    }
 
     return problem;
   } catch (error) {

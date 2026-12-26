@@ -1,0 +1,42 @@
+import { expect, test } from "@playwright/test";
+import { enterDemo, freeWindows } from "./steps";
+
+test("a freed slot opens the salon with that hour already chosen", async ({ page }) => {
+  await enterDemo(page, "Klient");
+
+  const waits = page.getByRole("region", { name: "Czekasz na okienko" });
+
+  await expect(waits.getByText("Jeszcze nic się nie zwolniło").first()).toBeVisible();
+
+  const link = waits.getByRole("link", { name: /^Zarezerwuj/ }).first();
+  const hour = (await link.innerText()).replace("Zarezerwuj ", "");
+
+  await link.click();
+  await expect(page).toHaveURL(/\/salon\/spokojne-dlonie\?/);
+  await expect(freeWindows(page).and(page.locator('[aria-pressed="true"]'))).toHaveText(hour);
+});
+
+test("a client waits for a full part of a day and gives it up", async ({ page }) => {
+  await page.goto("/salon/zaklad-brzytwa");
+  await expect(page.getByRole("link", { name: "Zaloguj się, żeby czekać" })).toBeVisible();
+
+  await enterDemo(page, "Klient");
+  await expect(page).toHaveURL("/konto");
+
+  const mine = page
+    .getByRole("region", { name: "Czekasz na okienko" })
+    .getByRole("listitem")
+    .filter({ hasText: "Strzyżenie i broda" });
+
+  await expect(mine).toHaveCount(0);
+
+  await page.goto("/salon/zaklad-brzytwa");
+  await page.getByRole("button", { name: /^Strzyżenie i broda/ }).click();
+  await page.getByRole("button", { name: "Czekam na okienko" }).click();
+  await expect(page.getByText("Czekasz na to okienko.")).toBeVisible();
+
+  await page.getByRole("link", { name: "Zobacz w Moich wizytach" }).click();
+  await expect(mine).toHaveCount(1);
+  await mine.getByRole("button", { name: /^Nie czekam/ }).click();
+  await expect(mine).toHaveCount(0);
+});

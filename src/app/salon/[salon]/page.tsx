@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SalonBooking } from "@/features/booking/salon-booking";
+import { parseWantedSlot } from "@/features/booking/slot-request";
 import { findPublishedInfo } from "@/server/salon";
 
 export async function generateMetadata({ params }: PageProps<"/salon/[salon]">): Promise<Metadata> {
@@ -9,12 +10,13 @@ export async function generateMetadata({ params }: PageProps<"/salon/[salon]">):
 }
 
 export default async function SalonPage({ params, searchParams }: PageProps<"/salon/[salon]">) {
-  const [{ salon }, { usluga }] = await Promise.all([params, searchParams]);
+  const [{ salon }, query] = await Promise.all([params, searchParams]);
 
   return (
     <SalonBooking
       salonId={salon}
-      wantedServiceId={typeof usluga === "string" ? usluga : undefined}
+      wantedServiceId={typeof query.usluga === "string" ? query.usluga : undefined}
+      readWantedSlot={() => parseWantedSlot(query)}
     />
   );
 }

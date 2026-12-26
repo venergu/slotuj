@@ -3,6 +3,8 @@ import { buttonClass } from "@/components/button";
 import { PRODUCT_NAME } from "@/data/salon";
 import type { Moment } from "@/lib/clock";
 import type { ClientVisit } from "@/server/visits";
+import { MyWaits } from "../waitlist/my-waits";
+import type { MyWait } from "../waitlist/wait";
 import { AddressCheck } from "./address-check";
 import { ClientVisits } from "./client-visits";
 import { PasswordSettings } from "./password-settings";
@@ -16,11 +18,12 @@ type ClientAccountProps = {
   hasPassword: boolean;
   shared: boolean;
   visits: readonly ClientVisit[];
+  waits: readonly MyWait[];
   now: Moment;
 };
 
 export function ClientAccount(props: ClientAccountProps) {
-  const { name, email, needsCheck, linkFailed, hasPassword, shared, visits, now } = props;
+  const { name, email, needsCheck, linkFailed, hasPassword, shared, visits, waits, now } = props;
 
   return (
     <div className="mx-auto flex max-w-[1200px] flex-col px-5 pb-14 md:px-6">
@@ -47,7 +50,9 @@ export function ClientAccount(props: ClientAccountProps) {
 
         {needsCheck && <AddressCheck email={email} linkFailed={linkFailed} />}
 
-        <ClientVisits visits={visits} now={now} starsOnly={shared} />
+        <ClientVisits visits={visits} now={now} starsOnly={shared}>
+          <MyWaits waits={waits} />
+        </ClientVisits>
 
         {!shared && (
           <section className="flex flex-col gap-4 border-t-[1.5px] border-line pt-8">

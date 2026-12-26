@@ -11,6 +11,7 @@ import { loadPlan } from "./salon";
 import { whileBooking } from "./salon-lock";
 import { tellClient } from "./visit-emails";
 import { BOOKED, loadVisits, removeExpiredHolds } from "./visits";
+import { tellWaitingLater } from "./waitlist";
 
 export type SavedChange = {
   problem: string | null;
@@ -170,6 +171,7 @@ async function save(edit: Edit): Promise<string | null> {
     );
 
     if (restored) tellClient(id, "booked");
+    if (!problem) tellWaitingLater(salonId);
 
     return problem;
   } catch (error) {

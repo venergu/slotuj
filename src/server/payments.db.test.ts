@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SlotRequest } from "@/features/booking/availability";
+import { toDate } from "@/lib/dates";
 import { db } from "./db";
 import { bookVisit, releaseUnpaid, settlePayment, startPayment } from "./payments";
 import type { Payment } from "./stripe";
@@ -239,5 +240,26 @@ describe("booking a visit", () => {
 
     expect(await bookVisit(await hold(), ADAM)).toEqual({ kind: "paid" });
     expect(stripe.payments.size).toBe(0);
+  });
+});
+
+describe("waiting for a slot", () => {
+  it("ends when the deposit for that service and day is paid", async () => {
+    await db.user.create({ data: { id: "ola", name: "Ola", email: "ola@example.com" } });
+    await db.wait.createMany({
+      data: (["2027-01-14", "2027-01-15"] as const).map((date) => ({
+        clientId: "ola",
+        serviceId: "cut",
+        date: toDate(date),
+        part: "any" as const,
+      })),
+    });
+
+    await bookVisit(await hold(), { ...ADAM, accountId: "ola" });
+
+    const left = await db.wait.findMany({ select: { date: true } });
+
+    await db.user.delete({ where: { id: "ola" } });
+    expect(left).toEqual([{ date: toDate("2027-01-15") }]);
   });
 });

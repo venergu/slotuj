@@ -1,11 +1,14 @@
 import { hashPassword } from "better-auth/crypto";
+import { BRZYTWA } from "@/data/brzytwa";
 import { DEMO_ACCOUNTS } from "@/data/demo-accounts";
 import { DEMO_SALON_IDS, demoSalons, type DemoSalon } from "@/data/demo-salons";
 import { DAY_KINDS } from "@/data/salon";
 import { clock } from "@/lib/clock";
 import { toDate } from "@/lib/dates";
 import type { Role } from "@/lib/roles";
+import { firstFree, firstFull } from "@/features/waitlist/wait";
 import { db, type Source } from "./db";
+import { findAvailability } from "./visits";
 
 const ROLES: readonly Role[] = ["owner", "employee", "client"];
 const LONGEST_REFRESH = 120_000;
@@ -118,6 +121,31 @@ async function linkClientVisits(source: Source): Promise<void> {
   });
 }
 
+async function addDemoWaits(source: Source): Promise<void> {
+  const places = [
+    { salonId: "spokojne-dlonie", staffChoice: "any", find: firstFree },
+    { salonId: BRZYTWA.id, staffChoice: "kuba", find: firstFull },
+  ];
+
+  for (const { salonId, staffChoice, find } of places) {
+    const availability = await findAvailability(salonId, { source });
+    const [service] = availability?.offer.services ?? [];
+    const found = availability && service && find({ ...availability, service, staffChoice });
+
+    if (!found) continue;
+
+    await source.wait.create({
+      data: {
+        clientId: "demo-client",
+        serviceId: service.id,
+        staffId: staffChoice === "any" ? null : staffChoice,
+        date: toDate(found.date),
+        part: found.part,
+      },
+    });
+  }
+}
+
 export async function refreshDemo(password: string | undefined): Promise<number> {
   const salons = demoSalons(clock().date);
   const hashed = password ? await hashPassword(password) : null;
@@ -133,6 +161,7 @@ export async function refreshDemo(password: string | undefined): Promise<number>
       for (const role of ROLES) await saveAccount(transaction, role, hashed);
 
       await linkClientVisits(transaction);
+      await addDemoWaits(transaction);
     },
     { timeout: LONGEST_REFRESH },
   );

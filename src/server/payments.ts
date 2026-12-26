@@ -11,6 +11,7 @@ import {
 } from "./stripe";
 import { tellClient } from "./visit-emails";
 import { confirmHold, releaseHold } from "./visits";
+import { updateWaitsAfter } from "./waitlist";
 
 export type PaymentOutcome = { kind: "paid" } | { kind: "refunded" } | { kind: "unpaid" };
 
@@ -28,6 +29,8 @@ async function settle({ id, visitId, status }: Payment): Promise<PaymentOutcome>
 
   if (count === 1) {
     tellClient(visitId, "booked");
+    await updateWaitsAfter(visitId);
+
     return { kind: "paid" };
   }
 
@@ -98,6 +101,7 @@ export async function bookVisit(visitId: string, client: BookedBy): Promise<Book
   if (!(await confirmHold(visitId, client))) return { kind: "expired" };
 
   tellClient(visitId, "booked");
+  await updateWaitsAfter(visitId);
 
   return { kind: "paid" };
 }

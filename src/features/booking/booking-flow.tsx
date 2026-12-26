@@ -8,7 +8,8 @@ import { REVIEWS_ID, SalonReviewsSection } from "../reviews/salon-reviews";
 import { RatingLine } from "../reviews/stars";
 import type { SalonInfo } from "../salon/plan";
 import { AllSalonsLink, headerLink } from "./all-salons-link";
-import type { Availability, Slot } from "./availability";
+import { WaitPanel, type WaitNews } from "../waitlist/wait-panel";
+import type { Availability, Slot, WantedSlot } from "./availability";
 import type { BookingAction, BookingStart, BookingState, Step } from "./booking-state";
 import type { Contact } from "./contact";
 import { DesktopChooser } from "./desktop-chooser";
@@ -26,7 +27,7 @@ export type ChooserProps = {
   dispatch: Dispatch<BookingAction>;
 };
 
-export type BookingSetup = { signedIn: boolean; emailsOn: boolean };
+export type BookingSetup = { signedIn: boolean; emailsOn: boolean; waitNews: WaitNews };
 
 type BookingFlowProps = {
   availability: Availability;
@@ -34,11 +35,12 @@ type BookingFlowProps = {
   setup: BookingSetup;
   contact: Contact;
   wantedServiceId?: string;
+  wantedSlot?: WantedSlot;
   rivalWaiting?: boolean;
 };
 
 export function BookingFlow(props: BookingFlowProps) {
-  const { availability, reviews, setup, contact, wantedServiceId, rivalWaiting = false } = props;
+  const { availability, reviews, setup, contact, wantedServiceId, wantedSlot, rivalWaiting = false } = props;
   const { salon, services } = availability.offer;
   const wanted = services.find(({ id }) => id === wantedServiceId);
   const service = wanted ?? services[0];
@@ -64,7 +66,7 @@ export function BookingFlow(props: BookingFlowProps) {
 
   return (
     <OpenBooking
-      start={{ availability, service, contact, showNearest: wanted !== undefined }}
+      start={{ availability, service, contact, showNearest: wanted !== undefined, wantedSlot }}
       reviews={reviews}
       setup={setup}
       rivalWaiting={rivalWaiting}
@@ -142,6 +144,7 @@ function CurrentStep({ booking, reviews, setup }: CurrentStepProps) {
         <>
           <PhoneChooser {...chooser} />
           <DesktopChooser {...chooser} />
+          <WaitPanel query={state} news={setup.waitNews} />
           <SalonDetails {...state.offer} />
           <SalonReviewsSection {...reviews} />
         </>

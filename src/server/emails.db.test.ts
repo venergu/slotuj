@@ -215,7 +215,7 @@ describe("reminders", () => {
 
     vi.stubEnv("CRON_SECRET", "tajne");
     expect((await call("Bearer zgaduje")).status).toBe(401);
-    expect(await (await call("Bearer tajne")).json()).toEqual({ sent: 0 });
+    expect(await (await call("Bearer tajne")).json()).toEqual({ sent: 0, freeSlots: 0 });
     vi.unstubAllEnvs();
   });
 });

@@ -25,7 +25,7 @@ Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10
 | `/rejestracja`, `/logowanie` | Creating a client account and signing in |
 | `/zaloz-salon` | Opening your own salon |
 | `/zaproszenie/[token]` | Joining a salon as an employee |
-| `/konto` | A client's visits, cancelling them, reviews, and the password |
+| `/konto` | A client's visits, cancelling them, slots they wait for, reviews, and the password |
 | `/konto/przeloz/[visit]` | Moving a visit to another slot or person |
 | `/moj-dzien` | An employee's day, made for a phone |
 | `/moj-dzien/grafik` | Their shifts for this week and the next |
@@ -101,7 +101,7 @@ A client sees visits booked while signed in. After confirming the email address,
 
 A forgotten password is changed with a link that works once, for an hour, and signs out every device. The form answers the same whether the address has an account or not. Shared staff accounts never get such a link.
 
-The seed creates three demo accounts, `olga@example.com` (owner), `kuba@example.com` (employee) and `wiktor@example.com` (client), with the password from `DEMO_PASSWORD`. Olga and Kuba work at Zakład Brzytwa, and Wiktor has past visits to rate and one ahead to move or cancel. The demo buttons at `/demo` sign in to them. Anyone can use those buttons, so their passwords and the public details of their salon cannot be changed. Leave `DEMO_PASSWORD` empty and skip the seed when the data is real.
+The seed creates three demo accounts, `olga@example.com` (owner), `kuba@example.com` (employee) and `wiktor@example.com` (client), with the password from `DEMO_PASSWORD`. Olga and Kuba work at Zakład Brzytwa, and Wiktor has past visits to rate, one ahead to move or cancel, and two slots he waits for. The demo buttons at `/demo` sign in to them. Anyone can use those buttons, so their passwords and the public details of their salon cannot be changed. Leave `DEMO_PASSWORD` empty and skip the seed when the data is real.
 
 ### Google
 
@@ -126,7 +126,7 @@ Without a Stripe key the deposit is only marked as paid. To send trial payments 
 
 ## Emails
 
-The app sends a confirmation, a note about a moved or cancelled visit, a reminder the day before, a link to confirm the address and a link to set a new password.
+The app sends a confirmation, a note about a moved or cancelled visit, a reminder the day before, news about a freed slot, a link to confirm the address and a link to set a new password.
 
 - With `RESEND_API_KEY` empty, emails are saved as HTML files in `EMAIL_FOLDER` and the path is printed in the terminal. Open the file to click its links. With both empty, nothing is sent and the screens do not promise any email.
 - To send for real, put a key from [Resend](https://resend.com/api-keys) into `.env` as `RESEND_API_KEY`. Without your own domain, Resend delivers only to the address of your Resend account.
@@ -150,6 +150,16 @@ A signed-in client can cancel a visit until it starts, and move it until 24 hour
 - When the owner cancels, the deposit always goes back.
 - The refund goes first. If Stripe refuses it, the visit stays, so a client never loses both the visit and the money. Trying again never refunds twice.
 - Cancelled visits stay in the database, but they no longer block the slot: the exclusion constraint skips them.
+
+## Waiting for a slot
+
+When no hour fits, a signed-in client picks a day and a part of it on the salon's page and waits. Freed slots show up in "Moje wizyty" with a button that opens the salon with that person and hour already chosen.
+
+- Waiting is possible only when that part of the day is really full. When something is free, the page says which hours, and when nobody works then, it says that too.
+- What is free is counted from the current visits each time the page opens, not stored. A slot that somebody else has just taken never shows as free.
+- Nothing is held for the people who wait: the first one to book gets the slot.
+- With emails on, a cancelled or moved visit sends a message to everyone waiting for that time, as long as they confirmed their address. A slot is announced once, even when two runs overlap, and again only after it was taken in between. Slots freed in other ways, such as longer working hours, are found by the daily `/api/reminders` call.
+- Booking that service on that day ends the waiting.
 
 ## Reviews
 
@@ -182,7 +192,7 @@ npm run lint
 
 `npm run test:db` runs against a separate database, `slotuj_test`.
 
-`npm run test:e2e` builds the app, starts it on port 3100 with its own database, `slotuj_test_e2e`, and clicks through it in Chrome, which has to be installed. It books as a guest on a computer and on a phone, lets two people fight for one slot, cancels a visit with a refund, and takes a new salon from opening to its first employee, rates a past visit, and answers a review. Payments are the mock-up there and no email is sent.
+`npm run test:e2e` builds the app, starts it on port 3100 with its own database, `slotuj_test_e2e`, and clicks through it in Chrome, which has to be installed. It books as a guest on a computer and on a phone, lets two people fight for one slot, cancels a visit with a refund, and takes a new salon from opening to its first employee, rates a past visit, answers a review, and waits for a slot. Payments are the mock-up there and no email is sent.
 
 GitHub runs all of this after every push to `main`.
 
@@ -194,7 +204,7 @@ src/
 ├── components/  shared interface parts
 ├── data/        demo salons: services, teams, shifts
 ├── emails/      email templates
-├── features/    catalogue, booking, reviews, calendar, salon, services, schedule, stats, my-day
+├── features/    catalogue, booking, waiting list, reviews, calendar, salon, services, schedule, stats, my-day
 ├── lib/         dates, time ranges, free start times, Polish plurals
 └── server/      database access
 
@@ -202,7 +212,7 @@ prisma/          schema, migrations, demo data
 e2e/             browser tests
 ```
 
-Slot rules live in plain functions without React, so the tests call them directly: `lib/free-starts.ts` lists the start times that fit a shift, `features/calendar/planner.ts` finds conflicts and free gaps, and `features/booking/booking-state.ts` moves a booking from choice to payment. `features/catalogue/catalogue.ts` searches and sorts salons. `server/visits.ts` holds, confirms and releases slots, and `server/payments.ts` decides what happens to a visit and the money. `server/email.ts` sends an email or saves it to a folder, and `server/visit-emails.tsx` decides what it says. `features/calendar/changes.ts` holds the calendar rules, which run in the browser for a quick answer and again on the server before saving. `features/stats/revenue.ts` counts revenue and compares visits with the hours people really worked. `features/salon/plan.ts` works out who works when from shifts, opening hours and leave, and `features/schedule/schedule.ts` finds visits that a change would leave outside working hours.
+Slot rules live in plain functions without React, so the tests call them directly: `lib/free-starts.ts` lists the start times that fit a shift, `features/calendar/planner.ts` finds conflicts and free gaps, and `features/booking/booking-state.ts` moves a booking from choice to payment. `features/catalogue/catalogue.ts` searches and sorts salons. `features/waitlist/wait.ts` tells whether a part of a day is free, full or closed, for the page and for the server. `server/visits.ts` holds, confirms and releases slots, and `server/payments.ts` decides what happens to a visit and the money. `server/email.ts` sends an email or saves it to a folder, and `server/visit-emails.tsx` decides what it says. `features/calendar/changes.ts` holds the calendar rules, which run in the browser for a quick answer and again on the server before saving. `features/stats/revenue.ts` counts revenue and compares visits with the hours people really worked. `features/salon/plan.ts` works out who works when from shifts, opening hours and leave, and `features/schedule/schedule.ts` finds visits that a change would leave outside working hours.
 
 A visit keeps the name, price and deposit from the moment it was booked, so later changes to the price list do not touch it. Removed services stay in the database for the same reason.
 

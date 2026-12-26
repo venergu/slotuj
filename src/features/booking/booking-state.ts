@@ -9,6 +9,7 @@ import {
   type Reservation,
   type Slot,
   type StaffChoice,
+  type WantedSlot,
 } from "./availability";
 import type { Contact } from "./contact";
 
@@ -48,11 +49,19 @@ export type BookingStart = {
   availability: Availability;
   service: Service;
   showNearest: boolean;
+  wantedSlot?: WantedSlot;
   contact: Contact;
 };
 
 export function initialBooking(start: BookingStart): BookingState {
-  const { availability, service, showNearest, contact } = start;
+  const { availability, service, showNearest, wantedSlot, contact } = start;
+
+  if (wantedSlot) {
+    const staffChoice = staffOrAnyone(service, wantedSlot.staffChoice);
+    const choice = { ...availability, service, staffChoice, contact };
+
+    return withChoice({ ...choice, step: { kind: "choosing", slot: null } }, {}, wantedSlot.slot);
+  }
 
   if (showNearest) {
     const choice = { ...availability, service, staffChoice: "any" };

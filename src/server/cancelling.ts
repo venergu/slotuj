@@ -4,6 +4,7 @@ import { db } from "./db";
 import { refundPayment } from "./stripe";
 import { tellClient } from "./visit-emails";
 import { BOOKED } from "./visits";
+import { tellWaitingLater } from "./waitlist";
 
 export type CancelResult = "cancelled" | "gone" | "notRefunded";
 
@@ -13,7 +14,7 @@ export async function cancelVisit({ visit, refund, by }: Cancelling): Promise<Ca
   const where = { ...visit, ...BOOKED, finishedAt: null };
   const found = await db.visit.findFirst({
     where,
-    select: { depositPaid: true, paymentId: true },
+    select: { depositPaid: true, paymentId: true, staff: { select: { salonId: true } } },
   });
 
   if (!found) return "gone";
@@ -37,7 +38,10 @@ export async function cancelVisit({ visit, refund, by }: Cancelling): Promise<Ca
     data: { cancelledAt: now, refundedAt: givesBack ? now : null },
   });
 
-  if (count === 1) tellClient(visit.id, { cancelledBy: by });
+  if (count === 1) {
+    tellClient(visit.id, { cancelledBy: by });
+    tellWaitingLater(found.staff.salonId);
+  }
 
   return "cancelled";
 }

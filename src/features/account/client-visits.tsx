@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { buttonClass } from "@/components/button";
 import { Notice } from "@/components/notice";
 import type { Moment } from "@/lib/clock";
@@ -19,9 +19,10 @@ type ClientVisitsProps = {
   visits: readonly ClientVisit[];
   now: Moment;
   starsOnly: boolean;
+  children: ReactNode;
 };
 
-export function ClientVisits({ visits, now: loadedAt, starsOnly }: ClientVisitsProps) {
+export function ClientVisits({ visits, now: loadedAt, starsOnly, children }: ClientVisitsProps) {
   const now = useClock(loadedAt);
   const { data, problem, pending, save } = useSaved(visits);
   const [note, setNote] = useState<string | null>(null);
@@ -81,6 +82,8 @@ export function ClientVisits({ visits, now: loadedAt, starsOnly }: ClientVisitsP
           </ul>
         )}
       </section>
+
+      {children}
 
       {past.length > 0 && (
         <section className="flex flex-col gap-4">
