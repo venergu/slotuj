@@ -19,6 +19,8 @@ import { countVisits, formatAmount } from "@/lib/polish";
 import { formatDuration } from "@/lib/time";
 import { useClock } from "@/lib/use-clock";
 import { teamOn, type SalonPlan } from "../salon/plan";
+import { WaitingClients } from "../waitlist/waiting-clients";
+import type { WaitingDay } from "../waitlist/waiting-day";
 import type { CalendarAction, CalendarStart, Panel } from "./calendar-state";
 import type { Change } from "./changes";
 import { DayBoard } from "./day-board";
@@ -27,11 +29,14 @@ import { freeGaps } from "./planner";
 import { useCalendar } from "./use-calendar";
 import { NewVisitForm, VisitDetails } from "./visit-panels";
 
-export function CalendarScreen(start: CalendarStart) {
+type CalendarScreenProps = { start: CalendarStart; waiting: readonly WaitingDay[] };
+
+export function CalendarScreen({ start, waiting }: CalendarScreenProps) {
   const { state, dispatch, change, undo } = useCalendar(start);
   const now = useClock(start.now);
   const { plan, date, panel, message } = state;
   const monday = mondayOf(date);
+  const waitingToday = waiting.find((day) => day.date === date);
   const undoChange = message?.kind === "done" ? message.undo : null;
   const visits = state.visits.filter((visit) => visit.date === date);
 
@@ -93,7 +98,7 @@ export function CalendarScreen(start: CalendarStart) {
             dispatch={dispatch}
             onChange={change}
           />
-          <div role="status">
+          <div role="status" className="empty:hidden">
             {message && (
               <Notice
                 tone={message.kind === "done" ? "good" : "bad"}
@@ -113,6 +118,7 @@ export function CalendarScreen(start: CalendarStart) {
               </Notice>
             )}
           </div>
+          {waitingToday && <WaitingClients {...waitingToday} />}
         </aside>
       </div>
     </>

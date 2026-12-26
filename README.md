@@ -169,6 +169,7 @@ When no hour fits, a signed-in client picks a day and a part of it on the salon'
 - Nothing is held for the people who wait: the first one to book gets the slot.
 - With emails on, a cancelled or moved visit sends a message to everyone waiting for that time, as long as they confirmed their address. A slot is announced once, even when two runs overlap, and again only after it was taken in between. Slots freed in other ways, such as longer working hours, are found by the daily `/api/reminders` call.
 - Booking that service on that day ends the waiting.
+- The owner's calendar shows how many people wait for a day and for what, but not who they are.
 
 ## Reviews
 

@@ -5,6 +5,7 @@ import { parseIsoDate, weekOf, workDayFrom } from "@/lib/dates";
 import { loadPlan } from "@/server/salon";
 import { requireOwner } from "@/server/session";
 import { loadVisits } from "@/server/visits";
+import { loadWaitingDays } from "@/server/waitlist";
 
 export const metadata: Metadata = { title: "Kalendarz" };
 
@@ -14,10 +15,12 @@ export default async function CalendarPage({ searchParams }: PageProps<"/panel/k
   const { dzien } = await searchParams;
   const now = clock();
   const date = parseIsoDate(dzien) ?? workDayFrom(now.date);
-  const [plan, visits] = await Promise.all([
+  const week = weekOf(date);
+  const [plan, visits, waiting] = await Promise.all([
     loadPlan(salonId),
-    loadVisits({ salonId, ...weekOf(date) }),
+    loadVisits({ salonId, ...week }),
+    loadWaitingDays(salonId, week),
   ]);
 
-  return <CalendarScreen plan={plan} visits={visits} date={date} now={now} />;
+  return <CalendarScreen start={{ plan, visits, date, now }} waiting={waiting} />;
 }

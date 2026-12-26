@@ -41,6 +41,34 @@ test("a client waits for a full part of a day and gives it up", async ({ page })
   await expect(mine).toHaveCount(0);
 });
 
+test("the owner sees that somebody waits, without a name", async ({ page }) => {
+  await enterDemo(page, "Klient");
+
+  const waits = page.getByRole("region", { name: "Czekasz na okienko" });
+  const mine = waits.getByRole("listitem").filter({ hasText: "Kuba Wrona" }).first();
+
+  await expect(mine).toContainText("Strzyżenie męskie");
+
+  const day = /, (\d+) /.exec(await mine.getByText(/^\S+, \d+ /).innerText())?.[1];
+
+  await enterDemo(page, "Właścicielka");
+  await expect(page).toHaveURL(/\/panel/);
+  await page.goto("/panel/kalendarz");
+
+  const dayButton = page.getByRole("button", { name: new RegExp(`\\. ${day}$`) });
+  const nextWeek = page.getByRole("link", { name: "Następny tydzień" });
+
+  await expect(nextWeek).toBeVisible();
+  if ((await dayButton.count()) === 0) await nextWeek.click();
+
+  await dayButton.click();
+
+  const waiting = page.getByRole("region", { name: /^Na okienko czek/ });
+
+  await expect(waiting).toContainText("Strzyżenie męskie, Kuba Wrona");
+  await expect(waiting).not.toContainText("Wiktor");
+});
+
 test("a client books the same service again from a past visit", async ({ page }) => {
   await enterDemo(page, "Klient");
   await page.getByRole("link", { name: /^Umów ponownie: Golenie brzytwą/ }).first().click();

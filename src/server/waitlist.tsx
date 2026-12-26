@@ -4,9 +4,10 @@ import { FreeSlotEmail } from "@/emails/free-slot-email";
 import type { Availability } from "@/features/booking/availability";
 import { describeSlot } from "@/features/booking/reservation-text";
 import { outlook, slotPath, type MyWait, type Wish } from "@/features/waitlist/wait";
+import { groupWaits, type WaitingDay } from "@/features/waitlist/waiting-day";
 import type { Prisma } from "@/generated/prisma/client";
 import { clock } from "@/lib/clock";
-import { toDate, toIsoDate } from "@/lib/dates";
+import { toDate, toIsoDate, type IsoDate } from "@/lib/dates";
 import { formatTime } from "@/lib/time";
 import { siteUrl } from "@/lib/site";
 import { db, type Source } from "./db";
@@ -99,6 +100,31 @@ export async function loadMyWaits(clientId: string): Promise<MyWait[]> {
   });
 
   return withFreeStarts(rows);
+}
+
+export async function loadWaitingDays(
+  salonId: string,
+  { from, before }: { from: IsoDate; before: IsoDate },
+): Promise<WaitingDay[]> {
+  const today = clock().date;
+  const rows = await db.wait.findMany({
+    where: {
+      service: { salonId },
+      date: { gte: toDate(from > today ? from : today), lt: toDate(before) },
+    },
+    orderBy: [{ date: "asc" }, { createdAt: "asc" }],
+    include: { service: { select: { name: true } }, staff: { select: { name: true } } },
+  });
+
+  return groupWaits(
+    rows.map(({ date, clientId, part, service, staff }) => ({
+      date: toIsoDate(date),
+      clientId,
+      part,
+      serviceName: service.name,
+      staffName: staff?.name ?? null,
+    })),
+  );
 }
 
 type Reader = { name: string; email: string };

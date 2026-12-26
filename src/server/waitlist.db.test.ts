@@ -11,7 +11,7 @@ import { bookVisit } from "./payments";
 import { hideSalon } from "./salon";
 import { resetSalon, SALON_ID } from "./test-salon";
 import { holdSlot } from "./visits";
-import { addWait, loadMyWaits, removePastWaits, removeWait, tellWaiting } from "./waitlist";
+import { addWait, loadMyWaits, loadWaitingDays, removePastWaits, removeWait, tellWaiting } from "./waitlist";
 
 const DAY = "2027-01-14";
 const EWA = "ewa";
@@ -183,6 +183,43 @@ describe("waiting for a slot", () => {
     expect(await loadMyWaits(EWA)).toEqual([]);
     await removePastWaits();
     expect(await db.wait.count()).toBe(0);
+  });
+});
+
+describe("the owner's view of who waits", () => {
+  const WEEK = { from: "2027-01-11", before: "2027-01-18" } as const;
+
+  it("counts people and wishes without telling who they are", async () => {
+    await fillEvening();
+    await Promise.all([addWait(EWA, WISH), addWait(JAN, WISH)]);
+    await db.wait.create({
+      data: { clientId: EWA, serviceId: "cut", date: toDate(DAY), part: "any" },
+    });
+
+    const days = await loadWaitingDays(SALON_ID, WEEK);
+
+    expect(days).toMatchObject([
+      {
+        date: DAY,
+        people: 2,
+        demands: [
+          { part: "evening", count: 2 },
+          { part: "any", staffName: null, count: 1 },
+        ],
+      },
+    ]);
+    expect(JSON.stringify(days)).not.toMatch(/ewa|jan@|Lis/i);
+  });
+
+  it("stays inside one salon and skips days that have passed", async () => {
+    await fillEvening();
+    await addWait(EWA, WISH);
+    await db.wait.create({
+      data: { clientId: EWA, serviceId: "cut", date: toDate("2027-01-12"), part: "any" },
+    });
+
+    expect(await loadWaitingDays(SALON_ID, WEEK)).toHaveLength(1);
+    expect(await loadWaitingDays("inny-salon", WEEK)).toEqual([]);
   });
 });
 
