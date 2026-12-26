@@ -78,7 +78,7 @@ function PhoneDone({ reservation, email, setup }: DoneStepProps) {
   const visit = describeReservation(reservation);
 
   return (
-    <main className="flex min-h-dvh bg-wall px-5 pt-9 md:hidden">
+    <main className="flex flex-1 bg-wall px-5 pt-9 md:hidden">
       <div className="flex flex-1 flex-col gap-1.5 rounded-t-[175px] bg-lamp px-7 pt-[88px] pb-8">
         <span className="text-center text-[18px] font-semibold">{visit.day}</span>
         <span className="display text-center text-[124px] leading-[.9] tracking-[-0.06em] tabular-nums">

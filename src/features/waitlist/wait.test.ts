@@ -98,7 +98,7 @@ describe("the link to a freed slot", () => {
   );
   const start = {
     service,
-    showNearest: true,
+    serviceKnown: true,
     contact: NO_CONTACT,
     wanted: parseWanted(params),
   };

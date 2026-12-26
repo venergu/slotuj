@@ -1,10 +1,9 @@
-import { addDays } from "@/lib/dates";
 import type { Service } from "../salon/plan";
 import {
   findBookableStaff,
   freeSlots,
-  isSameSlot,
   toBusyTime,
+  whoPerforms,
   type Availability,
   type Reservation,
   type Slot,
@@ -12,8 +11,11 @@ import {
   type Wanted,
 } from "./availability";
 import type { Contact } from "./contact";
+import type { Stage } from "./stage";
 
 export type Step =
+  | { kind: "service"; slot: Slot | null }
+  | { kind: "staff"; slot: Slot | null }
   | { kind: "choosing"; slot: Slot | null }
   | { kind: "conflict"; lost: Slot }
   | { kind: "paying"; visitId: string; reservation: Reservation }
@@ -23,6 +25,8 @@ export type BookingState = Availability & {
   service: Service;
   staffChoice: StaffChoice;
   contact: Contact;
+  serviceChosen: boolean;
+  staffChosen: boolean;
   step: Step;
 };
 
@@ -30,16 +34,15 @@ export type BookingAction =
   | { type: "chooseService"; service: Service }
   | { type: "chooseStaff"; staffChoice: StaffChoice }
   | { type: "chooseSlot"; slot: Slot }
+  | { type: "returnTo"; stage: Stage }
   | { type: "showAllSlots" }
   | { type: "slotHeld"; visitId: string; reservation: Reservation }
   | { type: "slotLost"; slot: Slot; availability: Availability }
-  | { type: "slotReleased"; slot: Slot | null; availability: Availability }
+  | { type: "slotReleased"; slot: Slot | null; availability: Availability; stage: Stage }
   | { type: "synced"; availability: Availability }
   | { type: "editContact"; contact: Contact }
   | { type: "paid" }
   | { type: "bookAnother" };
-
-const SUGGESTED_START = 870;
 
 function wantedStaff({ offer }: Availability, service: Service, wanted?: Wanted): StaffChoice {
   const stillWorks = offer.team.some(({ id }) => id === wanted?.staffChoice);
@@ -54,39 +57,44 @@ function staffOrAnyone({ staff }: Service, choice: StaffChoice): StaffChoice {
 export type BookingStart = {
   availability: Availability;
   service: Service;
-  showNearest: boolean;
+  serviceKnown: boolean;
   wanted?: Wanted;
   contact: Contact;
 };
 
+function stageAfterService(availability: Availability, service: Service): Stage {
+  return whoPerforms({ ...availability, service }).length > 1 ? "staff" : "choosing";
+}
+
 export function initialBooking(start: BookingStart): BookingState {
-  const { availability, service, showNearest, wanted, contact } = start;
+  const { availability, service, serviceKnown, wanted, contact } = start;
+  const staffChoice = wantedStaff(availability, service, wanted);
+  const staffChosen = staffChoice !== "any";
+  const booking = { ...availability, service, staffChoice, contact };
 
   if (wanted?.slot) {
-    const staffChoice = wantedStaff(availability, service, wanted);
-    const choice = { ...availability, service, staffChoice, contact };
+    const step = { kind: "choosing", slot: null } as const;
 
-    return withChoice({ ...choice, step: { kind: "choosing", slot: null } }, {}, wanted.slot);
+    return withChoice(
+      { ...booking, serviceChosen: true, staffChosen: true, step },
+      {},
+      { slot: wanted.slot },
+    );
   }
 
-  if (showNearest) {
-    const staffChoice = wantedStaff(availability, service, wanted);
-    const choice = { ...availability, service, staffChoice };
-    const [slot = null] = freeSlots(choice);
-
-    return { ...choice, contact, step: { kind: "choosing", slot } };
+  if (!serviceKnown) {
+    return {
+      ...booking,
+      serviceChosen: false,
+      staffChosen: false,
+      step: { kind: "service", slot: null },
+    };
   }
 
-  const staffChoice = staffOrAnyone(service, "kuba");
-  const choice = { ...availability, service, staffChoice };
-  const suggested = { date: addDays(choice.offer.now.date, 1), start: SUGGESTED_START };
-  const isFree = freeSlots(choice).some((slot) => isSameSlot(slot, suggested));
+  const kind = staffChosen ? "choosing" : stageAfterService(availability, service);
+  const [nearest = null] = staffChosen ? freeSlots(booking) : [];
 
-  return {
-    ...choice,
-    contact,
-    step: { kind: "choosing", slot: isFree ? suggested : null },
-  };
+  return { ...booking, serviceChosen: true, staffChosen, step: { kind, slot: nearest } };
 }
 
 function withAvailability(state: BookingState, availability: Availability): BookingState {
@@ -102,18 +110,22 @@ function withAvailability(state: BookingState, availability: Availability): Book
   };
 }
 
-type Choice = Partial<Pick<BookingState, "service" | "staffChoice">>;
+type Choice = Partial<
+  Pick<BookingState, "service" | "staffChoice" | "serviceChosen" | "staffChosen">
+>;
 
 function chosenSlot({ step }: BookingState): Slot | null {
-  return step.kind === "choosing" ? step.slot : null;
+  return "slot" in step ? step.slot : null;
 }
 
-function withChoice(state: BookingState, choice: Choice, slot = chosenSlot(state)): BookingState {
-  const next = { ...state, ...choice };
+type Place = { stage?: Stage; slot?: Slot | null };
 
+function withChoice(state: BookingState, choice: Choice, place: Place = {}): BookingState {
+  const { stage = "choosing", slot = chosenSlot(state) } = place;
+  const next = { ...state, ...choice };
   const stillFits = slot !== null && findBookableStaff(slot, next) !== null;
 
-  return { ...next, step: { kind: "choosing", slot: stillFits ? slot : null } };
+  return { ...next, step: { kind: stage, slot: stillFits ? slot : null } };
 }
 
 export function bookingReducer(state: BookingState, action: BookingAction): BookingState {
@@ -121,14 +133,23 @@ export function bookingReducer(state: BookingState, action: BookingAction): Book
     case "chooseService": {
       const { service } = action;
 
-      return withChoice(state, { service, staffChoice: staffOrAnyone(service, state.staffChoice) });
+      const staffChoice = staffOrAnyone(service, state.staffChoice);
+
+      return withChoice(
+        state,
+        { service, staffChoice, serviceChosen: true },
+        { stage: stageAfterService(state, service) },
+      );
     }
 
     case "chooseStaff":
-      return withChoice(state, { staffChoice: action.staffChoice });
+      return withChoice(state, { staffChoice: action.staffChoice, staffChosen: true });
 
     case "chooseSlot":
       return { ...state, step: { kind: "choosing", slot: action.slot } };
+
+    case "returnTo":
+      return withChoice(state, {}, { stage: action.stage });
 
     case "slotHeld": {
       const { visitId, reservation } = action;
@@ -143,12 +164,12 @@ export function bookingReducer(state: BookingState, action: BookingAction): Book
       };
 
     case "slotReleased":
-      return withChoice(withAvailability(state, action.availability), {}, action.slot);
+      return withChoice(withAvailability(state, action.availability), {}, action);
 
     case "synced": {
       const synced = withAvailability(state, action.availability);
 
-      return state.step.kind === "choosing" ? withChoice(synced, {}) : synced;
+      return "slot" in state.step ? withChoice(synced, {}, { stage: state.step.kind }) : synced;
     }
 
     case "editContact":
@@ -167,8 +188,16 @@ export function bookingReducer(state: BookingState, action: BookingAction): Book
     }
 
     case "showAllSlots":
-    case "bookAnother":
       return { ...state, step: { kind: "choosing", slot: null } };
+
+    case "bookAnother":
+      return {
+        ...state,
+        staffChoice: "any",
+        serviceChosen: false,
+        staffChosen: false,
+        step: { kind: "service", slot: null },
+      };
 
     default: {
       const unhandled: never = action;

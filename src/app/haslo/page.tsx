@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { io } from "next/cache";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Loading } from "@/components/loading";
+import { FormLoading } from "@/components/loading";
 import { AccountFrame } from "@/features/account/entry-frame";
 import { ForgottenPasswordForm } from "@/features/account/forgotten-password-form";
 import { canSendEmails } from "@/server/email";
@@ -15,7 +15,7 @@ export default function ForgottenPasswordPage() {
       heading="Nie pamiętasz hasła?"
       lead="Podaj e-mail z konta. Wyślemy link, pod którym ustawisz nowe hasło."
     >
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<FormLoading />}>
         <Request />
       </Suspense>
       <p>

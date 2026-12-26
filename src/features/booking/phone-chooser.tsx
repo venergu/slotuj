@@ -3,19 +3,18 @@ import { dayOfMonth, formatLongDay, weekdayOf } from "@/lib/dates";
 import { firstNameOf } from "@/lib/names";
 import { formatTime } from "@/lib/time";
 import { nameOf } from "../salon/plan";
-import { AllSalonsLink } from "./all-salons-link";
 import {
   dayWindows,
   freeSlots,
   isSameSlot,
   nearestFreeSlots,
-  whoPerforms,
   type Slot,
 } from "./availability";
 import type { ChooserProps } from "./booking-flow";
-import { ServiceChoices, StaffChoices } from "./choices";
 import { describeSlot } from "./reservation-text";
+import { ReserveButton } from "./reserve-button";
 import { SlotWindow } from "./slot-window";
+import { StageHeading } from "./stage-frame";
 
 export function PhoneChooser(props: ChooserProps) {
   const { step } = props;
@@ -31,50 +30,13 @@ type PhoneSlotsProps = Omit<ChooserProps, "step"> & { slot: Slot | null };
 
 function PhoneSlots({ state, slot, pending, onReserve, dispatch }: PhoneSlotsProps) {
   const [date, setDate] = useState(slot?.date ?? freeSlots(state)[0]?.date ?? state.offer.days[0]);
-  const [editing, setEditing] = useState(false);
   const { service } = state;
+  const who = state.staffChoice === "any" ? "Ktokolwiek" : nameOf(state.offer.team, state.staffChoice);
 
   return (
-    <main className="flex min-h-dvh flex-col md:hidden">
-      <div className="flex flex-col gap-3.5 px-5 pt-5 pb-[18px]">
-        <div className="-my-2.5 flex items-center justify-between gap-4">
-          <span className="font-bold">{state.offer.salon.name}</span>
-          <AllSalonsLink />
-        </div>
-        <h1 className="display text-[38px] leading-none tracking-[-0.03em]">Zarezerwuj wizytę</h1>
-        <button
-          type="button"
-          aria-expanded={editing}
-          onClick={() => setEditing(!editing)}
-          className="flex min-h-[60px] items-center justify-between gap-3 rounded-lg border-[1.5px] border-line bg-white px-4 py-2 text-left"
-        >
-          <span className="flex flex-col">
-            <strong>
-              {service.name}, {service.price} zł
-            </strong>
-            <span className="text-[14px] text-muted">
-              {state.staffChoice === "any" ? "Ktokolwiek" : nameOf(state.offer.team, state.staffChoice)},{" "}
-              {service.minutes} min
-            </span>
-          </span>
-          <span className="font-semibold underline underline-offset-[3px]">
-            {editing ? "Gotowe" : "Zmień"}
-          </span>
-        </button>
-        {editing && (
-          <div className="flex flex-col gap-6 pt-2">
-            <ServiceChoices
-              services={state.offer.services}
-              selected={state.service}
-              onSelect={(service) => dispatch({ type: "chooseService", service })}
-            />
-            <StaffChoices
-              staff={whoPerforms(state)}
-              selected={state.staffChoice}
-              onSelect={(staffChoice) => dispatch({ type: "chooseStaff", staffChoice })}
-            />
-          </div>
-        )}
+    <main className="flex flex-1 flex-col md:hidden">
+      <div className="px-5 pt-4 pb-5">
+        <StageHeading heading="Kiedy?" lead={`${service.name}, ${who}`} />
       </div>
 
       <div className="h-3 flex-none bg-wall" />
@@ -109,19 +71,16 @@ function PhoneSlots({ state, slot, pending, onReserve, dispatch }: PhoneSlotsPro
         </div>
       </section>
 
-      <div className="mt-1 flex flex-col gap-3.5 bg-wall px-4 pt-4 pb-7 text-white">
-        <span className="display text-[24px] leading-[1.1] tracking-[-0.02em]" aria-live="polite">
+      <div className="sticky bottom-0 flex flex-col gap-3 border-t-4 border-mist bg-wall px-4 pt-3.5 pb-5 text-white">
+        <span className="display text-[22px] leading-[1.1] tracking-[-0.02em]" aria-live="polite">
           {slot ? describeSlot(slot) : "Wybierz zapalone okienko"}
         </span>
         {slot && (
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => onReserve(slot)}
-            className="min-h-14 disabled:opacity-60 rounded-lg bg-white text-[17px] font-bold text-ink"
-          >
-            {service.deposit ? `Przejdź do zaliczki ${service.deposit} zł` : "Przejdź dalej"}
-          </button>
+          <ReserveButton
+            deposit={service.deposit}
+            pending={pending}
+            onReserve={() => onReserve(slot)}
+          />
         )}
       </div>
     </main>
@@ -137,7 +96,7 @@ function PhoneConflict({ state, lost, pending, onReserve, dispatch }: PhoneConfl
       : `${firstNameOf(nameOf(state.offer.team, state.staffChoice))} ma`;
 
   return (
-    <main className="flex min-h-dvh flex-col gap-6 bg-wall px-5 pt-9 pb-7 text-white md:hidden">
+    <main className="flex flex-1 flex-col gap-6 bg-wall px-5 pt-9 pb-7 text-white md:hidden">
       <div className="display self-start rounded-[32px_32px_4px_4px] bg-white/10 px-6 pt-9 pb-4 text-[72px] leading-none tracking-[-0.05em] text-[#b9c8c5] line-through decoration-[5px]">
         {formatTime(lost.start)}
       </div>

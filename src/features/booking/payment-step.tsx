@@ -36,6 +36,7 @@ export function PaymentStep({
   const problem = mistake ?? refusal;
   const timeLeft = useHoldTimer(onExpire);
   const visit = describeReservation(reservation);
+  const confirm = visit.deposit ? `Zapłać ${visit.deposit} zł` : "Rezerwuję";
 
   function edit(change: Partial<Contact>) {
     setMistake(null);
@@ -57,7 +58,7 @@ export function PaymentStep({
   }
 
   return (
-    <main className="flex min-h-dvh flex-col md:mx-auto md:min-h-0 md:max-w-[1200px] md:flex-row md:flex-wrap md:items-start md:gap-x-[72px] md:gap-y-10 md:px-6 md:pt-5 md:pb-12">
+    <main className="flex flex-1 flex-col md:mx-auto md:w-full md:flex-none md:max-w-[1200px] md:flex-row md:flex-wrap md:items-start md:gap-x-[72px] md:gap-y-10 md:px-6 md:pt-6 md:pb-12">
       <PhoneSummary visit={visit} timeLeft={timeLeft} />
 
       <form
@@ -113,7 +114,7 @@ export function PaymentStep({
             disabled={pending}
             className={`${buttonClass({ variant: "wall", size: "lg" })} disabled:opacity-60 md:px-8`}
           >
-            {visit.deposit ? `Zapłać ${visit.deposit} zł` : "Rezerwuję"}
+            {pending ? "Chwila, potwierdzamy…" : confirm}
           </button>
           <span className="hidden flex-[1_1_240px] text-[15px] text-muted md:block">
             {describeDeposit(reservation, now)}

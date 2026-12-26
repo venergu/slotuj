@@ -12,6 +12,13 @@ export function freeWindows(page: Page) {
     .getByRole("button", { name: /, \d{2}:\d{2}$/ });
 }
 
+export async function chooseVisit(page: Page, service: string, person = "Ktokolwiek") {
+  await page.getByRole("button", { name: service }).first().click();
+  await expect(page.getByRole("heading", { name: "U kogo?" })).toBeVisible();
+  await page.getByRole("button", { name: person }).click();
+  await expect(freeWindows(page).first()).toBeVisible();
+}
+
 export async function pickLastWindow(page: Page): Promise<string> {
   const last = freeWindows(page).last();
   const label = await last.getAttribute("aria-label");

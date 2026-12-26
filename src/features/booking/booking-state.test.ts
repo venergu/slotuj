@@ -18,6 +18,7 @@ import {
   bookingReducer,
   initialBooking,
   type BookingAction,
+  type BookingStart,
   type BookingState,
 } from "./booking-state";
 import { SAMPLE_CONTACT } from "./contact";
@@ -38,7 +39,13 @@ const KUBA_BUSY: StaffTime = toBusyTime(RESERVATION);
 function start(busy: readonly StaffTime[] = []): BookingState {
   const availability = { offer: OFFER, busy };
 
-  return initialBooking({ availability, service: CUT, showNearest: false, contact: SAMPLE_CONTACT });
+  return initialBooking({
+    availability,
+    service: CUT,
+    serviceKnown: true,
+    wanted: { staffChoice: "kuba", slot: THURSDAY_1430 },
+    contact: SAMPLE_CONTACT,
+  });
 }
 
 function run(state: BookingState, ...actions: BookingAction[]): BookingState {
@@ -123,21 +130,80 @@ describe("windows of a day", () => {
 });
 
 describe("booking", () => {
-  it("starts with the suggested slot only when it is free", () => {
+  const arrive = (part: Partial<BookingStart> = {}) =>
+    initialBooking({
+      availability: { offer: OFFER, busy: [] },
+      service: CUT,
+      serviceKnown: false,
+      contact: SAMPLE_CONTACT,
+      ...part,
+    });
+
+  it("asks for the service, then the person, then the hour", () => {
+    const first = arrive();
+    const second = run(first, { type: "chooseService", service: CUT_AND_BEARD });
+    const third = run(second, { type: "chooseStaff", staffChoice: "kuba" });
+
+    expect([first, second, third].map(({ step }) => step)).toEqual([
+      { kind: "service", slot: null },
+      { kind: "staff", slot: null },
+      { kind: "choosing", slot: null },
+    ]);
+    expect(third).toMatchObject({ service: CUT_AND_BEARD, staffChoice: "kuba" });
+  });
+
+  it("skips the question about the person when only one performs the service", () => {
+    const service = { ...CUT, staff: ["marta"] };
+
+    expect(run(arrive(), { type: "chooseService", service }).step.kind).toBe("choosing");
+    expect(arrive({ service, serviceKnown: true }).step.kind).toBe("choosing");
+  });
+
+  it("opens on the person when the service comes from the catalogue", () => {
+    expect(arrive({ service: CUT_AND_BEARD, serviceKnown: true })).toMatchObject({
+      service: CUT_AND_BEARD,
+      serviceChosen: true,
+      staffChosen: false,
+      step: { kind: "staff", slot: null },
+    });
+  });
+
+  it("keeps the wanted hour only when it is free", () => {
     expect(start().step).toEqual({ kind: "choosing", slot: THURSDAY_1430 });
     expect(start([KUBA_BUSY]).step).toEqual({ kind: "choosing", slot: null });
   });
 
-  it("opens on the nearest slot of the service chosen in the catalogue", () => {
-    const { service, staffChoice, step } = initialBooking({
-      availability: { offer: OFFER, busy: [] },
-      service: CUT_AND_BEARD,
-      showNearest: true,
-      contact: SAMPLE_CONTACT,
-    });
+  it("keeps the chosen hour when the client goes back and changes nothing", () => {
+    const back = run(start(), { type: "returnTo", stage: "staff" });
 
-    expect({ service, staffChoice }).toEqual({ service: CUT_AND_BEARD, staffChoice: "any" });
-    expect(step).toEqual({ kind: "choosing", slot: { date: "2027-01-13", start: 750 } });
+    expect(back.step).toEqual({ kind: "staff", slot: THURSDAY_1430 });
+    expect(run(back, { type: "chooseStaff", staffChoice: "kuba" }).step).toEqual({
+      kind: "choosing",
+      slot: THURSDAY_1430,
+    });
+  });
+
+  it("returns from the deposit to the stage the client asked for", () => {
+    const state = run(
+      start(),
+      { type: "slotHeld", visitId: "visit", reservation: RESERVATION },
+      {
+        type: "slotReleased",
+        slot: THURSDAY_1430,
+        availability: { offer: OFFER, busy: [] },
+        stage: "service",
+      },
+    );
+
+    expect(state.step).toEqual({ kind: "service", slot: THURSDAY_1430 });
+  });
+
+  it("starts from the beginning when booking another visit", () => {
+    expect(run(start(), { type: "bookAnother" })).toMatchObject({
+      serviceChosen: false,
+      staffChoice: "any",
+      step: { kind: "service", slot: null },
+    });
   });
 
   it("marks the slot as busy once the deposit is paid", () => {

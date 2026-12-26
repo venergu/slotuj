@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { enterDemo, goToDeposit, newPerson, pay, pickLastWindow, signUp } from "./steps";
+import { chooseVisit, enterDemo, goToDeposit, newPerson, pay, pickLastWindow, signUp } from "./steps";
 
 test("a client signs up, books a visit and cancels it with a refund", async ({ page }) => {
   const client = newPerson("Ola Zięba");
@@ -9,6 +9,7 @@ test("a client signs up, books a visit and cancels it with a refund", async ({ p
   await expect(page.getByText("Nie masz zaplanowanych wizyt.")).toBeVisible();
 
   await page.goto("/salon/salon-fala");
+  await chooseVisit(page, "Strzyżenie", "Ktokolwiek");
   await pickLastWindow(page);
   await goToDeposit(page);
   await pay(page, client);

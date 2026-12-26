@@ -2,6 +2,8 @@ import { useReducer, useRef, useState, useTransition } from "react";
 import { finishBooking, releaseSlot, reserveSlot } from "./actions";
 import { findFreeStaff, toBusyTime, type Slot } from "./availability";
 import { bookingReducer, initialBooking, type BookingStart } from "./booking-state";
+import type { Stage } from "./stage";
+import { useStageHistory } from "./use-stage-history";
 
 const CONNECTION_PROBLEM = "Nie udało się połączyć z serwerem. Spróbuj jeszcze raz.";
 const EXPIRED = "Rezerwacja wygasła, zanim doszła zaliczka. Wybierz okienko jeszcze raz.";
@@ -75,15 +77,24 @@ export function useBooking({ start, rivalWaiting }: BookingOptions) {
     });
   }
 
-  function release(visitId: string, slot: Slot | null) {
+  function release(visitId: string, slot: Slot | null, stage: Stage = "choosing") {
     releasedId.current = visitId;
 
     send(async () => {
       const { paid, availability } = await releaseSlot(salonId, visitId);
 
-      dispatch(paid ? { type: "paid" } : { type: "slotReleased", slot, availability });
+      dispatch(paid ? { type: "paid" } : { type: "slotReleased", slot, availability, stage });
     });
   }
+
+  function returnTo(stage: Stage) {
+    const { step } = state;
+
+    if (step.kind === "paying") release(step.visitId, step.reservation.slot, stage);
+    else dispatch({ type: "returnTo", stage });
+  }
+
+  useStageHistory(state.step.kind, returnTo);
 
   function pay(visitId: string) {
     send(async () => {
@@ -103,10 +114,10 @@ export function useBooking({ start, rivalWaiting }: BookingOptions) {
 
       const { availability } = await releaseSlot(salonId, visitId);
 
-      dispatch({ type: "slotReleased", slot: null, availability });
+      dispatch({ type: "slotReleased", slot: null, availability, stage: "choosing" });
       setProblem(result.kind === "refunded" ? REFUNDED : EXPIRED);
     });
   }
 
-  return { state, dispatch, pending, problem, reserve, release, pay };
+  return { state, dispatch, pending, problem, reserve, release, returnTo, pay };
 }

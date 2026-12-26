@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { io } from "next/cache";
 import { Suspense } from "react";
-import { Loading } from "@/components/loading";
+import { FormLoading } from "@/components/loading";
 import { AccountFrame } from "@/features/account/entry-frame";
 import { SignOutButton } from "@/features/account/sign-out-button";
 import { SignUpForm } from "@/features/account/sign-up-form";
@@ -24,7 +24,7 @@ export default function InvitationPage({ params }: PageInput) {
       heading="Dołącz do zespołu"
       lead="Na telefonie zobaczysz swój dzień i grafik, a o urlop poprosisz bez dzwonienia."
     >
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<FormLoading />}>
         <Steps params={params} />
       </Suspense>
     </AccountFrame>

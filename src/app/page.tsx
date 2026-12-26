@@ -2,8 +2,8 @@ import Link from "next/link";
 import { io } from "next/cache";
 import { Suspense } from "react";
 import { buttonClass } from "@/components/button";
-import { Loading } from "@/components/loading";
 import { SiteHeader } from "@/components/site-header";
+import { CatalogueLoading } from "@/features/catalogue/catalogue-loading";
 import { CatalogueScreen } from "@/features/catalogue/catalogue-screen";
 import { clock } from "@/lib/clock";
 import { HOME } from "@/lib/roles";
@@ -32,7 +32,7 @@ export default function CataloguePage() {
             </p>
           </div>
         </div>
-        <Suspense fallback={<Loading />}>
+        <Suspense fallback={<CatalogueLoading />}>
           <Salons />
         </Suspense>
       </main>

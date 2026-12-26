@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freeWindows, goToDeposit, newPerson, pay, pickLastWindow } from "./steps";
+import { chooseVisit, freeWindows, goToDeposit, newPerson, pay, pickLastWindow } from "./steps";
 
 const BRZYTWA = "/salon/zaklad-brzytwa?usluga=cut";
 const TOO_LATE = /Ktoś był o chwilę szybszy/;
@@ -14,7 +14,7 @@ test("a guest finds a salon in the catalogue and books a window", async ({ page 
   await page.goto("/");
   await page.getByLabel("Czego szukasz?").fill("Brzytwa");
   await page.getByRole("link", { name: "Zakład Brzytwa" }).click();
-  await page.getByRole("button", { name: "Kuba Wrona" }).click();
+  await chooseVisit(page, "Strzyżenie męskie", "Kuba Wrona");
 
   const window = await pickLastWindow(page);
 
@@ -23,6 +23,41 @@ test("a guest finds a salon in the catalogue and books a window", async ({ page 
 
   await openCalendarOf(page, "Kuba Wrona");
   await expect(page.getByRole("button", { name: window })).toHaveCount(0);
+});
+
+test("each stage of the booking has its own screen and the Back button works", async ({ page }) => {
+  const heading = (name: string | RegExp) => page.getByRole("heading", { level: 1, name });
+
+  await page.goto("/");
+  await page.getByRole("link", { name: "Ostry Kant" }).click();
+  await expect(heading("Co robimy?")).toBeVisible();
+  await expect(freeWindows(page)).toHaveCount(0);
+
+  await chooseVisit(page, "Fade", "Olaf Cis");
+  await expect(heading("Kiedy?")).toBeVisible();
+
+  await page.goBack();
+  await expect(heading("U kogo?")).toBeVisible();
+  await page.goBack();
+  await expect(heading("Co robimy?")).toBeVisible();
+
+  await chooseVisit(page, "Fade", "Olaf Cis");
+
+  const window = await pickLastWindow(page);
+
+  await goToDeposit(page);
+  await expect(heading(/^Wpłać/)).toBeVisible();
+
+  await page.goBack();
+  await expect(heading("Kiedy?")).toBeVisible();
+  await expect(page.getByRole("button", { name: window })).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("button", { name: "Usługa: Fade, zmień" }).click();
+  await expect(heading("Co robimy?")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Fade/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 });
 
 test("the payment screen never asks for a card", async ({ page }) => {

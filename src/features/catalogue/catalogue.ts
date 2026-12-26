@@ -25,6 +25,7 @@ export type FoundSalon = {
   card: SalonCard;
   services: readonly OfferedService[];
   first: OfferedService | null;
+  asked: OfferedService | null;
 };
 
 export const EVERYWHERE = "";
@@ -87,12 +88,18 @@ function mentions(text: string, query: string): boolean {
     .every((word) => simple.includes(word));
 }
 
+function placeOf({ name, street, city }: SalonInfo): string {
+  return `${name} ${street} ${city}`;
+}
+
 function toFound(card: SalonCard, text: string): FoundSalon {
   const matching = card.services.filter(({ name }) => mentions(name, text));
   const services = matching.length > 0 ? matching : card.services;
   const [first = null] = [...services].sort((a, b) => compareNearest(a.nearest, b.nearest));
+  const foundByPlace = card.services.length > 1 && mentions(placeOf(card.salon), text);
+  const asked = services.length === 1 && !foundByPlace ? first : null;
 
-  return { card, services, first };
+  return { card, services, first, asked };
 }
 
 export function searchCards(
@@ -104,9 +111,7 @@ export function searchCards(
       if (category !== "all" && salon.category !== category) return false;
       if (city !== EVERYWHERE && salon.city !== city) return false;
 
-      const place = `${salon.name} ${salon.street} ${salon.city}`;
-
-      return mentions(place, text) || services.some(({ name }) => mentions(name, text));
+      return mentions(placeOf(salon), text) || services.some(({ name }) => mentions(name, text));
     })
     .map((card) => toFound(card, text))
     .sort((a, b) => compareNearest(a.first?.nearest ?? null, b.first?.nearest ?? null));

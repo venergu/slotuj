@@ -1,17 +1,16 @@
-import { buttonClass } from "@/components/button";
 import { Cornice } from "@/components/cornice";
 import { formatMonth, monthIn, type IsoDate } from "@/lib/dates";
 import { nameOf } from "../salon/plan";
 import {
   findFreeStaff,
   nearestFreeSlots,
-  whoPerforms,
   type Slot,
 } from "./availability";
 import type { ChooserProps } from "./booking-flow";
-import { ServiceChoices, StaffChoices } from "./choices";
 import { describeShortSlot, describeSlot, describeStaffAndTime } from "./reservation-text";
+import { ReserveButton } from "./reserve-button";
 import { SlotGrid } from "./slot-grid";
+import { StageHeading } from "./stage-frame";
 
 function describeMonths(days: readonly IsoDate[]): string {
   return [...new Set(days.map(monthIn))].map(formatMonth).join(" i ");
@@ -22,41 +21,24 @@ export function DesktopChooser(props: ChooserProps) {
   const slot = step.kind === "choosing" ? step.slot : null;
 
   return (
-    <main className="mx-auto hidden max-w-[1200px] flex-wrap items-start gap-x-14 gap-y-10 px-6 pt-5 pb-12 md:flex">
-      <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-8">
-        <h1 className="display text-[52px] leading-none tracking-[-0.03em] text-balance">
-          Zarezerwuj wizytę
-        </h1>
-        <ServiceChoices
-          services={state.offer.services}
-          selected={state.service}
-          onSelect={(service) => dispatch({ type: "chooseService", service })}
-        />
-        <StaffChoices
-          staff={whoPerforms(state)}
-          selected={state.staffChoice}
-          onSelect={(staffChoice) => dispatch({ type: "chooseStaff", staffChoice })}
-        />
-      </div>
+    <main className="mx-auto hidden w-full max-w-[1200px] flex-col gap-6 px-6 pt-6 pb-12 md:flex">
+      <StageHeading
+        heading="Kiedy?"
+        lead={`Zapalone okienka są wolne, ${describeMonths(state.offer.days)}`}
+      />
 
-      <section aria-label="Wolne terminy" className="min-w-0 flex-[1.7_1_min(540px,100%)]">
+      <section aria-label="Wolne terminy">
         <Cornice />
         <div className="mt-1 bg-wall px-[clamp(12px,3vw,32px)] pt-6 pb-7 text-white">
-          <div className="mb-5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-            <h2 className="display text-[28px] tracking-[-0.02em]">Wybierz okienko</h2>
-            <span className="text-[15px] text-hush">Zapalone jest wolne, {describeMonths(state.offer.days)}</span>
-          </div>
+          {step.kind === "conflict" && <ConflictAlert {...props} lost={step.lost} />}
           <SlotGrid
             query={state}
             chosen={slot}
             onSelect={(chosen) => dispatch({ type: "chooseSlot", slot: chosen })}
           />
-          {step.kind === "conflict" && (
-            <ConflictAlert {...props} lost={step.lost} />
-          )}
         </div>
         {step.kind === "choosing" && (
-          <div className="mt-1 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 bg-wall px-[clamp(12px,3vw,32px)] py-[22px] text-white">
+          <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-t-4 border-mist bg-wall px-[clamp(12px,3vw,32px)] py-[18px] text-white">
             {slot ? (
               <ChosenSlot {...props} slot={slot} />
             ) : (
@@ -89,14 +71,7 @@ function ChosenSlot({ state, slot, pending, onReserve }: ChosenSlotProps) {
           </span>
         )}
       </div>
-      <button
-        type="button"
-        disabled={pending}
-        onClick={() => onReserve(slot)}
-        className={`${buttonClass({ variant: "light", size: "lg" })} disabled:opacity-60`}
-      >
-        {service.deposit ? `Przejdź do zaliczki ${service.deposit} zł` : "Przejdź dalej"}
-      </button>
+      <ReserveButton deposit={service.deposit} pending={pending} onReserve={() => onReserve(slot)} />
     </>
   );
 }
@@ -105,7 +80,7 @@ function ConflictAlert({ state, dispatch, lost }: ChooserProps & { lost: Slot })
   return (
     <div
       role="alert"
-      className="mt-5 flex flex-col gap-3 rounded-lg bg-white px-5 py-[18px] text-ink"
+      className="mb-6 flex flex-col gap-3 rounded-lg bg-white px-5 py-[18px] text-ink"
     >
       <div>
         <strong className="text-[18px]">Ktoś był o chwilę szybszy.</strong> Termin{" "}

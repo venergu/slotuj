@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Loading } from "@/components/loading";
+import { FormLoading } from "@/components/loading";
 import { AccountFrame } from "@/features/account/entry-frame";
 import { NewPasswordForm } from "@/features/account/new-password-form";
 
@@ -14,7 +14,7 @@ export default function NewPasswordPage({ searchParams }: PageInput) {
       heading="Ustaw nowe hasło"
       lead="Po zmianie trzeba będzie zalogować się od nowa na wszystkich urządzeniach."
     >
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<FormLoading />}>
         <WithToken searchParams={searchParams} />
       </Suspense>
     </AccountFrame>

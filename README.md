@@ -19,7 +19,7 @@ Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10
 | Path | Screen |
 |---|---|
 | `/` | Catalogue: search by service, salon or street, filter by kind and city |
-| `/salon/[salon]` | Booking in one salon: service, person, slot, deposit, confirmation |
+| `/salon/[salon]` | Booking in one salon, one question per screen: service, person, hour, then name and deposit. The Back button returns to the previous question |
 | `/salon/[salon]/zajety-termin` | The same booking, but someone else takes the slot first |
 | `/demo` | Demo entry with three roles, or as a guest |
 | `/rejestracja`, `/logowanie` | Creating a client account and signing in |

@@ -12,12 +12,16 @@ import { WaitPanel, type WaitNews } from "../waitlist/wait-panel";
 import type { Availability, Slot, Wanted } from "./availability";
 import type { BookingAction, BookingStart, BookingState, Step } from "./booking-state";
 import type { Contact } from "./contact";
+import { BookingSteps } from "./booking-steps";
 import { DesktopChooser } from "./desktop-chooser";
 import { DoneStep } from "./done-step";
 import { PaymentStep } from "./payment-step";
 import { PhoneChooser } from "./phone-chooser";
 import { SalonDetails } from "./salon-details";
+import { ServiceStage } from "./service-stage";
+import { StaffStage } from "./staff-stage";
 import { useBooking } from "./use-booking";
+import { useStageFocus } from "./use-stage-focus";
 
 export type ChooserProps = {
   state: BookingState;
@@ -67,7 +71,7 @@ export function BookingFlow(props: BookingFlowProps) {
 
   return (
     <OpenBooking
-      start={{ availability, service, contact, showNearest: wantedService !== undefined, wanted }}
+      start={{ availability, service, contact, serviceKnown: wantedService !== undefined, wanted }}
       reviews={reviews}
       setup={setup}
       rivalWaiting={rivalWaiting}
@@ -84,20 +88,34 @@ type OpenBookingProps = {
 
 function OpenBooking({ start, reviews, setup, rivalWaiting }: OpenBookingProps) {
   const booking = useBooking({ start, rivalWaiting });
+  const { state, problem, pending, returnTo } = booking;
+  const { kind } = state.step;
+  const screen = useStageFocus(kind);
 
   return (
-    <>
-      <SalonHeader salon={booking.state.offer.salon} rating={reviews.rating} />
-      {booking.problem && booking.state.step.kind !== "paying" && (
+    <div className="flex min-h-dvh flex-col">
+      <div className={kind === "conflict" || kind === "done" ? "hidden md:block" : ""}>
+        <SalonHeader
+          salon={state.offer.salon}
+          rating={reviews.rating}
+          linksToReviews={kind === "service"}
+        />
+        {kind !== "done" && (
+          <BookingSteps state={state} pending={pending} onReturn={returnTo} />
+        )}
+      </div>
+      {problem && kind !== "paying" && (
         <p
           role="alert"
-          className="mx-auto max-w-[1200px] bg-alarm-soft px-6 py-3 font-semibold text-alarm-ink"
+          className="mx-auto w-full max-w-[1200px] bg-alarm-soft px-6 py-3 font-semibold text-alarm-ink"
         >
-          {booking.problem}
+          {problem}
         </p>
       )}
-      <CurrentStep booking={booking} reviews={reviews} setup={setup} />
-    </>
+      <div key={kind} ref={screen} tabIndex={-1} className="stage-in flex flex-1 flex-col outline-none *:w-full">
+        <CurrentStep booking={booking} reviews={reviews} setup={setup} />
+      </div>
+    </div>
   );
 }
 
@@ -112,6 +130,18 @@ function CurrentStep({ booking, reviews, setup }: CurrentStepProps) {
   const { step } = state;
 
   switch (step.kind) {
+    case "service":
+      return (
+        <>
+          <ServiceStage state={state} dispatch={dispatch} />
+          <SalonDetails {...state.offer} />
+          <SalonReviewsSection {...reviews} />
+        </>
+      );
+
+    case "staff":
+      return <StaffStage state={state} dispatch={dispatch} />;
+
     case "paying":
       return (
         <PaymentStep
@@ -146,8 +176,6 @@ function CurrentStep({ booking, reviews, setup }: CurrentStepProps) {
           <PhoneChooser {...chooser} />
           <DesktopChooser {...chooser} />
           <WaitPanel query={state} news={setup.waitNews} />
-          <SalonDetails {...state.offer} />
-          <SalonReviewsSection {...reviews} />
         </>
       );
     }
@@ -159,25 +187,35 @@ function CurrentStep({ booking, reviews, setup }: CurrentStepProps) {
   }
 }
 
-function SalonHeader({ salon, rating }: { salon: SalonInfo; rating: Rating | null }) {
+type SalonHeaderProps = { salon: SalonInfo; rating: Rating | null; linksToReviews?: boolean };
+
+function SalonHeader({ salon, rating, linksToReviews = true }: SalonHeaderProps) {
   return (
-    <header className="mx-auto hidden max-w-[1200px] flex-wrap items-center justify-between gap-x-8 gap-y-3 px-6 py-5 md:flex">
+    <header className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-x-8 gap-y-1 px-5 py-3 md:px-6 md:py-5">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <span className="display text-[24px] tracking-[-0.01em]">{salon.name}</span>
-        <span className="text-muted">
+        <span className="display text-[20px] tracking-[-0.01em] md:text-[24px]">{salon.name}</span>
+        <span className="hidden text-muted md:inline">
           {CATEGORY_NAME[salon.category]}, {salon.street}, {salon.city}
         </span>
         {rating && (
-          <a href={`#${REVIEWS_ID}`} className="hover:underline">
-            <RatingLine rating={rating} />
-          </a>
+          <span className="hidden md:inline">
+            {linksToReviews ? (
+              <a href={`#${REVIEWS_ID}`} className="hover:underline">
+                <RatingLine rating={rating} />
+              </a>
+            ) : (
+              <RatingLine rating={rating} />
+            )}
+          </span>
         )}
       </div>
       <div className="flex gap-6">
         <AllSalonsLink />
-        <Link href="/konto" className={headerLink}>
-          Moje wizyty
-        </Link>
+        <span className="hidden md:block">
+          <Link href="/konto" className={headerLink}>
+            Moje wizyty
+          </Link>
+        </span>
       </div>
     </header>
   );

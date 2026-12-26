@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { enterDemo, freeWindows } from "./steps";
+import { chooseVisit, enterDemo, freeWindows } from "./steps";
 
 test("a freed slot opens the salon with that hour already chosen", async ({ page }) => {
   await enterDemo(page, "Klient");
@@ -18,6 +18,7 @@ test("a freed slot opens the salon with that hour already chosen", async ({ page
 
 test("a client waits for a full part of a day and gives it up", async ({ page }) => {
   await page.goto("/salon/zaklad-brzytwa");
+  await chooseVisit(page, "Strzyżenie męskie", "Kuba Wrona");
   await expect(page.getByRole("link", { name: "Zaloguj się, żeby czekać" })).toBeVisible();
 
   await enterDemo(page, "Klient");
@@ -31,7 +32,7 @@ test("a client waits for a full part of a day and gives it up", async ({ page })
   await expect(mine).toHaveCount(0);
 
   await page.goto("/salon/zaklad-brzytwa");
-  await page.getByRole("button", { name: /^Strzyżenie i broda/ }).click();
+  await chooseVisit(page, "Strzyżenie i broda", "Kuba Wrona");
   await page.getByRole("button", { name: "Czekam na okienko" }).click();
   await expect(page.getByText("Czekasz na to okienko.")).toBeVisible();
 
@@ -73,14 +74,10 @@ test("a client books the same service again from a past visit", async ({ page })
   await enterDemo(page, "Klient");
   await page.getByRole("link", { name: /^Umów ponownie: Golenie brzytwą/ }).first().click();
   await expect(page).toHaveURL(/\/salon\/zaklad-brzytwa\?usluga=/);
-  await expect(page.getByRole("button", { name: /^Golenie brzytwą/ })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await expect(page.getByRole("button", { name: "Marta Lis" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(
+    page.getByRole("button", { name: "Usługa: Golenie brzytwą, zmień" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Osoba: Marta, zmień" })).toBeVisible();
 });
 
 test("pages cannot be put in a frame on another site", async ({ request }) => {

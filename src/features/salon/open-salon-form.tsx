@@ -52,7 +52,7 @@ export function OpenSalonForm({ ownerName }: { ownerName: string }) {
         disabled={pending}
         className="min-h-13 rounded-lg bg-wall font-bold text-white disabled:opacity-60"
       >
-        Załóż salon
+        {pending ? "Zakładam salon…" : "Załóż salon"}
       </button>
       <p role="status" className="font-semibold empty:hidden">
         {problem}

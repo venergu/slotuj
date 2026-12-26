@@ -18,7 +18,7 @@ function describeNearest({ date, start }: Slot, today: IsoDate): string {
 }
 
 export function SalonTile({ found, today }: { found: FoundSalon; today: IsoDate }) {
-  const { card, services, first } = found;
+  const { card, services, first, asked } = found;
   const { salon, rating, windows } = card;
   const nearest = first?.nearest;
 
@@ -41,7 +41,7 @@ export function SalonTile({ found, today }: { found: FoundSalon; today: IsoDate 
         <div className="flex flex-col gap-1">
           <h2 className="display text-[26px] leading-[1.1] tracking-[-0.02em]">
             <Link
-              href={first ? `/salon/${salon.id}?usluga=${first.id}` : `/salon/${salon.id}`}
+              href={asked ? `/salon/${salon.id}?usluga=${asked.id}` : `/salon/${salon.id}`}
               className="group-hover:underline after:absolute after:inset-0"
             >
               {salon.name}

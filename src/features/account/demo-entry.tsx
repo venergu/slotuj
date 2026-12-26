@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { enterDemo } from "./actions";
 
 const card =
-  "flex min-h-[72px] w-full items-center justify-between gap-4 rounded-lg bg-lamp px-5 py-3 text-left hover:bg-lamp-bright disabled:opacity-60";
+  "flex min-h-[72px] w-full items-center justify-between gap-4 rounded-lg bg-lamp px-5 py-3 text-left hover:bg-lamp-bright";
 
 const ROLES = [
   {
@@ -19,22 +19,28 @@ const ROLES = [
 
 export function DemoEntry() {
   const [problem, enter, pending] = useActionState(enterDemo, null);
+  const [chosen, setChosen] = useState<string | null>(null);
 
   return (
     <>
       <form action={enter} className="flex flex-col gap-3">
-        {ROLES.map(({ role, name, description }) => (
-          <button
-            key={role}
-            type="submit"
-            name="role"
-            value={role}
-            disabled={pending}
-            className={card}
-          >
-            <RoleCard name={name} description={description} />
-          </button>
-        ))}
+        {ROLES.map(({ role, name, description }) => {
+          const isOpening = pending && role === chosen;
+
+          return (
+            <button
+              key={role}
+              type="submit"
+              name="role"
+              value={role}
+              disabled={pending}
+              onClick={() => setChosen(role)}
+              className={`${card} ${isOpening ? "" : "disabled:opacity-50"}`}
+            >
+              <RoleCard name={name} description={isOpening ? "Otwieram…" : description} />
+            </button>
+          );
+        })}
       </form>
       <Link href="/" className={card}>
         <RoleCard name="Gość" description="Wybór salonu i rezerwacja bez konta" />

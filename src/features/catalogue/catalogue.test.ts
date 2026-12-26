@@ -67,6 +67,16 @@ describe("searching", () => {
     expect(byService.first?.name).toBe("Golenie brzytwą");
     expect(byCity.services).toHaveLength(5);
   });
+
+  it("take the visitor straight to a service only when that is what they looked for", () => {
+    const askedFor = (text: string) =>
+      search({ text }).find(({ card }) => card === BRZYTWA)?.asked?.name;
+
+    expect(askedFor("golenie")).toBe("Golenie brzytwą");
+    expect(askedFor("strzyżenie")).toBeUndefined();
+    expect(askedFor("brzytwa")).toBeUndefined();
+    expect(askedFor("")).toBeUndefined();
+  });
 });
 
 describe("demo salons", () => {
