@@ -1,6 +1,5 @@
 import {
-  findFreeStaff,
-  slotStarts,
+  findBookableStaff,
   type Availability,
   type Slot,
   type StaffChoice,
@@ -101,8 +100,7 @@ async function saveMove(
   if (!movable) return (await findOwn(clientId, id, source)) ? TOO_LATE : GONE;
 
   const { availability, service } = movable;
-  const isOffered = slotStarts(availability.offer, service).includes(slot.start);
-  const staffId = isOffered && findFreeStaff(slot, { ...availability, service, staffChoice });
+  const staffId = findBookableStaff(slot, { ...availability, service, staffChoice });
 
   if (!staffId) return TAKEN;
 

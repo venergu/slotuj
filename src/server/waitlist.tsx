@@ -10,7 +10,7 @@ import { clock } from "@/lib/clock";
 import { toDate, toIsoDate, type IsoDate } from "@/lib/dates";
 import { formatTime } from "@/lib/time";
 import { siteUrl } from "@/lib/site";
-import { db, type Source } from "./db";
+import { db } from "./db";
 import { canSendEmails, sendEmail } from "./email";
 import { toSalonInfo } from "./salon";
 import { findAvailability } from "./visits";
@@ -59,7 +59,9 @@ export async function removeWait(clientId: string, id: string): Promise<void> {
   await db.wait.deleteMany({ where: { id, clientId } });
 }
 
-function toMyWait(row: WaitRow, availability: Availability | null | undefined): MyWait {
+type FoundWait = { wait: MyWait; fitting: readonly number[] };
+
+function toFoundWait(row: WaitRow, availability: Availability | null | undefined): FoundWait {
   const { id, part, serviceId, staffId, staff, service: saved } = row;
   const date = toIsoDate(row.date);
   const service = availability?.offer.services.find((offered) => offered.id === serviceId);
@@ -68,28 +70,33 @@ function toMyWait(row: WaitRow, availability: Availability | null | undefined): 
     service &&
     outlook({ ...availability, service, staffChoice: staffId ?? "any" }, { date, part });
 
+  const { starts, fitting } = now?.kind === "free" ? now : { starts: [], fitting: [] };
+
   return {
-    id,
-    date,
-    part,
-    serviceId,
-    serviceName: saved.name,
-    salon: toSalonInfo(saved.salon),
-    staffId,
-    staffName: staff?.name ?? null,
-    free: now?.kind === "free" ? now.starts : [],
+    fitting,
+    wait: {
+      id,
+      date,
+      part,
+      serviceId,
+      serviceName: saved.name,
+      salon: toSalonInfo(saved.salon),
+      staffId,
+      staffName: staff?.name ?? null,
+      free: starts,
+    },
   };
 }
 
-async function withFreeStarts(rows: readonly WaitRow[], source: Source = db): Promise<MyWait[]> {
+async function withFreeStarts(rows: readonly WaitRow[]): Promise<FoundWait[]> {
   const salonIds = [...new Set(rows.map(({ service }) => service.salonId))];
   const loaded = new Map(
     await Promise.all(
-      salonIds.map(async (id) => [id, await findAvailability(id, { source })] as const),
+      salonIds.map(async (id) => [id, await findAvailability(id)] as const),
     ),
   );
 
-  return rows.map((row) => toMyWait(row, loaded.get(row.service.salonId)));
+  return rows.map((row) => toFoundWait(row, loaded.get(row.service.salonId)));
 }
 
 export async function loadMyWaits(clientId: string): Promise<MyWait[]> {
@@ -99,7 +106,7 @@ export async function loadMyWaits(clientId: string): Promise<MyWait[]> {
     include: DETAILS,
   });
 
-  return withFreeStarts(rows);
+  return (await withFreeStarts(rows)).map(({ wait }) => wait);
 }
 
 export async function loadWaitingDays(
@@ -151,19 +158,23 @@ function writeFreeSlotEmail({ name, email }: Reader, wait: MyWait) {
   };
 }
 
-async function tell(wait: MyWait, reader: Reader, told: number[]): Promise<boolean> {
+async function tell({ wait, fitting }: FoundWait, reader: Reader, told: number[]) {
   const { id, free } = wait;
-  const hasNews = free.some((start) => !told.includes(start));
+  const isNew = (start: number) => !told.includes(start);
+  const hasNews = fitting.some(isNew);
 
-  if (!hasNews && free.length === told.length) return false;
+  if (!hasNews && fitting.length === told.length) return false;
 
   const { count } = await db.wait.updateMany({
     where: { id, told: { equals: told } },
-    data: { told: [...free] },
+    data: { told: [...fitting] },
   });
 
   if (count === 0 || !hasNews) return false;
-  if (await sendEmail(writeFreeSlotEmail(reader, wait))) return true;
+
+  const newestFirst = [...free.filter(isNew), ...free.filter((start) => !isNew(start))];
+
+  if (await sendEmail(writeFreeSlotEmail(reader, { ...wait, free: newestFirst }))) return true;
 
   await db.wait.updateMany({ where: { id }, data: { told } });
 

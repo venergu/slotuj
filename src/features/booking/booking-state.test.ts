@@ -3,9 +3,11 @@ import { BRZYTWA } from "@/data/brzytwa";
 import { DEMO_PLAN, DEMO_SERVICES } from "@/data/demo-plan";
 import {
   buildOffer,
+  dayWindows,
+  findBookableStaff,
   findFreeStaff,
   nearestFreeSlots,
-  slotStarts,
+  windowRows,
   toBusyTime,
   toReservation,
   type Reservation,
@@ -45,8 +47,8 @@ function run(state: BookingState, ...actions: BookingAction[]): BookingState {
 
 describe("free slots", () => {
   it("offers twelve starts for a 45 minute service and seven for a 75 minute one", () => {
-    expect(slotStarts(OFFER, CUT)).toHaveLength(12);
-    expect(slotStarts(OFFER, CUT_AND_BEARD)).toEqual([600, 675, 750, 825, 900, 975, 1050]);
+    expect(windowRows(OFFER, CUT)).toHaveLength(12);
+    expect(windowRows(OFFER, CUT_AND_BEARD)).toEqual([600, 675, 750, 825, 900, 975, 1050]);
   });
 
   it("never offers a start that already passed today", () => {
@@ -79,6 +81,44 @@ describe("free slots", () => {
     } as const;
 
     expect(findFreeStaff({ date: "2027-01-14", start: 825 }, query)).toBeNull();
+  });
+});
+
+describe("windows of a day", () => {
+  const DAY = "2027-01-14";
+  const query = { offer: OFFER, service: CUT, staffChoice: "kuba", busy: [] } as const;
+  const visit = (start: number, end: number): StaffTime => ({
+    staffId: "kuba",
+    date: DAY,
+    start,
+    end,
+  });
+  const startsWith = (busy: StaffTime[], chosen: Slot | null = null) =>
+    dayWindows(DAY, { ...query, busy }, chosen).flatMap(({ slot }) => slot?.start ?? []);
+
+  it("light up for a gap that begins between two rows", () => {
+    expect(startsWith([visit(600, 855), visit(900, 1140)])).toEqual([855]);
+  });
+
+  it("stay dark when the gap is too short", () => {
+    expect(startsWith([visit(600, 870), visit(900, 1140)])).toEqual([]);
+  });
+
+  it("keep one window for each row, so the facade never changes its shape", () => {
+    expect(dayWindows(DAY, query)).toHaveLength(12);
+    expect(dayWindows(DAY, { ...query, busy: [visit(600, 1140)] })).toHaveLength(12);
+  });
+
+  it("keep showing the chosen hour after an earlier one in its row is freed", () => {
+    const chosen: Slot = { date: DAY, start: 615 };
+
+    expect(startsWith([], chosen)[0]).toBe(615);
+    expect(startsWith([])[0]).toBe(600);
+  });
+
+  it("take only full quarters and rows of the grid", () => {
+    expect(findBookableStaff({ date: DAY, start: 615 }, query)).toBe("kuba");
+    expect(findBookableStaff({ date: DAY, start: 607 }, query)).toBeNull();
   });
 });
 
@@ -122,7 +162,7 @@ describe("booking", () => {
     expect(nearestFreeSlots(THURSDAY_1430, state, 3)).toEqual([
       { date: "2027-01-14", start: 825 },
       { date: "2027-01-14", start: 915 },
-      { date: "2027-01-14", start: 960 },
+      { date: "2027-01-14", start: 810 },
     ]);
   });
 });

@@ -19,9 +19,23 @@ function kuba(...busy: StaffTime[]): Query {
 
 describe("outlook", () => {
   it("lists only the free starts of that part of the day", () => {
-    expect(outlook(kuba(), { date: TOMORROW, part: "evening" })).toEqual({
+    expect(outlook(kuba(), { date: TOMORROW, part: "evening" })).toMatchObject({
       kind: "free",
       starts: [960, 1005, 1050, 1095],
+    });
+  });
+
+  it("finds an hour that its row shows under an earlier one", () => {
+    const busy = [
+      { ...EVENING, start: 600, end: 690 },
+      { ...EVENING, start: 765, end: 1140 },
+    ];
+
+    expect(outlook(kuba(...busy), { date: TOMORROW, part: "morning" })).toMatchObject({
+      starts: [690],
+    });
+    expect(outlook(kuba(...busy), { date: TOMORROW, part: "afternoon" })).toMatchObject({
+      starts: [720],
     });
   });
 

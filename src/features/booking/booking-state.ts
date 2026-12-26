@@ -1,9 +1,9 @@
 import { addDays } from "@/lib/dates";
 import type { Service } from "../salon/plan";
 import {
-  findFreeStaff,
+  findBookableStaff,
   freeSlots,
-  slotStarts,
+  isSameSlot,
   toBusyTime,
   type Availability,
   type Reservation,
@@ -80,8 +80,7 @@ export function initialBooking(start: BookingStart): BookingState {
   const staffChoice = staffOrAnyone(service, "kuba");
   const choice = { ...availability, service, staffChoice };
   const suggested = { date: addDays(choice.offer.now.date, 1), start: SUGGESTED_START };
-  const isOffered = slotStarts(choice.offer, service).includes(suggested.start);
-  const isFree = isOffered && findFreeStaff(suggested, choice) !== null;
+  const isFree = freeSlots(choice).some((slot) => isSameSlot(slot, suggested));
 
   return {
     ...choice,
@@ -112,10 +111,7 @@ function chosenSlot({ step }: BookingState): Slot | null {
 function withChoice(state: BookingState, choice: Choice, slot = chosenSlot(state)): BookingState {
   const next = { ...state, ...choice };
 
-  const stillFits =
-    slot !== null &&
-    slotStarts(next.offer, next.service).includes(slot.start) &&
-    findFreeStaff(slot, next) !== null;
+  const stillFits = slot !== null && findBookableStaff(slot, next) !== null;
 
   return { ...next, step: { kind: "choosing", slot: stillFits ? slot : null } };
 }

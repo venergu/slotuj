@@ -4,15 +4,14 @@ import { formatTime } from "@/lib/time";
 import type { Slot } from "./availability";
 
 type SlotWindowProps = {
-  slot: Slot;
-  free: boolean;
+  slot: Slot | null;
   selected: boolean;
   onSelect: (slot: Slot) => void;
   className: string;
 };
 
-export function SlotWindow({ slot, free, selected, onSelect, className }: SlotWindowProps) {
-  if (!free) return <div aria-hidden="true" className={`bg-unlit ${className}`} />;
+export function SlotWindow({ slot, selected, onSelect, className }: SlotWindowProps) {
+  if (!slot) return <div aria-hidden="true" className={`bg-unlit ${className}`} />;
 
   const time = formatTime(slot.start);
   const day = `${capitalize(weekdayOf(slot.date).name)} ${formatDayMonth(slot.date)}`;

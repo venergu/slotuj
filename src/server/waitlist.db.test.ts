@@ -266,6 +266,20 @@ describe("an email about a freed slot", () => {
     expect(await tellWaiting()).toBe(1);
   });
 
+  it("does not come when a booking only makes the freed time shorter", async () => {
+    const [first, second, third] = await waitWithEmails();
+
+    await db.visit.updateMany({
+      where: { id: { in: [first, second, third] } },
+      data: { cancelledAt: new Date() },
+    });
+    expect(await tellWaiting()).toBe(1);
+
+    await holdSlot({ ...WISH, slot: { date: DAY, start: 975 } });
+    expect(await freeFor(EWA)).toEqual([[1020, 1050]]);
+    expect(await tellWaiting()).toBe(0);
+  });
+
   it("comes again when somebody booked the slot and cancelled too", async () => {
     const [first] = await waitWithEmails();
     const told = async () => (await db.wait.findFirst())?.told;

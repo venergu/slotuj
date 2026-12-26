@@ -22,6 +22,13 @@ afterAll(async () => {
   await db.$disconnect();
 });
 
+describe("the hour of a visit", () => {
+  it("cannot be one that no page offers", async () => {
+    expect((await holdSlot(request(607))).kind).toBe("taken");
+    expect((await holdSlot(request(615))).kind).toBe("held");
+  });
+});
+
 describe("one visitor", () => {
   it("holds at most five slots, also when all requests come at once", async () => {
     const results = await kinds(STARTS.map((start) => holdSlot(request(start), "ola")));

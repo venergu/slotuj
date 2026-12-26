@@ -2,7 +2,7 @@ import type { StaffId } from "@/data/salon";
 import {
   bookingDays,
   buildOffer,
-  findFreeStaff,
+  findBookableStaff,
   HOLD_MINUTES,
   toReservation,
   type Availability,
@@ -186,7 +186,7 @@ async function tryHold(
   const { salonId, serviceId, staffChoice, slot } = request;
   const availability = await loadAvailability(salonId, source);
   const service = availability.offer.services.find(({ id }) => id === serviceId);
-  const staffId = service && findFreeStaff(slot, { ...availability, service, staffChoice });
+  const staffId = service && findBookableStaff(slot, { ...availability, service, staffChoice });
 
   if (!staffId) return { kind: "taken", availability };
 

@@ -5,11 +5,10 @@ import { formatTime } from "@/lib/time";
 import { nameOf } from "../salon/plan";
 import { AllSalonsLink } from "./all-salons-link";
 import {
-  findFreeStaff,
+  dayWindows,
   freeSlots,
   isSameSlot,
   nearestFreeSlots,
-  slotStarts,
   whoPerforms,
   type Slot,
 } from "./availability";
@@ -98,20 +97,15 @@ function PhoneSlots({ state, slot, pending, onReserve, dispatch }: PhoneSlotsPro
           ))}
         </div>
         <div className="grid flex-1 auto-rows-[minmax(52px,1fr)] grid-cols-3 gap-2">
-          {slotStarts(state.offer, state.service).map((start) => {
-            const candidate = { date, start };
-
-            return (
-              <SlotWindow
-                key={start}
-                slot={candidate}
-                free={findFreeStaff(candidate, state) !== null}
-                selected={slot !== null && isSameSlot(slot, candidate)}
-                onSelect={() => dispatch({ type: "chooseSlot", slot: candidate })}
-                className="rounded-[8px_8px_2px_2px] text-[18px] font-bold"
-              />
-            );
-          })}
+          {dayWindows(date, state, slot).map((lit) => (
+            <SlotWindow
+              key={lit.row}
+              slot={lit.slot}
+              selected={slot !== null && lit.slot !== null && isSameSlot(slot, lit.slot)}
+              onSelect={(chosen) => dispatch({ type: "chooseSlot", slot: chosen })}
+              className="rounded-[8px_8px_2px_2px] text-[18px] font-bold"
+            />
+          ))}
         </div>
       </section>
 

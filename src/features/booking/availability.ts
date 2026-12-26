@@ -55,7 +55,8 @@ export const HOLD_MINUTES = 10;
 
 const DAYS_SHOWN = 6;
 const SUNDAY = 0;
-const SHORTEST_STEP = 45;
+const SHORTEST_ROW = 45;
+const STEP = 15;
 const MINUTES_IN_DAY = 1440;
 
 export function bookingDays(today: IsoDate): IsoDate[] {
@@ -95,13 +96,15 @@ export function isSameSlot(a: Slot, b: Slot): boolean {
   return a.date === b.date && a.start === b.start;
 }
 
-export function slotStarts({ frame }: Offer, { minutes }: Service): number[] {
-  return freeStarts({
-    shift: frame,
-    busy: [],
-    minutes,
-    step: Math.max(SHORTEST_STEP, minutes),
-  });
+export function windowRows({ frame }: Offer, { minutes }: Service): number[] {
+  return freeStarts({ shift: frame, busy: [], minutes, step: Math.max(SHORTEST_ROW, minutes) });
+}
+
+function possibleStarts(offer: Offer, service: Service): number[] {
+  const { minutes } = service;
+  const steps = freeStarts({ shift: offer.frame, busy: [], minutes, step: STEP });
+
+  return [...new Set([...windowRows(offer, service), ...steps])].sort((a, b) => a - b);
 }
 
 type BookedTime = Pick<Reservation, "service" | "staffId" | "slot">;
@@ -135,6 +138,36 @@ export function findFreeStaff(slot: Slot, query: Query): StaffId | null {
   return candidates.find((staffId) => isStaffFree(staffId, slot, query)) ?? null;
 }
 
+export function findBookableStaff(slot: Slot, query: Query): StaffId | null {
+  const isOffered = possibleStarts(query.offer, query.service).includes(slot.start);
+
+  return isOffered ? findFreeStaff(slot, query) : null;
+}
+
+export function fittingStarts(date: IsoDate, query: Query): number[] {
+  const onDay = { ...query, busy: query.busy.filter((time) => time.date === date) };
+
+  return possibleStarts(query.offer, query.service).filter(
+    (start) => findFreeStaff({ date, start }, onDay) !== null,
+  );
+}
+
+export type DayWindow = { row: number; slot: Slot | null };
+
+export function dayWindows(date: IsoDate, query: Query, chosen: Slot | null = null): DayWindow[] {
+  const rows = windowRows(query.offer, query.service);
+  const fitting = fittingStarts(date, query);
+
+  return rows.map((row, index) => {
+    const next = rows[index + 1] ?? MINUTES_IN_DAY;
+    const inRow = fitting.filter((start) => start >= row && start < next);
+    const isChosen = (start: number) => chosen !== null && isSameSlot(chosen, { date, start });
+    const start = inRow.find(isChosen) ?? inRow[0];
+
+    return { row, slot: start === undefined ? null : { date, start } };
+  });
+}
+
 export function toReservation(
   { salon, team }: Offer,
   { service, staffId, slot }: BookedTime,
@@ -144,9 +177,7 @@ export function toReservation(
 
 export function freeSlots(query: Query): Slot[] {
   return query.offer.days.flatMap((date) =>
-    slotStarts(query.offer, query.service)
-      .map((start) => ({ date, start }))
-      .filter((slot) => findFreeStaff(slot, query)),
+    dayWindows(date, query).flatMap(({ slot }) => slot ?? []),
   );
 }
 

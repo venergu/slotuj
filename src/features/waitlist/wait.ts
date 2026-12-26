@@ -3,8 +3,8 @@ import { isRecord, isShortText } from "@/lib/parse";
 import { formatTime } from "@/lib/time";
 import {
   bookingDays,
-  findFreeStaff,
-  slotStarts,
+  dayWindows,
+  fittingStarts,
   type Query,
   type StaffChoice,
 } from "../booking/availability";
@@ -15,7 +15,9 @@ export const DAY_PARTS = ["any", "morning", "afternoon", "evening"] as const;
 export type DayPart = (typeof DAY_PARTS)[number];
 export type Moments = { date: IsoDate; part: DayPart };
 export type Wish = Moments & { salonId: string; serviceId: string; staffChoice: StaffChoice };
-export type Outlook = { kind: "free"; starts: readonly number[] } | { kind: "full" | "closed" };
+export type Outlook =
+  | { kind: "free"; starts: readonly number[]; fitting: readonly number[] }
+  | { kind: "full" | "closed" };
 
 export type MyWait = Moments & {
   id: string;
@@ -47,16 +49,19 @@ export const PART_NAME: Record<DayPart, { name: string; hours: string }> = {
 
 export function outlook(query: Query, { date, part }: Moments): Outlook {
   const [from, before] = HOURS[part];
-  const starts = slotStarts(query.offer, query.service).filter(
-    (start) => start >= from && start < before,
-  );
-  const freeWith = (choice: Query) =>
-    starts.filter((start) => findFreeStaff({ date, start }, choice) !== null);
-  const free = freeWith(query);
+  const isInPart = (start: number) => start >= from && start < before;
+  const fitting = fittingStarts(date, query).filter(isInPart);
 
-  if (free.length > 0) return { kind: "free", starts: free };
+  if (fitting.length > 0) {
+    const shown = dayWindows(date, query).flatMap(({ slot }) => slot?.start ?? []);
+    const starts = shown.filter(isInPart);
 
-  return { kind: freeWith({ ...query, busy: [] }).length > 0 ? "full" : "closed" };
+    return { kind: "free", starts: starts.length > 0 ? starts : fitting.slice(0, 1), fitting };
+  }
+
+  const isOpen = fittingStarts(date, { ...query, busy: [] }).some(isInPart);
+
+  return { kind: isOpen ? "full" : "closed" };
 }
 
 export function firstFull(query: Query): Moments | null {
