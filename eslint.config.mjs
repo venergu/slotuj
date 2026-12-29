@@ -6,5 +6,5 @@ export default defineConfig([
   ...nextVitals,
   ...nextTs,
   { files: ["src/emails/**"], rules: { "@next/next/no-head-element": "off" } },
-  globalIgnores([".next/**", ".open-next/**", "out/**", "build/**", "next-env.d.ts", "src/generated/**"]),
+  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "src/generated/**"]),
 ]);

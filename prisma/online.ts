@@ -1,21 +1,21 @@
 import { execFileSync } from "node:child_process";
+import { withoutPooler } from "@/lib/database-address";
 import { readStripeKey } from "@/lib/stripe-key";
 import { db } from "@/server/db";
 import { refreshDemo } from "@/server/demo-data";
 
 const PRISMA_CLI = "node_modules/prisma/build/index.js";
-const NO_DATABASE =
-  "No database yet. Set DATABASE_URL and DATABASE_URL_UNPOOLED first.";
+const NO_DATABASE = "No database yet. Set DATABASE_URL first.";
 
 async function prepare() {
-  const { DATABASE_URL, DATABASE_URL_UNPOOLED, DEMO_PASSWORD } = process.env;
+  const { DATABASE_URL, DEMO_PASSWORD } = process.env;
 
   readStripeKey(process.env);
 
-  if (!DATABASE_URL || !DATABASE_URL_UNPOOLED) throw new Error(NO_DATABASE);
+  if (!DATABASE_URL) throw new Error(NO_DATABASE);
 
   execFileSync(process.execPath, [PRISMA_CLI, "migrate", "deploy"], {
-    env: { ...process.env, DATABASE_URL: DATABASE_URL_UNPOOLED },
+    env: { ...process.env, DATABASE_URL: withoutPooler(DATABASE_URL) },
     stdio: "inherit",
   });
 

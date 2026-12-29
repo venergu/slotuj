@@ -1,8 +1,8 @@
 import { createHmac } from "node:crypto";
 import { headers } from "next/headers";
 import type { Prisma } from "@/generated/prisma/client";
+import { ADDRESS_HEADER } from "@/lib/address-header";
 import { networkOf } from "@/lib/network";
-import { ADDRESS_HEADER } from "@/lib/workers";
 import { db } from "./db";
 
 const HOUR = 60 * 60_000;

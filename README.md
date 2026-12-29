@@ -62,17 +62,17 @@ Before the last step, paste the printed value into `.env` as `BETTER_AUTH_SECRET
 
 ## Put it online
 
-The app runs on Cloudflare Workers through [OpenNext](https://opennext.js.org/cloudflare), with a PostgreSQL database such as Neon. `wrangler.jsonc` holds the setup. Rendering a page takes about 50 ms of processor time and signing in about 200 ms, while the free Workers plan allows 10 ms per request, so count on the paid one.
+`render.yaml` holds the setup for [Render](https://render.com) with a PostgreSQL database such as Neon, and both have free plans.
 
-1. Put `DATABASE_URL` and `DATABASE_URL_UNPOOLED` of the new database into `.env` and run `npm run db:online`. It applies the migrations and saves the demo salons. Run it again after every new migration.
-2. In the Cloudflare dashboard create a Worker named `slotuj` from the repository, with `npm run build:workers` as the build command and `npx wrangler deploy` as the deploy command.
-3. In the settings of the Worker add `DATABASE_URL`, `BETTER_AUTH_SECRET`, `CRON_SECRET` and `DEMO_PASSWORD` as secrets. Put the address of your site into `BETTER_AUTH_URL` in `wrangler.jsonc`.
+1. Create a Neon database in Frankfurt and copy its pooled address.
+2. On Render choose New, then Blueprint, and pick the repository. Paste the address as `DATABASE_URL`, your own random value as `CRON_SECRET` and the Stripe test key as `STRIPE_SECRET_KEY`. Render makes up `BETTER_AUTH_SECRET` and `DEMO_PASSWORD` itself.
+3. After the build, `npm run db:online` applies the migrations and saves the demo salons. Every deployment does the same.
 
-The build needs none of these values. It has to run on Linux, which is what Cloudflare uses. Leave `EMAIL_FOLDER` empty, because there is no folder to save to.
+The address of the site comes from Render. Set `BETTER_AUTH_URL` only when it should be a different one. Leave `EMAIL_FOLDER` empty, because files saved there disappear.
 
-Every night Cloudflare calls `/api/demo`, which puts the demo salons back to their first state, so the calendars never run empty. Visits booked there disappear, while accounts and salons opened by people stay. Without `DEMO_PASSWORD` nothing is reset and there are no demo accounts. A second daily call goes to `/api/reminders`. Both start in `cloudflare/worker.mjs`.
+A free server falls asleep after 15 minutes without visitors, and the next one waits about a minute for it to wake up.
 
-A connection opened while answering one request cannot be used by another one on Workers, so `src/server/db.ts` gives every request its own database client there.
+Render has no free scheduler, so a small Cloudflare Worker from `cloudflare/` calls the app. Every night it opens `/api/demo`, which puts the demo salons back to their first state, so the calendars never run empty. Visits booked there disappear, while accounts and salons opened by people stay. Without `DEMO_PASSWORD` nothing is reset and there are no demo accounts. A second daily call goes to `/api/reminders`. To use it, put the address of the site into `cloudflare/wrangler.jsonc`, run `npx wrangler deploy` in that folder and save the same `CRON_SECRET` there as a secret.
 
 A sleeping server can lose its connection to the database. Queries that only read are then repeated up to two times. Writes are never repeated, so nothing is saved twice.
 
@@ -99,7 +99,7 @@ Signing in sets two `httpOnly` cookies:
 - a session token kept in PostgreSQL, so signing out or changing the password ends it at once
 - a signed JWT that lives for five minutes and is renewed from that session
 
-Every private page and server action checks the session and the role in the database, so a copied JWT gives no data after signing out.
+`src/proxy.ts` uses the JWT to turn visitors away before a page renders, without asking the database. Pages and server actions then check the session and the role in the database, so a copied JWT gives no data after signing out.
 
 A client sees visits booked while signed in. After confirming the email address, the account also takes over visits booked with that address without signing in. Until then they stay hidden, so nobody can see them by signing up with someone else's email.
 
@@ -123,7 +123,7 @@ Guests book without an account, so one person could hold every window of a salon
 
 - A visitor is recognized by the network address, saved only as a keyed hash (HMAC) next to the visit and removed after a day.
 - Requests of one visitor are counted under an advisory lock, so sending many at once does not get around the limit.
-- The address comes from `x-forwarded-for`, and on Cloudflare from `cf-connecting-ip`, which visitors cannot set themselves. Another host has to overwrite `x-forwarded-for`.
+- The address comes from `cf-connecting-ip` on Render, because visitors cannot set it themselves. Elsewhere it comes from `x-forwarded-for`, which the host has to overwrite.
 - Every page is sent with headers that forbid putting it in a frame on another site.
 
 ## Payments
@@ -153,7 +153,7 @@ When the owner moves a visit in the calendar, the client is told only after the 
 
 `npm run reminders` writes to everyone who has a visit the next day. Each visit is reminded about once, even when two runs overlap, and an email that could not be sent is tried again on the next run. Moving a visit to another day brings a new reminder.
 
-On Cloudflare this runs every day. Elsewhere nothing starts it by itself, so run it once a day. A scheduler that can only open an address can call `/api/reminders` with the header `Authorization: Bearer <CRON_SECRET>`. Without `CRON_SECRET` in `.env` that address stays off.
+On Render the Worker from `cloudflare/` starts this every day. Elsewhere nothing starts it by itself, so run it once a day. A scheduler that can only open an address can call `/api/reminders` with the header `Authorization: Bearer <CRON_SECRET>`. Without `CRON_SECRET` in `.env` that address stays off.
 
 ## Cancelling and moving
 

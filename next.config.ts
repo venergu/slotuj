@@ -7,21 +7,11 @@ const CONTENT_RULES = [
   "object-src 'none'",
 ].join("; ");
 
-const WORKERS_ALIASES = {
-  "@/generated/prisma/client": "./src/generated/prisma-workers/client.ts",
-};
-
-const UNUSED_ON_WORKERS = [
-  "node_modules/prisma/**",
-  "node_modules/@prisma/dev/**",
-  "node_modules/@electric-sql/**",
-  "node_modules/@prisma/client/runtime/*{mysql,sqlite,sqlserver,cockroachdb,small}*",
-];
-
 const nextConfig: NextConfig = {
   agentRules: false,
+  cacheComponents: true,
+  partialPrefetching: true,
   poweredByHeader: false,
-  outputFileTracingExcludes: process.env.WORKERS ? { "/*": UNUSED_ON_WORKERS } : {},
   headers: async () => [
     {
       source: "/:path*",
@@ -42,7 +32,6 @@ const nextConfig: NextConfig = {
     },
   ],
   turbopack: {
-    resolveAlias: process.env.WORKERS ? WORKERS_ALIASES : {},
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],
