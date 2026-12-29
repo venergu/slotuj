@@ -66,7 +66,7 @@ The app runs on Cloudflare Workers through [OpenNext](https://opennext.js.org/cl
 
 1. Put `DATABASE_URL` and `DATABASE_URL_UNPOOLED` of the new database into `.env` and run `npm run db:online`. It applies the migrations and saves the demo salons. Run it again after every new migration.
 2. In the Cloudflare dashboard create a Worker named `slotuj` from the repository, with `npm run build:workers` as the build command and `npx wrangler deploy` as the deploy command.
-3. In the settings of the Worker add `DATABASE_URL`, `BETTER_AUTH_SECRET`, `CRON_SECRET` and `DEMO_PASSWORD` as secrets, and `BETTER_AUTH_URL` with the address of the site.
+3. In the settings of the Worker add `DATABASE_URL`, `BETTER_AUTH_SECRET`, `CRON_SECRET` and `DEMO_PASSWORD` as secrets. Put the address of your site into `BETTER_AUTH_URL` in `wrangler.jsonc`.
 
 The build needs none of these values. It has to run on Linux, which is what Cloudflare uses. Leave `EMAIL_FOLDER` empty, because there is no folder to save to.
 
