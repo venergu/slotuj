@@ -4,7 +4,7 @@
 
 One place to book a barber, a hairdresser, a beautician, nails or a massage. Clients search the salons, pick a lit window in a building facade, pay a deposit and get a confirmation. The owner of a salon sees the whole day and drags visits between people and hours.
 
-**[Try it at slotuj.vercel.app](https://slotuj.vercel.app)**, as a client or, through [the demo](https://slotuj.vercel.app/demo), as a salon owner, an employee or a client with past visits. Nothing there costs money, and the demo salons start fresh every night.
+**[Try it at slotuj.onrender.com](https://slotuj.onrender.com)**, as a client or, through [the demo](https://slotuj.onrender.com/demo), as a salon owner, an employee or a client with past visits. Nothing there costs money, and the demo salons start fresh every night. The free server falls asleep when nobody visits, so the first page can take about a minute.
 
 Work in progress. Bookings are saved in PostgreSQL: a chosen slot is held for 10 minutes, and a paid visit shows up in the owner's calendar. When two people pick the same slot at the same moment, a PostgreSQL exclusion constraint lets only one of them in. Services, shifts, opening hours and leave are saved too, and they decide which slots clients see. The deposit is a trial payment through Stripe in test mode, and the site never asks for a card. The statistics are counted from the saved visits. Emails go out through Resend, or land in a local folder when there is no key.
 
