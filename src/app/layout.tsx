@@ -14,6 +14,8 @@ const familjen = Familjen_Grotesk({
   subsets: ["latin", "latin-ext"],
 });
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl("/")),
   title: { default: PRODUCT_NAME, template: `%s | ${PRODUCT_NAME}` },

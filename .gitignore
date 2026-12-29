@@ -6,6 +6,9 @@ coverage/
 test-results/
 playwright-report/
 .vercel/
+.open-next/
+.wrangler/
+.dev.vars
 .env*
 !.env.example
 *.pem

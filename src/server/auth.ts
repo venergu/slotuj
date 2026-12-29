@@ -5,6 +5,7 @@ import { nextCookies } from "better-auth/next-js";
 import { SHORTEST_PASSWORD } from "@/features/account/password";
 import { readGoogleKeys } from "@/lib/google-keys";
 import { readSiteAddress } from "@/lib/site";
+import { ADDRESS_HEADER } from "@/lib/workers";
 import { sendAddressCheck, sendPasswordReset } from "./account-emails";
 import { claimVisits } from "./claim-visits";
 import { db } from "./db";
@@ -110,6 +111,7 @@ export const auth = betterAuth({
     },
   },
   disabledPaths: UNUSED_PATHS,
+  advanced: { ipAddress: { ipAddressHeaders: [ADDRESS_HEADER] } },
   hooks: { before: keepSharedPasswords },
   plugins: [nextCookies()],
 });

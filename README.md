@@ -62,15 +62,17 @@ Before the last step, paste the printed value into `.env` as `BETTER_AUTH_SECRET
 
 ## Put it online
 
-`vercel.json` holds the setup for Vercel with a Neon database, and both have free plans.
+The app runs on Cloudflare Workers through [OpenNext](https://opennext.js.org/cloudflare), with a PostgreSQL database such as Neon. `wrangler.jsonc` holds the setup. Rendering a page takes about 50 ms of processor time and signing in about 200 ms, while the free Workers plan allows 10 ms per request, so count on the paid one.
 
-1. Import the repository on Vercel and add `BETTER_AUTH_SECRET`, `CRON_SECRET` and `DEMO_PASSWORD` as environment variables, each with its own random value.
-2. The first deployment stops with "No database yet". Open the Storage tab, create a Neon database in Frankfurt and connect it to the project. That sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
-3. Deploy again. After the build, `npm run db:online` applies the migrations and saves the demo salons.
+1. Put `DATABASE_URL` and `DATABASE_URL_UNPOOLED` of the new database into `.env` and run `npm run db:online`. It applies the migrations and saves the demo salons. Run it again after every new migration.
+2. In the Cloudflare dashboard create a Worker named `slotuj` from the repository, with `npm run build:workers` as the build command and `npx wrangler deploy` as the deploy command.
+3. In the settings of the Worker add `DATABASE_URL`, `BETTER_AUTH_SECRET`, `CRON_SECRET` and `DEMO_PASSWORD` as secrets, and `BETTER_AUTH_URL` with the address of the site.
 
-The address of the site comes from Vercel. Set `BETTER_AUTH_URL` only when it should be a different one. Leave `EMAIL_FOLDER` empty, because there is no folder to save to.
+The build needs none of these values. It has to run on Linux, which is what Cloudflare uses. Leave `EMAIL_FOLDER` empty, because there is no folder to save to.
 
-Every night Vercel calls `/api/demo`, which puts the demo salons back to their first state, so the calendars never run empty. Visits booked there disappear, while accounts and salons opened by people stay. Every deployment does the same. Without `DEMO_PASSWORD` nothing is reset and there are no demo accounts. A second daily call goes to `/api/reminders`.
+Every night Cloudflare calls `/api/demo`, which puts the demo salons back to their first state, so the calendars never run empty. Visits booked there disappear, while accounts and salons opened by people stay. Without `DEMO_PASSWORD` nothing is reset and there are no demo accounts. A second daily call goes to `/api/reminders`. Both start in `cloudflare/worker.mjs`.
+
+A connection opened while answering one request cannot be used by another one on Workers, so `src/server/db.ts` gives every request its own database client there.
 
 A sleeping server can lose its connection to the database. Queries that only read are then repeated up to two times. Writes are never repeated, so nothing is saved twice.
 
@@ -97,7 +99,7 @@ Signing in sets two `httpOnly` cookies:
 - a session token kept in PostgreSQL, so signing out or changing the password ends it at once
 - a signed JWT that lives for five minutes and is renewed from that session
 
-`src/proxy.ts` uses the JWT to turn visitors away before a page renders, without asking the database. Pages and server actions then check the session and the role in the database, so a copied JWT gives no data after signing out.
+Every private page and server action checks the session and the role in the database, so a copied JWT gives no data after signing out.
 
 A client sees visits booked while signed in. After confirming the email address, the account also takes over visits booked with that address without signing in. Until then they stay hidden, so nobody can see them by signing up with someone else's email.
 
@@ -121,7 +123,7 @@ Guests book without an account, so one person could hold every window of a salon
 
 - A visitor is recognized by the network address, saved only as a keyed hash (HMAC) next to the visit and removed after a day.
 - Requests of one visitor are counted under an advisory lock, so sending many at once does not get around the limit.
-- The address comes from `x-forwarded-for`, which Vercel overwrites. Another host has to do the same.
+- The address comes from `x-forwarded-for`, and on Cloudflare from `cf-connecting-ip`, which visitors cannot set themselves. Another host has to overwrite `x-forwarded-for`.
 - Every page is sent with headers that forbid putting it in a frame on another site.
 
 ## Payments
@@ -151,7 +153,7 @@ When the owner moves a visit in the calendar, the client is told only after the 
 
 `npm run reminders` writes to everyone who has a visit the next day. Each visit is reminded about once, even when two runs overlap, and an email that could not be sent is tried again on the next run. Moving a visit to another day brings a new reminder.
 
-On Vercel this runs every day. Elsewhere nothing starts it by itself, so run it once a day. A scheduler that can only open an address can call `/api/reminders` with the header `Authorization: Bearer <CRON_SECRET>`. Without `CRON_SECRET` in `.env` that address stays off.
+On Cloudflare this runs every day. Elsewhere nothing starts it by itself, so run it once a day. A scheduler that can only open an address can call `/api/reminders` with the header `Authorization: Bearer <CRON_SECRET>`. Without `CRON_SECRET` in `.env` that address stays off.
 
 ## Cancelling and moving
 

@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { headers } from "next/headers";
 import type { Prisma } from "@/generated/prisma/client";
 import { networkOf } from "@/lib/network";
+import { ADDRESS_HEADER } from "@/lib/workers";
 import { db } from "./db";
 
 const HOUR = 60 * 60_000;
@@ -10,7 +11,7 @@ const MOST_HELD = 5;
 const MOST_IN_HOUR = 20;
 
 export async function getVisitor(): Promise<string | null> {
-  const address = (await headers()).get("x-forwarded-for")?.split(",")[0].trim();
+  const address = (await headers()).get(ADDRESS_HEADER)?.split(",")[0].trim();
   const secret = process.env.BETTER_AUTH_SECRET;
 
   if (!address || !secret) return null;

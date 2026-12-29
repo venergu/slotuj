@@ -5,7 +5,7 @@ import { refreshDemo } from "@/server/demo-data";
 
 const PRISMA_CLI = "node_modules/prisma/build/index.js";
 const NO_DATABASE =
-  "No database yet. Connect Neon to this project in the Storage tab on Vercel, then redeploy.";
+  "No database yet. Set DATABASE_URL and DATABASE_URL_UNPOOLED first.";
 
 async function prepare() {
   const { DATABASE_URL, DATABASE_URL_UNPOOLED, DEMO_PASSWORD } = process.env;

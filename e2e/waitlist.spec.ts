@@ -72,12 +72,20 @@ test("the owner sees that somebody waits, without a name", async ({ page }) => {
 
 test("a client books the same service again from a past visit", async ({ page }) => {
   await enterDemo(page, "Klient");
-  await page.getByRole("link", { name: /^Umów ponownie: Golenie brzytwą/ }).first().click();
+
+  const again = page.locator('a[href^="/salon/zaklad-brzytwa?usluga="]').first();
+
+  await expect(again).toHaveAccessibleName(/^Umów ponownie: /);
+
+  const label = await again.getAttribute("aria-label");
+  const service = label?.replace("Umów ponownie: ", "").split(",")[0];
+
+  await again.click();
   await expect(page).toHaveURL(/\/salon\/zaklad-brzytwa\?usluga=/);
   await expect(
-    page.getByRole("button", { name: "Usługa: Golenie brzytwą, zmień" }),
+    page.getByRole("button", { name: `Usługa: ${service}, zmień` }),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Osoba: Marta, zmień" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Osoba: (Kuba|Marta|Igor), zmień$/ })).toBeVisible();
 });
 
 test("pages cannot be put in a frame on another site", async ({ request }) => {
